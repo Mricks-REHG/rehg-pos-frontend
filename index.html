@@ -172,6 +172,11 @@
         <p class="text-xs text-slate-400 mt-1" id="gate-sub-heading">Level 1: Universal Clock-In/Out • Level 2: Clocked-In Sales Register</p>
       </div>
 
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-[11px]">
+        <span class="font-mono text-slate-300">Scope: <strong id="lockscreen-venue-scope" class="text-emerald-400">--</strong></span>
+        <span id="lockscreen-installer-badge" class="hidden px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[10px] font-black uppercase">INSTALLER MODE</span>
+      </div>
+
       <!-- STEP 1: PIN ENTRY KEYPAD -->
       <div id="gate-pin-panel">
         <div class="flex justify-center gap-4 mb-5">
@@ -260,6 +265,7 @@
             <button onclick="setServiceMode('TABLE_SERVICE')" id="mode-tables" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700">🪑 Floor / VIP Tables</button>
             <button onclick="toggleOwnerSkin()" id="mode-ownerskin" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50">👑 Owner's Skin (At-Cost COGS)</button>
             <button onclick="openClosedChecksModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-500/40 transition">🧾 Closed Checks</button>
+            <button type="button" onclick="triggerTerminalShiftCashOut()" id="terminal-shift-cashout-btn" class="px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 transition">💵 SHIFT CASH-OUT</button>
             <button onclick="openNoSaleModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-rose-300 border border-rose-500/40 transition">🔓 No Sale / Drawer (<span id="shift-nosale-badge">0</span>)</button>
           </div>
 
@@ -278,9 +284,11 @@
           <button onclick="setMenuCategory('ALL')" id="cat-btn-ALL" class="cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-black bg-emerald-500 text-slate-950 transition">⚡ ALL</button>
           <button onclick="setMenuCategory('BAR')" id="cat-btn-BAR" class="cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-sky-300 border border-sky-500/40 hover:border-sky-400 transition">🍹 BAR</button>
           <button onclick="setMenuCategory('KITCHEN')" id="cat-btn-KITCHEN" class="cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-amber-300 border border-amber-500/40 hover:border-amber-400 transition">🍔 FOOD</button>
+          <button type="button" onclick="setMenuCategory('NA_BEV')" id="cat-btn-NA_BEV" class="cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-teal-300 border border-teal-500/40 hover:border-teal-400 transition">🥤 NA BEV</button>
           <button onclick="setMenuCategory('VIP')" id="cat-btn-VIP" class="cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-purple-300 border border-purple-500/40 hover:border-purple-400 transition">🍾 VIP</button>
           <button onclick="handleOwnerSkinTabTap()" id="cat-btn-OWNER_SKIN" class="cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-amber-200 border border-amber-500/50 hover:border-amber-300 transition">👑 OWNER'S SKIN 🔒</button>
           <button onclick="setMenuCategory('FLOOR_MAP')" id="cat-btn-FLOOR_MAP" class="cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-emerald-300 border border-emerald-500/40 hover:border-emerald-400 transition">🪑 FLOOR & BAR MAP</button>
+          <div id="menu-subcategory-bar" class="hidden flex-wrap items-center gap-1.5 bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-2 text-[11px]"></div>
         </div>
 
         <!-- INTERACTIVE TABLES, BAR STOOLS & VIP BOOTHS MAP -->
@@ -309,6 +317,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Active Carbon Ticket</span>
+                <span id="ticket-check-number-badge" class="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-500/50 text-sky-300 text-[10px] font-mono font-black">CHECK #--</span>
                 <span id="ticket-mode-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[9px] font-black uppercase">DINE-IN</span>
                 <span id="ticket-source-pill" class="hidden px-2 py-0.5 rounded bg-orange-500 text-slate-950 text-[9px] font-black uppercase">DELIVERY</span>
               </div>
@@ -887,6 +896,65 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
         </select>
         <button onclick="loadExecutionEngines()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700">↻ Refresh</button>
         <button onclick="runNightlyEodCloseout()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition">🔒 Run Nightly EOD Z-Report</button>
+      </div>
+    </div>
+
+    <!-- SLICE 1: CONFIGURABLE WIPE & RESET + GO-LIVE CUTOVER (INSTALLER 1985 / OWNER / 2424) -->
+    <div id="slice1-wipe-cutover-panel" class="titanium-panel rounded-2xl p-5 border-2 border-amber-500/50 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[10px] font-black uppercase">Installer (1985) & Owner Cutover</span>
+            <span id="slice1-mode-badge" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase">LIVE MODE</span>
+          </div>
+          <h3 class="text-lg font-black text-white mt-1">🧹 Configurable Wipe & Reset Selector + Go-Live Cutover</h3>
+          <p class="text-xs text-slate-400">Scoped strictly to active venue (<code id="slice1-active-venue-id" class="text-emerald-400">--</code>).</p>
+        </div>
+        <button type="button" onclick="executeFullTrainingWipeAndGoLive()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition">
+          🚀 Full Training Wipe & Go Live
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+        <label class="flex items-center gap-2.5 rounded-xl bg-slate-950 border border-slate-800 p-3 cursor-pointer">
+          <input type="checkbox" id="wipe-scope-orders" value="ORDERS_CHECKS" checked class="w-4 h-4 accent-amber-500" />
+          <span class="font-bold text-white">1) Training / Mock Orders & Closed Checks (Reset Check # Counter)</span>
+        </label>
+        <label class="flex items-center gap-2.5 rounded-xl bg-slate-950 border border-slate-800 p-3 cursor-pointer">
+          <input type="checkbox" id="wipe-scope-shifts" value="SHIFTS" checked class="w-4 h-4 accent-amber-500" />
+          <span class="font-bold text-white">2) Timeclock Shifts & Open/Closed Shift Logs</span>
+        </label>
+        <label class="flex items-center gap-2.5 rounded-xl bg-slate-950 border border-slate-800 p-3 cursor-pointer">
+          <input type="checkbox" id="wipe-scope-menu" value="MENU_MODS" class="w-4 h-4 accent-amber-500" />
+          <span class="font-bold text-white">3) Menu Items, Sub-Categories & Modifiers</span>
+        </label>
+        <label class="flex items-center gap-2.5 rounded-xl bg-slate-950 border border-slate-800 p-3 cursor-pointer">
+          <input type="checkbox" id="wipe-scope-staff" value="STAFF_SCHEDULES" class="w-4 h-4 accent-amber-500" />
+          <span class="font-bold text-white">4) Staff Roster & Schedules</span>
+        </label>
+        <label class="flex items-center gap-2.5 rounded-xl bg-slate-950 border border-slate-800 p-3 cursor-pointer">
+          <input type="checkbox" id="wipe-scope-inv-audit" value="INV_REDBOOK_AUDIT" checked class="w-4 h-4 accent-amber-500" />
+          <span class="font-bold text-white">5) Inventory, Depletion, Waste, Red Book & Audit Logs</span>
+        </label>
+        <label class="flex items-center gap-2.5 rounded-xl bg-slate-950 border border-slate-800 p-3 cursor-pointer">
+          <input type="checkbox" id="wipe-scope-chat" value="MOD_CHAT_ALERTS" checked class="w-4 h-4 accent-amber-500" />
+          <span class="font-bold text-white">6) MOD Chat Messages & Session Alerts</span>
+        </label>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-rose-500/40 rounded-xl p-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-rose-300 font-black uppercase">Confirm by typing</span>
+          <code class="px-2 py-0.5 rounded bg-rose-950 border border-rose-500/50 text-rose-200 font-mono font-bold">RESET</code>
+          <input id="wipe-reset-confirm-input" type="text" placeholder="Type RESET" class="w-32 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold uppercase" />
+          <label class="flex items-center gap-1.5 text-emerald-300 font-bold ml-1 cursor-pointer">
+            <input type="checkbox" id="wipe-switch-live-mode" checked class="w-4 h-4 accent-emerald-500" />
+            <span>Set Live Mode (is_training = false)</span>
+          </label>
+        </div>
+        <button type="button" onclick="executeSelectedWipeAndReset()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black uppercase">
+          🗑️ Wipe Selected Scopes
+        </button>
       </div>
     </div>
 
@@ -1642,6 +1710,17 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
         </div>
         <input id="page-mod-note" type="text" oninput="syncModNativeSmsHref()" placeholder="Optional table/guest note..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
       </div>
+      <div class="flex flex-wrap gap-1.5 text-[11px] font-black">
+        <button type="button" onclick="applyModQuickChip('Need Void Approval')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200">🚫 Need Void Approval</button>
+        <button type="button" onclick="applyModQuickChip('Need Comp / Discount')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200">👑 Need Comp / Discount</button>
+        <button type="button" onclick="applyModQuickChip('Need Tab Transfer')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-200">🔄 Need Tab Transfer</button>
+        <button type="button" onclick="applyModQuickChip('Guest / VIP Assistance Needed')" class="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/50 text-purple-200">🥂 Guest / VIP Assistance</button>
+        <button type="button" onclick="applyModQuickChip('86 / Low Stock Alert')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-200">📦 86 / Low Stock</button>
+      </div>
+
+      <div id="mod-chat-thread-list" class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2 max-h-52 overflow-y-auto text-xs">
+        <div class="text-slate-500 text-center py-2">No live MOD chat messages yet.</div>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
         <button onclick="dispatchModPage(false)" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">📲 Fire Relay & Floor Page</button>
         <a id="page-mod-native-sms-link" href="sms:" onclick="dispatchModPage(true)" class="w-full py-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-black text-xs uppercase text-center flex items-center justify-center">💬 1-Tap Native Cell SMS</a>
@@ -1778,6 +1857,23 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <h3 class="text-lg font-black text-white">🧾 Closed Checks — Reprint Receipt or Manager Reopen</h3>
         </div>
         <button onclick="document.getElementById('closed-checks-modal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button type="button" id="cc-tab-shift" onclick="switchClosedChecksVaultTab('SHIFT')" class="px-3 py-1.5 rounded-lg font-black bg-sky-500 text-slate-950">Active Shift Closed Checks</button>
+        <button type="button" id="cc-tab-vault" onclick="switchClosedChecksVaultTab('VAULT')" class="px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-amber-300 border border-amber-500/40">🔒 Chargeback & Check Vault</button>
+      </div>
+
+      <div id="cc-shift-filter-bar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <input id="closed-check-search-input" type="text" oninput="filterAndRenderClosedChecks()" placeholder="Search Check # (e.g. #1001 or 1001), Tab, Staff, Tender..." class="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+        <span id="closed-check-search-count" class="text-[11px] font-mono text-emerald-400">0 checks</span>
+      </div>
+
+      <div id="cc-vault-filter-bar" class="hidden flex-wrap items-center justify-between gap-2 bg-slate-950 border border-amber-500/30 rounded-xl p-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="cc-vault-date-input" type="date" onchange="loadHistoricalChargebackVault()" class="no-touch-kb bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-bold" />
+          <input id="cc-vault-query-input" type="text" oninput="renderHistoricalChargebackVault()" placeholder="Check #, Card Ref, Tab, Staff..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-bold" />
+        </div>
+        <button type="button" onclick="exportChargebackVaultCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase">⬇️ Export CSV</button>
       </div>
       <div id="closed-checks-modal-list" class="space-y-2 max-h-96 overflow-y-auto text-xs"></div>
     </div>
@@ -8431,6 +8527,910 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
       renderTouchKeyboardKeys(isNum);
       document.getElementById("carbon-touch-keyboard").classList.remove("hidden");
     });
+
+    // --- SLICE 1: INSTALLER MODE (PIN 1985) + WIPE & RESET + GO-LIVE CUTOVER ---
+    let isInstallerSessionActive = false;
+    let activeTrainingSessionId = "";
+
+    function syncSlice1ScopeUi() {
+      const scopeText = VENUE_CODE + " • " + VENUE_ID;
+      const lockScope = document.getElementById("lockscreen-venue-scope");
+      const cutVenue = document.getElementById("slice1-active-venue-id");
+      const lockBadge = document.getElementById("lockscreen-installer-badge");
+      const hdrBadge = document.getElementById("ui-mode-badge");
+      const modeBadge = document.getElementById("slice1-mode-badge");
+
+      if (lockScope) lockScope.textContent = scopeText;
+      if (cutVenue) cutVenue.textContent = scopeText;
+
+      const trainingFlag = Boolean(isInstallerSessionActive || (venueRecord && venueRecord.is_training));
+      if (lockBadge) lockBadge.classList.toggle("hidden", !isInstallerSessionActive);
+
+      if (isInstallerSessionActive && hdrBadge) {
+        hdrBadge.textContent = "INSTALLER MODE • " + VENUE_CODE;
+        hdrBadge.className = "ml-2 px-2.5 py-0.5 text-[10px] font-black uppercase rounded bg-amber-500/20 text-amber-300 border border-amber-500/60";
+      }
+      if (modeBadge) {
+        modeBadge.textContent = trainingFlag ? "INSTALLER / TRAINING MODE" : "LIVE MODE";
+        modeBadge.className = trainingFlag
+          ? "px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[10px] font-black uppercase"
+          : "px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase";
+      }
+    }
+
+    const _slice1OrigVerifyPin = verifyPin;
+    verifyPin = async function(pin) {
+      const cleanPin = String(pin || "").trim();
+      if (cleanPin === "1985") {
+        enteredPin = "";
+        updatePinDots();
+        isInstallerSessionActive = true;
+        activeTrainingSessionId = "TRN-" + VENUE_CODE + "-" + Date.now();
+        gatePendingUser = {
+          id: null,
+          full_name: "Installer (1985)",
+          role: "Installer",
+          role_tier: "Installer",
+          pin_code: "1985",
+          hourly_rate: 0
+        };
+        gatePendingShift = {
+          id: "INSTALLER-SHIFT",
+          clock_in: new Date().toISOString(),
+          status: "ACTIVE",
+          cc_tips: 0
+        };
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+          is_training: true,
+          training_session_id: activeTrainingSessionId,
+          updated_at: new Date().toISOString()
+        });
+        syncSlice1ScopeUi();
+        await confirmEnterSalesRegister(false);
+        showCarbonToast("🛠️ INSTALLER MODE (PIN 1985) active for " + VENUE_CODE, "warn");
+        return;
+      }
+      if (cleanPin === "2424") {
+        isInstallerSessionActive = false;
+        activeTrainingSessionId = "";
+      }
+      return await _slice1OrigVerifyPin(cleanPin);
+    };
+
+    const _slice1OrigIsMgmt = isCurrentUserMgmt;
+    isCurrentUserMgmt = function() {
+      if (isInstallerSessionActive) return true;
+      if (!currentUser) return false;
+      return getNormalizedRole(currentUser).toUpperCase() === "INSTALLER" || _slice1OrigIsMgmt();
+    };
+
+    const _slice1OrigIsReportsAuth = isUserReportsAuthorized;
+    isUserReportsAuthorized = function(user) {
+      if (isInstallerSessionActive) return true;
+      if (!user) return false;
+      return getNormalizedRole(user).toUpperCase() === "INSTALLER" || _slice1OrigIsReportsAuth(user);
+    };
+
+    const _slice1OrigSafeInsert = safeInsertWithColumnFallback;
+    safeInsertWithColumnFallback = async function(tableName, payloadObj) {
+      const row = Object.assign({}, payloadObj);
+      if (isInstallerSessionActive && !Object.prototype.hasOwnProperty.call(row, "is_training")) {
+        row.is_training = true;
+        row.training_session_id = activeTrainingSessionId || ("TRN-" + VENUE_CODE);
+      }
+      return await _slice1OrigSafeInsert(tableName, row);
+    };
+
+    function getSelectedWipeScopes() {
+      return [
+        "wipe-scope-orders",
+        "wipe-scope-shifts",
+        "wipe-scope-menu",
+        "wipe-scope-staff",
+        "wipe-scope-inv-audit",
+        "wipe-scope-chat"
+      ].map(function(id) {
+        const el = document.getElementById(id);
+        return (el && el.checked) ? el.value : null;
+      }).filter(Boolean);
+    }
+
+    function canRunSlice1Wipe() {
+      if (isInstallerSessionActive) return true;
+      if (currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER") return true;
+      if (reportsUnlockedApprover && getNormalizedRole(reportsUnlockedApprover).toUpperCase() === "OWNER") return true;
+      return false;
+    }
+
+    async function runSlice1WipeScopes(scopes, switchToLive) {
+      if (!canRunSlice1Wipe()) {
+        return showCarbonToast("🔒 Wipe & Reset requires Installer PIN 1985 or Owner PIN.", "error");
+      }
+      if (!VENUE_ID) {
+        return showCarbonToast("Active venue_id scope missing.", "error");
+      }
+      const confirmEl = document.getElementById("wipe-reset-confirm-input");
+      const typed = String((confirmEl && confirmEl.value) || "").trim().toUpperCase();
+      if (typed !== "RESET") {
+        return showCarbonToast("Type RESET in the confirmation box first.", "warn");
+      }
+      if (!scopes || !scopes.length) {
+        return showCarbonToast("Select at least one data scope to wipe.", "warn");
+      }
+
+      const wipeTableForActiveVenue = async function(tbl) {
+        try {
+          const { error } = await db.from(tbl).delete().eq("venue_id", VENUE_ID);
+          if (error) console.warn("Wipe warning (" + tbl + "):", error.message);
+        } catch (_) {}
+      };
+
+      if (scopes.includes("ORDERS_CHECKS")) {
+        await wipeTableForActiveVenue("prep_tickets");
+        await wipeTableForActiveVenue("delivery_orders");
+        await wipeTableForActiveVenue("orders");
+        try {
+          await db.rpc("rpc_reset_venue_check_counter", { p_venue_id: VENUE_ID, p_start_number: 1001 });
+        } catch (_) {}
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { next_check_number: 1001 });
+        openTabsList = [];
+        recentClosedChecksList = [];
+        ticket = [];
+        activeOpenTabId = null;
+        renderTicket();
+        renderOpenTabsStrip();
+      }
+
+      if (scopes.includes("SHIFTS")) {
+        await wipeTableForActiveVenue("timeclock_shifts");
+        activeShiftRecord = null;
+      }
+
+      if (scopes.includes("MENU_MODS")) {
+        await wipeTableForActiveVenue("modifier_groups");
+        await wipeTableForActiveVenue("menu_items");
+        menuItems = [];
+        modifierGroups = [];
+      }
+
+      if (scopes.includes("STAFF_SCHEDULES")) {
+        await wipeTableForActiveVenue("venue_labor_schedules");
+        await wipeTableForActiveVenue("staff_users");
+        staffList = [];
+      }
+
+      if (scopes.includes("INV_REDBOOK_AUDIT")) {
+        await wipeTableForActiveVenue("inventory_depletion_log");
+        await wipeTableForActiveVenue("liquor_inventory");
+        await wipeTableForActiveVenue("food_inventory");
+        await wipeTableForActiveVenue("dry_goods_inventory");
+        await wipeTableForActiveVenue("mod_red_book_logs");
+        await wipeTableForActiveVenue("governance_audits");
+        await wipeTableForActiveVenue("eod_reports");
+        shiftNoSaleCount = 0;
+        localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, "0");
+        updateNoSaleBadge();
+      }
+
+      if (scopes.includes("MOD_CHAT_ALERTS")) {
+        await wipeTableForActiveVenue("mod_chat_messages");
+        await wipeTableForActiveVenue("floor_pages_log");
+        await wipeTableForActiveVenue("owner_alert_dispatches");
+        floorPagesList = [];
+      }
+
+      if (switchToLive) {
+        isInstallerSessionActive = false;
+        activeTrainingSessionId = "";
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+          is_training: false,
+          training_session_id: "",
+          next_check_number: 1001,
+          updated_at: new Date().toISOString()
+        });
+        if (venueRecord) {
+          venueRecord.is_training = false;
+          venueRecord.training_session_id = "";
+        }
+      }
+
+      if (confirmEl) confirmEl.value = "";
+      syncSlice1ScopeUi();
+      await initCarbonOS();
+      if (typeof loadExecutionEngines === "function") await loadExecutionEngines();
+      showCarbonToast("✅ Wipe & Reset complete for " + VENUE_CODE + (switchToLive ? " — Live Mode active!" : ""), "ok");
+    }
+
+    async function executeSelectedWipeAndReset() {
+      const scopes = getSelectedWipeScopes();
+      const goLive = Boolean((document.getElementById("wipe-switch-live-mode") || {}).checked);
+      await runSlice1WipeScopes(scopes, goLive);
+    }
+
+    async function executeFullTrainingWipeAndGoLive() {
+      const confirmEl = document.getElementById("wipe-reset-confirm-input");
+      if (confirmEl && !String(confirmEl.value || "").trim()) {
+        confirmEl.value = "RESET";
+      }
+      const allScopes = ["ORDERS_CHECKS", "SHIFTS", "MENU_MODS", "STAFF_SCHEDULES", "INV_REDBOOK_AUDIT", "MOD_CHAT_ALERTS"];
+      await runSlice1WipeScopes(allScopes, true);
+    }
+
+    // --- CHUNK 2: SEQUENTIAL CHECK #1001+, SEARCH, Z-TAPE CLEAR & CHARGEBACK VAULT ---
+    let currentTicketCheckNumber = null;
+    let activeClosedChecksTab = "SHIFT";
+    let chargebackVaultRows = [];
+
+    async function ensureAllocatedCheckNumber() {
+      if (currentTicketCheckNumber && Number(currentTicketCheckNumber) >= 1001) {
+        return Number(currentTicketCheckNumber);
+      }
+      try {
+        const rpcRes = await db.rpc("rpc_allocate_next_check_number", { p_venue_id: VENUE_ID });
+        if (!rpcRes.error && rpcRes.data && Number(rpcRes.data) >= 1001) {
+          currentTicketCheckNumber = Number(rpcRes.data);
+          updateTicketCheckNumberBadge();
+          return currentTicketCheckNumber;
+        }
+      } catch (_) {}
+
+      const pool = (openTabsList || []).concat(recentClosedChecksList || [])
+        .map(function(o) { return Number(o.check_number || 0); })
+        .filter(function(n) { return n >= 1001; });
+      currentTicketCheckNumber = pool.length ? (Math.max.apply(null, pool) + 1) : 1001;
+      updateTicketCheckNumberBadge();
+      return currentTicketCheckNumber;
+    }
+
+    function updateTicketCheckNumberBadge() {
+      const el = document.getElementById("ticket-check-number-badge");
+      if (!el) return;
+      el.textContent = currentTicketCheckNumber && Number(currentTicketCheckNumber) >= 1001
+        ? ("CHECK #" + Number(currentTicketCheckNumber))
+        : "CHECK #--";
+    }
+
+    function getOrderCheckLabel(ord) {
+      const num = Number((ord && ord.check_number) || 0);
+      return num >= 1001 ? ("CHECK #" + num) : "";
+    }
+
+    const _c2OrigAddItem = addItemToTicket;
+    addItemToTicket = async function(item) {
+      await ensureAllocatedCheckNumber();
+      _c2OrigAddItem(item);
+      updateTicketCheckNumberBadge();
+    };
+
+    const _c2OrigRecallTab = recallOpenTab;
+    recallOpenTab = function(tabId) {
+      _c2OrigRecallTab(tabId);
+      const tab = openTabsList.find(function(t) { return String(t.id) === String(tabId); });
+      currentTicketCheckNumber = (tab && Number(tab.check_number) >= 1001) ? Number(tab.check_number) : null;
+      updateTicketCheckNumberBadge();
+    };
+
+    const _c2OrigRoutePrep = routeItemsToPrep;
+    routeItemsToPrep = async function(orderId, tabName, itemsToRoute, sourceOverride) {
+      const chkNum = await ensureAllocatedCheckNumber();
+      const unsent = (itemsToRoute || []).filter(function(i) { return !i.sent_to_prep && !i.voided; });
+      const res = await _c2OrigRoutePrep(orderId, tabName, itemsToRoute, sourceOverride);
+      if (unsent.length && chkNum >= 1001) {
+        try {
+          await db.from("prep_tickets").update({ check_number: chkNum }).eq("order_id", String(orderId)).is("check_number", null);
+        } catch (_) {}
+      }
+      return res;
+    };
+
+    const _c2OrigCloseAndPush = closeAndPushCheck;
+    closeAndPushCheck = async function(paymentMeta) {
+      const chkNum = await ensureAllocatedCheckNumber();
+      if (activeOpenTabId && chkNum >= 1001) {
+        await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, { check_number: chkNum });
+      }
+      const res = await _c2OrigCloseAndPush(paymentMeta);
+      currentTicketCheckNumber = null;
+      updateTicketCheckNumberBadge();
+      return res;
+    };
+
+    const _c2OrigRenderPrep = renderPrepQueues;
+    renderPrepQueues = function() {
+      _c2OrigRenderPrep();
+      const numByOrderId = {};
+      (openTabsList || []).concat(recentClosedChecksList || []).forEach(function(o) {
+        if (o && o.id && Number(o.check_number) >= 1001) {
+          numByOrderId[String(o.id)] = Number(o.check_number);
+        }
+      });
+      document.querySelectorAll("#kds-kitchen-list > div, #kds-bar-list > div").forEach(function(card) {
+        const btn = card.querySelector('button[onclick*="bumpWholeCheckCard"]');
+        if (!btn) return;
+        const m = String(btn.getAttribute("onclick") || "").match(/bumpWholeCheckCard\('([^']+)'\)/);
+        if (!m) return;
+        const firstId = m[1].split(",")[0];
+        const prepObj = (prepTicketsList || []).find(function(p) { return String(p.id) === String(firstId); });
+        const chkNum = (prepObj && Number(prepObj.check_number) >= 1001)
+          ? Number(prepObj.check_number)
+          : (prepObj && prepObj.order_id ? numByOrderId[String(prepObj.order_id)] : null);
+        if (chkNum && !card.querySelector(".c2-kds-chk-badge")) {
+          const titleRow = card.querySelector(".flex.flex-wrap.items-center.gap-1\\.5");
+          if (titleRow) {
+            const b = document.createElement("span");
+            b.className = "c2-kds-chk-badge px-2 py-0.5 rounded bg-sky-500/20 border border-sky-500/50 text-sky-300 text-[10px] font-mono font-black";
+            b.textContent = "CHECK #" + chkNum;
+            titleRow.prepend(b);
+          }
+        }
+      });
+    };
+
+    const _c2OrigReprint = reprintClosedCheckReceipt;
+    reprintClosedCheckReceipt = function(orderId) {
+      const ord = recentClosedChecksList.find(function(o) { return String(o.id) === String(orderId); })
+        || chargebackVaultRows.find(function(o) { return String(o.id) === String(orderId); });
+      if (ord && !recentClosedChecksList.some(function(o) { return String(o.id) === String(orderId); })) {
+        recentClosedChecksList.push(ord);
+      }
+      _c2OrigReprint(orderId);
+      const root = document.getElementById("thermal-ztape-print-root");
+      const chkLbl = getOrderCheckLabel(ord);
+      if (root && chkLbl && root.innerHTML.indexOf(chkLbl) === -1) {
+        root.innerHTML = root.innerHTML.replace(
+          "DUPLICATE GUEST RECEIPT</div>",
+          "DUPLICATE GUEST RECEIPT</div><div class='zt-center zt-bold'>" + escHtml(chkLbl) + "</div>"
+        );
+      }
+    };
+
+    function switchClosedChecksVaultTab(mode) {
+      activeClosedChecksTab = mode === "VAULT" ? "VAULT" : "SHIFT";
+      const tabShift = document.getElementById("cc-tab-shift");
+      const tabVault = document.getElementById("cc-tab-vault");
+      const shiftBar = document.getElementById("cc-shift-filter-bar");
+      const vaultBar = document.getElementById("cc-vault-filter-bar");
+
+      if (tabShift) tabShift.className = activeClosedChecksTab === "SHIFT"
+        ? "px-3 py-1.5 rounded-lg font-black bg-sky-500 text-slate-950"
+        : "px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-slate-300 border border-slate-700";
+      if (tabVault) tabVault.className = activeClosedChecksTab === "VAULT"
+        ? "px-3 py-1.5 rounded-lg font-black bg-amber-500 text-slate-950"
+        : "px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-amber-300 border border-amber-500/40";
+
+      if (shiftBar) shiftBar.classList.toggle("hidden", activeClosedChecksTab !== "SHIFT");
+      if (vaultBar) {
+        vaultBar.classList.toggle("hidden", activeClosedChecksTab !== "VAULT");
+        vaultBar.classList.toggle("flex", activeClosedChecksTab === "VAULT");
+      }
+
+      if (activeClosedChecksTab === "VAULT") {
+        const authed = Boolean(
+          (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) ||
+          reportsUnlockedApprover ||
+          (currentUser && isUserReportsAuthorized(currentUser))
+        );
+        if (!authed) {
+          openExecutivePinModal(
+            "CHARGEBACK_VAULT",
+            "Chargeback & Check Vault",
+            "🔒 Executive PIN Required",
+            "Enter a Manager, Admin, Owner, or Installer PIN to view historical checks & chargebacks."
+          );
+          return;
+        }
+        loadHistoricalChargebackVault();
+      } else {
+        filterAndRenderClosedChecks();
+      }
+    }
+
+    const _c2OrigConfirmExecGate = confirmReportsPinGate;
+    confirmReportsPinGate = function() {
+      const wasVault = pendingExecGateTarget === "CHARGEBACK_VAULT";
+      _c2OrigConfirmExecGate();
+      if (wasVault && reportsUnlockedApprover) {
+        document.getElementById("closed-checks-modal").classList.remove("hidden");
+        switchClosedChecksVaultTab("VAULT");
+      }
+    };
+
+    function filterAndRenderClosedChecks() {
+      const box = document.getElementById("closed-checks-modal-list");
+      if (!box) return;
+      const rawQ = String((document.getElementById("closed-check-search-input") || {}).value || "").trim().toLowerCase().replace(/^#/, "");
+      const list = (recentClosedChecksList || []).filter(function(c) {
+        if (!rawQ) return true;
+        const hay = [
+          String(c.check_number || ""),
+          String(c.tab_name || ""),
+          String(c.staff_name || ""),
+          String(c.payment_method || "")
+        ].join(" ").toLowerCase();
+        return hay.indexOf(rawQ) !== -1;
+      });
+      const cntEl = document.getElementById("closed-check-search-count");
+      if (cntEl) cntEl.textContent = list.length + " check(s)";
+
+      box.innerHTML = list.length
+        ? list.map(function(c) {
+            const chkLbl = getOrderCheckLabel(c);
+            const dt = c.created_at ? new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+            const tot = Number(c.total_amount || c.subtotal || 0);
+            return '<div class="rounded-xl bg-slate-950 border border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<div class="font-black text-white">' + (chkLbl ? '<span class="text-sky-400 font-mono mr-1.5">' + escHtml(chkLbl) + '</span>' : '') +
+                  escHtml(c.tab_name || "Check") + ' <span class="text-emerald-400 ml-1">' + fmt(tot) + '</span></div>' +
+                '<div class="text-[11px] text-slate-400">' + escHtml(c.payment_method || "CARD") + " • " + escHtml(c.staff_name || "Staff") + (dt ? " • " + dt : "") + '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-2">' +
+                '<button onclick="reprintClosedCheckReceipt(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold">🖨️ Reprint Receipt</button>' +
+                '<button onclick="requestReopenClosedCheck(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black">🔓 Reopen (PIN)</button>' +
+              '</div>' +
+            '</div>';
+          }).join("")
+        : '<div class="text-center text-slate-500 py-6">0 closed checks in active shift.</div>';
+    }
+
+    const _c2OrigOpenClosed = openClosedChecksModal;
+    openClosedChecksModal = async function() {
+      await _c2OrigOpenClosed();
+      activeClosedChecksTab = "SHIFT";
+      const inp = document.getElementById("closed-check-search-input");
+      if (inp) inp.value = "";
+      switchClosedChecksVaultTab("SHIFT");
+    };
+
+    async function loadHistoricalChargebackVault() {
+      const rows = await fetchScopedOrFallback("orders", "created_at", false, 1000);
+      chargebackVaultRows = (rows || []).filter(function(o) {
+        const st = String(o.status || "").toUpperCase();
+        return st === "CLOSED" || st === "VOIDED" || st === "CHARGEBACK" || Number(o.discount_amount || 0) > 0;
+      });
+      renderHistoricalChargebackVault();
+    }
+
+    function renderHistoricalChargebackVault() {
+      const box = document.getElementById("closed-checks-modal-list");
+      if (!box) return;
+      const dateFilter = String((document.getElementById("cc-vault-date-input") || {}).value || "").trim();
+      const q = String((document.getElementById("cc-vault-query-input") || {}).value || "").trim().toLowerCase().replace(/^#/, "");
+
+      const matches = chargebackVaultRows.filter(function(o) {
+        if (dateFilter) {
+          const rowIso = o.created_at ? toLocalIsoDateStr(new Date(o.created_at)) : "";
+          if (rowIso !== dateFilter) return false;
+        }
+        if (!q) return true;
+        const hay = [
+          String(o.check_number || ""),
+          String(o.tab_name || ""),
+          String(o.staff_name || ""),
+          String(o.processor_ref || ""),
+          String(o.payment_method || ""),
+          String(o.status || "")
+        ].join(" ").toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+
+      box.innerHTML = matches.length
+        ? matches.map(function(c) {
+            const chkLbl = getOrderCheckLabel(c);
+            const dt = c.created_at ? new Date(c.created_at).toLocaleString() : "";
+            const tot = Number(c.total_amount || c.subtotal || 0);
+            return '<div class="rounded-xl bg-slate-950 border border-amber-500/30 p-3 flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<div class="font-black text-white">' + (chkLbl ? '<span class="text-amber-300 font-mono mr-1.5">' + escHtml(chkLbl) + '</span>' : '') +
+                  escHtml(c.tab_name || "Check") + ' <span class="text-emerald-400 ml-1">' + fmt(tot) + '</span>' +
+                  ' <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px]">' + escHtml(c.status || "CLOSED") + '</span></div>' +
+                '<div class="text-[11px] text-slate-400">' + escHtml(c.payment_method || "CARD") + (c.processor_ref ? " • Ref: " + escHtml(c.processor_ref) : "") + " • " + escHtml(dt) + '</div>' +
+              '</div>' +
+              '<button onclick="reprintClosedCheckReceipt(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold">🖨️ 80mm Receipt</button>' +
+            '</div>';
+          }).join("")
+        : '<div class="text-center text-slate-500 py-6">0 historical vault checks found.</div>';
+    }
+
+    function exportChargebackVaultCsv() {
+      const rows = [["Check_Number", "Timestamp", "Tab_Name", "Staff", "Status", "Payment_Method", "Processor_Ref", "Subtotal", "Tax", "Tip", "Total_Amount"]];
+      chargebackVaultRows.forEach(function(c) {
+        rows.push([
+          c.check_number || "",
+          c.created_at || "",
+          c.tab_name || "",
+          c.staff_name || "",
+          c.status || "",
+          c.payment_method || "",
+          c.processor_ref || "",
+          Number(c.subtotal || 0).toFixed(2),
+          Number(c.tax || 0).toFixed(2),
+          Number(c.cc_tip || c.tip_amount || 0).toFixed(2),
+          Number(c.total_amount || 0).toFixed(2)
+        ]);
+      });
+      triggerCsvDownload("carbon_chargeback_vault_" + VENUE_CODE + ".csv", rows);
+    }
+
+    const _c2OrigSealZTape = sealNightlyZTapeAndDispatch;
+    sealNightlyZTapeAndDispatch = async function() {
+      const res = await _c2OrigSealZTape();
+      recentClosedChecksList = [];
+      currentTicketCheckNumber = null;
+      updateTicketCheckNumberBadge();
+      if (activeClosedChecksTab === "SHIFT") filterAndRenderClosedChecks();
+      return res;
+    };
+
+    // --- CHUNK 3: TERMINAL SHIFT CASH-OUT, OPEN-CHECK BLOCKER & LIVE MOD CHAT ---
+    let modChatFeedRows = [];
+    let modChatChannelSub = null;
+
+    async function triggerTerminalShiftCashOut() {
+      if (!currentUser) return showCarbonToast("Log in first.", "warn");
+      if (await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out")) return;
+      await runStaffShiftCheckoutReport();
+    }
+
+    const _c3OrigCheckOpenBlocker = checkStaffOpenChecksBlocker;
+    checkStaffOpenChecksBlocker = async function(user, actionLabel) {
+      if (!user) return false;
+      const roleU = getNormalizedRole(user).trim().toUpperCase();
+      const isBlockedRole = roleU === "SERVER" || roleU === "BARTENDER" || roleU === "BOTTLE GIRL" || roleU === "BOTTLE_GIRL";
+      if (!isBlockedRole) return await _c3OrigCheckOpenBlocker(user, actionLabel);
+
+      const openRows = await fetchScopedOrFallback("orders", "created_at", false, 300);
+      const userIdStr = user.id != null ? String(user.id).trim().toLowerCase() : "";
+      const userNameStr = String(user.full_name || "").trim().toLowerCase();
+
+      const matchingOpen = (openRows || []).filter(function(o) {
+        if (String(o.status || "").trim().toUpperCase() !== "OPEN") return false;
+        const orderStaffId = o.staff_id != null ? String(o.staff_id).trim().toLowerCase() : "";
+        const orderStaffName = String(o.staff_name || "").trim().toLowerCase();
+        const matchById = Boolean(userIdStr && orderStaffId && orderStaffId === userIdStr);
+        const matchByName = Boolean(userNameStr && orderStaffName && orderStaffName === userNameStr);
+        return matchById || matchByName;
+      });
+
+      if (!matchingOpen.length) return false;
+
+      const descEl = document.getElementById("open-checks-blocker-desc");
+      const listEl = document.getElementById("open-checks-blocker-list");
+      if (descEl) {
+        descEl.textContent = (user.full_name || "Staff") + " (" + getNormalizedRole(user) + ") has " +
+          matchingOpen.length + " OPEN check(s). Close or transfer all open checks before " + (actionLabel || "clocking out") + ":";
+      }
+      if (listEl) {
+        listEl.innerHTML = matchingOpen.map(function(o) {
+          const amt = Number(o.total_amount || o.subtotal || o.total_retail || 0);
+          const chkTag = Number(o.check_number || 0) >= 1001 ? ("CHECK #" + Number(o.check_number) + " • ") : "";
+          const tabLbl = o.tab_name || o.table_code || "Open Check";
+          return '<div class="rounded-xl bg-slate-950 border border-rose-500/40 px-3 py-2 flex items-center justify-between">' +
+            '<span class="font-black text-white">📌 ' + escHtml(chkTag + tabLbl) + '</span>' +
+            '<span class="font-black text-amber-300">' + fmt(amt) + '</span>' +
+          '</div>';
+        }).join("");
+      }
+      document.getElementById("open-checks-blocker-modal").classList.remove("hidden");
+      return true;
+    };
+
+    function applyModQuickChip(chipText) {
+      const inp = document.getElementById("page-mod-note");
+      if (inp) {
+        inp.value = chipText;
+        syncModNativeSmsHref();
+      }
+    }
+
+    function isModLeadershipUser() {
+      if (!currentUser) return false;
+      const r = getNormalizedRole(currentUser).trim().toUpperCase();
+      return r === "MOD" || r === "MANAGER" || r === "ADMIN" || r === "OWNER" || r === "INSTALLER";
+    }
+
+    async function loadLiveModChatFeed() {
+      modChatFeedRows = await fetchScopedOrFallback("mod_chat_messages", "created_at", false, 40);
+      renderLiveModChatFeed();
+    }
+
+    function renderLiveModChatFeed() {
+      const box = document.getElementById("mod-chat-thread-list");
+      if (!box) return;
+      if (!modChatFeedRows.length) {
+        box.innerHTML = '<div class="text-slate-500 text-center py-2">No live MOD chat messages yet for ' + escHtml(VENUE_CODE) + '.</div>';
+        return;
+      }
+      box.innerHTML = modChatFeedRows.slice().reverse().map(function(m) {
+        const tm = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+        const crit = String(m.alert_level || "").toUpperCase() === "CRITICAL";
+        return '<div class="rounded-lg border p-2.5 space-y-1 ' +
+          (crit ? "border-rose-500/60 bg-rose-950/30" : "border-slate-800 bg-slate-900/80") + '">' +
+          '<div class="flex items-center justify-between gap-2 text-[10px]">' +
+            '<span class="font-black text-amber-300">' + escHtml(m.sender_name || "Staff") +
+              ' <em class="text-slate-400">(' + escHtml(m.station_id || terminalStationId) + ')</em></span>' +
+            '<span class="text-slate-400">' + escHtml(m.quick_action || m.alert_level || "") + (tm ? " • " + tm : "") + '</span>' +
+          '</div>' +
+          '<div class="text-xs text-white">' + escHtml(m.message_text || "") + '</div>' +
+        '</div>';
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function ensureModChatRealtime() {
+      if (modChatChannelSub) return;
+      modChatChannelSub = db.channel("carbon-mod-chat-live-" + VENUE_ID)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "mod_chat_messages" }, function(payload) {
+          const row = payload.new;
+          if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
+          if (!modChatFeedRows.some(function(x) { return x.id && x.id === row.id; })) {
+            modChatFeedRows.unshift(row);
+          }
+          renderLiveModChatFeed();
+          if (isModLeadershipUser()) {
+            showCarbonToast("💬 MOD Chat [" + (row.station_id || "") + "] " + (row.sender_name || "Staff") + ": " + (row.message_text || ""), "warn");
+          }
+        })
+        .subscribe();
+    }
+
+    const _c3OrigOpenModModal = openModPageModal;
+    openModPageModal = async function() {
+      _c3OrigOpenModModal();
+      ensureModChatRealtime();
+      await loadLiveModChatFeed();
+    };
+
+    const _c3OrigDispatchMod = dispatchModPage;
+    dispatchModPage = async function(fromNativeLink) {
+      const sel = document.getElementById("page-mod-target-select");
+      const targetWho = sel ? sel.value : "ALL_MOD_MGMT";
+      const reason = (document.getElementById("page-mod-reason") || {}).value || "MOD Alert";
+      const note = ((document.getElementById("page-mod-note") || {}).value || "").trim();
+      const sender = currentUser ? currentUser.full_name : "POS Terminal";
+      const senderRole = currentUser ? getNormalizedRole(currentUser) : "Staff";
+      const msgText = note || reason;
+
+      await safeInsertWithColumnFallback("mod_chat_messages", {
+        venue_id: VENUE_ID,
+        sender_name: sender,
+        sender_role: senderRole,
+        station_id: terminalStationId,
+        recipient_scope: targetWho === "ALL_MOD_MGMT" ? "ALL_MOD_MGMT" : "DIRECT_MOD",
+        target_recipient: targetWho,
+        quick_action: reason,
+        message_text: msgText,
+        alert_level: reason === "VIP Priority" ? "CRITICAL" : "HIGH"
+      });
+
+      await loadLiveModChatFeed();
+      return await _c3OrigDispatchMod(fromNativeLink);
+    };
+
+    // --- CHUNK 4: NA BEV, SUB-CATEGORIES, DYNAMIC LOGO, CROSS-SUITE & Z-TAPE STATUS ---
+    let activeSubCatPill = "ALL";
+    const SUBCATS_BY_MAIN = {
+      BAR: ["ALL", "DRAFT BEER", "BOTTLE BEER", "CHAMPAGNE", "COCKTAILS", "SPIRITS", "WINE"],
+      KITCHEN: ["ALL", "APPETIZER", "ENTREES", "HANDHELDS", "SIDES", "DESSERT"],
+      NA_BEV: ["ALL", "NA_BEV"]
+    };
+
+    function handleVenueLogoError() {
+      ["header", "lockscreen"].forEach(function(prefix) {
+        const img = document.getElementById(prefix + "-venue-logo-img");
+        const svg = document.getElementById(prefix + "-venue-logo-fallback");
+        if (img) { img.classList.add("hidden"); img.removeAttribute("src"); }
+        if (svg) svg.classList.remove("hidden");
+      });
+    }
+
+    function applyDynamicVenueLogo() {
+      const url = String((venueRecord && venueRecord.logo_url) || "").trim();
+      const altName = String((venueRecord && venueRecord.name) || ("Carbon • " + VENUE_CODE));
+      if (!url) {
+        handleVenueLogoError();
+        return;
+      }
+      ["header", "lockscreen"].forEach(function(prefix) {
+        const img = document.getElementById(prefix + "-venue-logo-img");
+        const svg = document.getElementById(prefix + "-venue-logo-fallback");
+        if (img) {
+          img.src = url;
+          img.alt = altName;
+          img.classList.remove("hidden");
+        }
+        if (svg) svg.classList.add("hidden");
+      });
+    }
+
+    function renderSubCategoryPills() {
+      const bar = document.getElementById("menu-subcategory-bar");
+      if (!bar) return;
+      const pillList = SUBCATS_BY_MAIN[activeMenuCategory];
+      if (!pillList || !pillList.length) {
+        bar.classList.add("hidden");
+        bar.classList.remove("flex");
+        activeSubCatPill = "ALL";
+        return;
+      }
+      bar.classList.remove("hidden");
+      bar.classList.add("flex");
+      bar.innerHTML = '<span class="text-[10px] font-black uppercase text-slate-400 mr-1">Sub-Category:</span>' +
+        pillList.map(function(sc) {
+          const isSel = activeSubCatPill === sc;
+          return '<button type="button" onclick="selectMenuSubCategory(\'' + sc.replace(/'/g, "\\'") + '\')" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition ' +
+            (isSel ? "bg-sky-500 text-slate-950" : "bg-slate-900 text-slate-300 border border-slate-700 hover:border-sky-400") + '">' +
+            escHtml(sc === "ALL" ? "ALL" : sc) + '</button>';
+        }).join("");
+    }
+
+    function selectMenuSubCategory(sc) {
+      activeSubCatPill = sc || "ALL";
+      renderSubCategoryPills();
+      renderMenuGrid();
+    }
+
+    function syncSubCatFromMainCat(catSelectId, subSelectId) {
+      const cEl = document.getElementById(catSelectId);
+      const sEl = document.getElementById(subSelectId);
+      if (cEl && sEl && String(cEl.value || "").toUpperCase() === "NA_BEV") {
+        sEl.value = "NA_BEV";
+      }
+    }
+
+    const _c4OrigSetMenuCat = setMenuCategory;
+    setMenuCategory = function(cat) {
+      activeSubCatPill = "ALL";
+      _c4OrigSetMenuCat(cat);
+      const naBtn = document.getElementById("cat-btn-NA_BEV");
+      if (naBtn) {
+        naBtn.className = cat === "NA_BEV"
+          ? "cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-black bg-emerald-500 text-slate-950 transition"
+          : "cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-teal-300 border border-teal-500/40 hover:border-teal-400 transition";
+      }
+      renderSubCategoryPills();
+      renderMenuGrid();
+    };
+
+    const _c4OrigRenderMenuGrid = renderMenuGrid;
+    renderMenuGrid = function() {
+      const grid = document.getElementById("menu-grid");
+      if (!grid) return;
+
+      if (activeMenuCategory === "NA_BEV") {
+        grid.innerHTML = "";
+        const naItems = menuItems.filter(function(item) {
+          if (isOwnerSkinMenuItem(item)) return false;
+          const catU = String(item.category || "").toUpperCase();
+          const subU = String(item.subcategory || "").toUpperCase();
+          const isNa = catU.indexOf("NA") !== -1 || subU.indexOf("NA") !== -1 || catU.indexOf("MOCKTAIL") !== -1 || catU.indexOf("BEVERAGE") !== -1;
+          if (!isNa) return false;
+          return activeSubCatPill === "ALL" || subU === activeSubCatPill || catU === activeSubCatPill;
+        });
+        if (!naItems.length) {
+          grid.innerHTML = '<div class="col-span-full text-xs text-slate-400 py-8 text-center">No NA BEV items in this sub-category yet.</div>';
+          return;
+        }
+        naItems.forEach(function(item) {
+          const disabled = Boolean(item.is_86d);
+          const btn = document.createElement("button");
+          btn.disabled = disabled;
+          btn.onclick = function() { addItemToTicket(item); };
+          btn.className = disabled
+            ? "p-4 rounded-xl bg-slate-950 border border-rose-900/50 opacity-50 text-left cursor-not-allowed"
+            : "p-4 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-teal-400 text-left transition flex flex-col justify-between";
+          btn.innerHTML = '<div><div class="text-[10px] font-bold uppercase text-teal-300">' + escHtml(item.subcategory || item.category || "NA_BEV") + '</div>' +
+            '<div class="text-sm font-black text-white mt-1">' + escHtml(item.name) + '</div></div>' +
+            '<div class="mt-3 text-base font-black text-emerald-400">' + fmt(item.price || 0) + '</div>';
+          grid.appendChild(btn);
+        });
+        return;
+      }
+
+      _c4OrigRenderMenuGrid();
+
+      if (activeSubCatPill !== "ALL" && (activeMenuCategory === "BAR" || activeMenuCategory === "KITCHEN")) {
+        const subItems = menuItems.filter(function(item) {
+          if (isOwnerSkinMenuItem(item)) return false;
+          const isFood = isFoodMenuItem(item);
+          if ((activeMenuCategory === "KITCHEN") !== isFood) return false;
+          const subU = String(item.subcategory || item.category || "").toUpperCase();
+          return subU.indexOf(activeSubCatPill) !== -1;
+        });
+        grid.innerHTML = "";
+        if (!subItems.length) {
+          grid.innerHTML = '<div class="col-span-full text-xs text-slate-400 py-8 text-center">No items under ' + escHtml(activeSubCatPill) + '.</div>';
+          return;
+        }
+        subItems.forEach(function(item) {
+          const disabled = Boolean(item.is_86d);
+          const isFood = isFoodMenuItem(item);
+          const btn = document.createElement("button");
+          btn.disabled = disabled;
+          btn.onclick = function() { addItemToTicket(item); };
+          btn.className = disabled
+            ? "p-4 rounded-xl bg-slate-950 border border-rose-900/50 opacity-50 text-left cursor-not-allowed"
+            : "p-4 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-emerald-400 text-left transition flex flex-col justify-between";
+          btn.innerHTML = '<div><div class="text-[10px] font-bold uppercase text-sky-300">' + escHtml(item.subcategory || item.category || "") + '</div>' +
+            '<div class="text-sm font-black text-white mt-1">' + escHtml(item.name) + '</div></div>' +
+            '<div class="mt-3 flex items-baseline justify-between"><span class="text-base font-black text-emerald-400">' + fmt(item.price || 0) + '</span>' +
+            '<span class="text-[9px] font-mono text-slate-500">' + (isFood ? "→ KITCHEN KDS" : "→ BAR KDS") + '</span></div>';
+          grid.appendChild(btn);
+        });
+      }
+    };
+
+    const _c4OrigCreateItem = createMenuItem;
+    createMenuItem = async function() {
+      const subVal = String((document.getElementById("add-item-subcat") || {}).value || "").trim().toUpperCase();
+      const res = await _c4OrigCreateItem();
+      if (subVal) {
+        const last = menuItems[menuItems.length - 1];
+        if (last && last.id) await safeUpdateWithColumnFallback("menu_items", "id", last.id, { subcategory: subVal });
+      }
+      return res;
+    };
+
+    const _c4OrigOpenEditItem = openEditMenuItemModal;
+    openEditMenuItemModal = function(itemId) {
+      _c4OrigOpenEditItem(itemId);
+      const item = menuItems.find(function(m) { return String(m.id) === String(itemId); });
+      const subSel = document.getElementById("modal-edit-subcat");
+      if (subSel) subSel.value = (item && item.subcategory) ? String(item.subcategory).toUpperCase() : "";
+    };
+
+    const _c4OrigCommitEditItem = commitFullMenuItemEdit;
+    commitFullMenuItemEdit = async function() {
+      const itemId = (document.getElementById("modal-edit-id") || {}).value;
+      const subVal = String((document.getElementById("modal-edit-subcat") || {}).value || "").trim().toUpperCase();
+      const res = await _c4OrigCommitEditItem();
+      if (itemId) await safeUpdateWithColumnFallback("menu_items", "id", itemId, { subcategory: subVal });
+      return res;
+    };
+
+    function formatSuiteUrlWithParams(rawUrl) {
+      const base = String(rawUrl || "").split("?")[0];
+      const sep = base.indexOf("?") === -1 ? "?" : "&";
+      return base + sep + "v=" + encodeURIComponent(VENUE_ID) + "&venue=" + encodeURIComponent(VENUE_CODE);
+    }
+
+    function formatStripeUrlWithRef(rawUrl) {
+      const base = String(rawUrl || "").split("?")[0];
+      const sep = base.indexOf("?") === -1 ? "?" : "&";
+      return base + sep + "client_reference_id=" + encodeURIComponent(VENUE_ID);
+    }
+
+    function syncCrossSuiteAndStripeAnchors() {
+      document.querySelectorAll('a[href*="rehgexec.com"]').forEach(function(a) {
+        a.href = formatSuiteUrlWithParams(a.href);
+      });
+      document.querySelectorAll('a[href*="buy.stripe.com"]').forEach(function(a) {
+        a.href = formatStripeUrlWithRef(a.href);
+      });
+    }
+
+    const _c4OrigRenderCartridges = renderModularCartridgeDock;
+    renderModularCartridgeDock = function(rollup, closedCount) {
+      _c4OrigRenderCartridges(rollup, closedCount);
+      syncCrossSuiteAndStripeAnchors();
+    };
+
+    const _c4OrigSealZTape = sealNightlyZTapeAndDispatch;
+    sealNightlyZTapeAndDispatch = async function() {
+      const recipients = (typeof zReportEmailRecipients !== "undefined" && Array.isArray(zReportEmailRecipients)) ? zReportEmailRecipients.slice() : [];
+      const hasRelay = Boolean(venueAlertSettings && (venueAlertSettings.gas_relay_url || venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url));
+      const res = await _c4OrigSealZTape();
+      const statusNote = hasRelay
+        ? ("Z-Tape sealed & dispatched via configured relay to " + (recipients.length ? recipients.join(", ") : "configured recipients") + ".")
+        : ("Z-Tape sealed locally/DB (no webhook/GAS relay URL configured; use Print Z-Tape or mailto fallback" + (recipients.length ? " for " + recipients.join(", ") : "") + ").");
+      showCarbonToast(statusNote, hasRelay ? "ok" : "warn");
+      return res;
+    };
+
+    applyDynamicVenueLogo();
+    syncCrossSuiteAndStripeAnchors();
+```[cite: 4, 7]
+
+    ensureModChatRealtime();
 
     // BOOTSTRAP OS + SCRUB ANY SAMPLE UI HOOKS
     scrubLegacySampleUiHooks();
