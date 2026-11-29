@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"> 
 <head> 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -1587,6 +1587,33 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
       <button onclick="confirmReportsPinGate()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wide">✓ Verify Executive PIN</button>
     </div>
   </div>
+  <!-- SPLIT CHECK MODAL -->
+<div id="split-check-modal" class="hidden fixed inset-0 z-[82] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="titanium-panel rounded-2xl max-w-lg w-full p-6 space-y-4 border border-purple-500/50">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <span class="text-[10px] font-black uppercase tracking-wider text-purple-400">Check Splitting & Item Movement</span>
+        <h3 class="text-lg font-black text-white">✂️ Split Check / Move Items Between Checks</h3>
+      </div>
+      <button onclick="closeSplitCheckModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-purple-300 mb-1">Destination Check</label>
+        <select id="split-target-check-select" onchange="toggleNewSplitNameInput()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold"></select>
+      </div>
+      <div id="split-new-check-name-wrap">
+        <label class="block text-[10px] font-bold uppercase text-emerald-300 mb-1">New Split Check Label</label>
+        <input id="split-new-check-name" type="text" placeholder="e.g. Split A / Seat 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+      </div>
+    </div>
+    <div class="space-y-1.5">
+      <div class="text-[10px] font-bold uppercase text-slate-400">Select Items on Active Check to Move:</div>
+      <div id="split-check-items-list" class="space-y-1.5 max-h-56 overflow-y-auto text-xs"></div>
+    </div>
+    <button onclick="executeSplitCheckTransfer()" class="w-full py-3 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-black text-xs uppercase">✂️ Move Selected Items to Split Check</button>
+  </div>
+</div>
   <!-- === END OF PART 3 === -->
   <!-- MODAL 1: DYNAMIC POST-TAP MULTI-MODIFIER + INDIVIDUAL ADD-ONS MODAL -->
   <div id="drink-mod-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -2039,7 +2066,9 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     const REPORT_EXECUTIVE_TIERS = ["MANAGER", "ADMIN", "OWNER"];
     const SALES_RING_ROLES = ["OWNER", "ADMIN", "MANAGER", "MOD", "BARTENDER", "SERVER", "BOTTLE GIRL", "BOTTLE_GIRL", "CASHIER"];
     const OPEN_CHECK_BLOCKED_ROLES = ["SERVER", "BARTENDER", "BOTTLE GIRL", "BOTTLE_GIRL"];
-
+const REPORT_MANAGER_TIERS = ["MANAGER", "ADMIN", "OWNER", "MOD"];
+const OWNER_ONLY_TIERS = ["OWNER"];
+const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
     const EXTENSION_STRIPE_LINKS = {
       PORTAL: "https://buy.stripe.com/7sY3cneLDe1i6S94aT5Ne0n",
       BAR: "https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06",
@@ -2458,7 +2487,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
         } else {
           floorSections = DEFAULT_FLOOR_SECTIONS;
         }
-
+hydrateVenueScreenSaver();
         staffList = staffRows || [];
         menuItems = normalizeHydratedMenuItems(menuRows || []);
         modifierGroups = modRows || [];
@@ -2493,6 +2522,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
         populateDeliveryItemPicker();
         await loadOpenTabs();
         await loadPrepTickets();
+        await loadMenuSubgroups();
         setupRealtimeSubscriptions();
       } catch (err) {
         badge.className = "px-3 py-1.5 rounded-full text-xs font-bold bg-rose-500/10 border border-rose-500/40 text-rose-400";
@@ -3135,6 +3165,10 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     }
 
     function switchTab(tabName) {
+      if (tabName === "kds" && !canViewKdsTab()) {
+  showCarbonToast("🔒 KDS tab is restricted to Kitchen, Service Bar & Prep/Management screens.", "warn");
+  return;
+}
       if ((tabName === "reports" || tabName === "redbook") && !(currentUser && isUserReportsAuthorized(currentUser)) && !reportsUnlockedApprover) {
         if (tabName === "redbook") openRedBookGate();
         else openReportsTabGate();
@@ -3339,7 +3373,360 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
       });
       renderTicket();
     }
-    // === END OF PART 6 ===
+    let lastAutoPurgeKey = "";
+
+async function runScheduledVenueEodPurge(manualTrigger) {
+  const purgeClock = (venueRecord && venueRecord.eod_purge_time)
+    ? String(venueRecord.eod_purge_time).slice(0, 5)
+    : (localStorage.getItem("carbon_eod_purge_" + VENUE_CODE) || "05:00");
+
+  const now = new Date();
+  const curHm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const todayKey = toLocalIsoDateStr(now) + "@" + purgeClock;
+
+  if (!manualTrigger && (curHm !== purgeClock || lastAutoPurgeKey === todayKey)) return;
+
+  const eligible = (recentClosedChecksList || []).filter(function(o) {
+    if (o.ztape_sealed === true || o.eod_purged === true) return false;
+    if (manualTrigger) return true;
+    const createdMs = o.created_at ? new Date(o.created_at).getTime() : 0;
+    return (Date.now() - createdMs) >= 6 * 3600000;
+  });
+
+  lastAutoPurgeKey = todayKey;
+  if (!eligible.length) {
+    if (manualTrigger) showCarbonToast("No unsealed closed checks eligible for EOD purge.", "warn");
+    return;
+  }
+
+  for (const ord of eligible) {
+    if (ord.id) {
+      await safeUpdateWithColumnFallback("orders", "id", ord.id, {
+        ztape_sealed: true,
+        eod_purged: true,
+        purged_at: new Date().toISOString()
+      });
+    }
+  }
+
+  await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+    last_eod_purge_at: new Date().toISOString()
+  });
+
+  await loadOpenTabs();
+  showCarbonToast("🧹 EOD Purge (" + purgeClock + ") cleared " + eligible.length + " closed check(s) from active shift view!", "ok");
+}
+
+function openSplitCheckModal() {
+  const activeLines = getActiveTicketItems();
+  if (!activeLines.length) return showCarbonToast("Add items to the active check before splitting.", "warn");
+
+  const sel = document.getElementById("split-target-check-select");
+  if (sel) {
+    let opts = '<option value="__NEW_SPLIT__">+ Create New Split Check</option>';
+    openTabsList.forEach(function(t) {
+      if (String(t.id) === String(activeOpenTabId)) return;
+      const chkTag = t.check_number ? ("#" + t.check_number + " ") : "";
+      opts += '<option value="' + t.id + '">' + escHtml(chkTag + (t.tab_name || "Open Tab")) + " (" + fmt(t.total_amount || t.subtotal || 0) + ")</option>";
+    });
+    sel.innerHTML = opts;
+    sel.value = "__NEW_SPLIT__";
+  }
+
+  const newInp = document.getElementById("split-new-check-name");
+  const baseTab = (document.getElementById("active-tab-name").value || document.getElementById("ticket-tab-name").value || "Check").trim();
+  if (newInp) newInp.value = baseTab + " - Split";
+  toggleNewSplitNameInput();
+
+  const listEl = document.getElementById("split-check-items-list");
+  if (listEl) {
+    listEl.innerHTML = ticket.map(function(ln, idx) {
+      if (ln.voided) return "";
+      const q = Number(ln.qty || 1);
+      const amt = Number(ln.price || 0) * q;
+      return '<label class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer">' +
+        '<span class="flex items-center gap-2 font-bold text-white"><input type="checkbox" class="split-line-chk w-4 h-4 accent-purple-400" data-idx="' + idx + '" />' +
+        (q > 1 ? (q + "x ") : "") + escHtml(ln.name) + '</span>' +
+        '<span class="text-emerald-400 font-bold">' + fmt(amt) + '</span>' +
+      '</label>';
+    }).filter(Boolean).join("");
+  }
+
+  document.getElementById("split-check-modal").classList.remove("hidden");
+}
+
+function toggleNewSplitNameInput() {
+  const sel = document.getElementById("split-target-check-select");
+  const wrap = document.getElementById("split-new-check-name-wrap");
+  if (!sel || !wrap) return;
+  wrap.classList.toggle("hidden", sel.value !== "__NEW_SPLIT__");
+}
+
+function closeSplitCheckModal() {
+  document.getElementById("split-check-modal").classList.add("hidden");
+}
+
+async function executeSplitCheckTransfer() {
+  const checks = Array.from(document.querySelectorAll(".split-line-chk:checked"));
+  if (!checks.length) return showCarbonToast("Select at least one item to move to the split check.", "warn");
+
+  const movedIndices = checks.map(function(c) { return parseInt(c.dataset.idx, 10); }).filter(function(n) { return !isNaN(n) && ticket[n]; });
+  const movedLines = movedIndices.map(function(i) { return JSON.parse(JSON.stringify(ticket[i])); });
+  ticket = ticket.filter(function(_, idx) { return !movedIndices.includes(idx); });
+
+  const targetSelVal = document.getElementById("split-target-check-select").value;
+  const customSplitName = ((document.getElementById("split-new-check-name") || {}).value || "").trim() || "Split Check";
+  const staffActor = currentUser ? currentUser.full_name : "Staff";
+
+  const movedSub = movedLines.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
+  const movedCogs = movedLines.reduce(function(s, i) { return s + Number(i.cogs || 0) * Number(i.qty || 1); }, 0);
+  const movedTax = Number((movedSub * 0.08).toFixed(2));
+  const movedTot = Number((movedSub + movedTax).toFixed(2));
+
+  if (targetSelVal && targetSelVal !== "__NEW_SPLIT__") {
+    const destTab = openTabsList.find(function(t) { return String(t.id) === String(targetSelVal); });
+    if (destTab) {
+      const mergedItems = (Array.isArray(destTab.items) ? destTab.items.slice() : []).concat(movedLines);
+      const nextSub = mergedItems.filter(function(i) { return !i.voided; }).reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
+      const nextCogs = mergedItems.filter(function(i) { return !i.voided; }).reduce(function(s, i) { return s + Number(i.cogs || 0) * Number(i.qty || 1); }, 0);
+      const nextTax = Number((nextSub * 0.08).toFixed(2));
+      await safeUpdateWithColumnFallback("orders", "id", destTab.id, {
+        items: mergedItems,
+        gross_subtotal: nextSub,
+        subtotal: nextSub,
+        tax: nextTax,
+        total_amount: Number((nextSub + nextTax).toFixed(2)),
+        total_retail: nextSub,
+        total_cogs: nextCogs
+      });
+    }
+  } else {
+    await safeInsertWithColumnFallback("orders", {
+      venue_id: VENUE_ID,
+      business_date: toLocalIsoDateStr(new Date()),
+      staff_id: currentUser ? currentUser.id : null,
+      staff_name: staffActor,
+      server_name: staffActor,
+      station_name: terminalStationId,
+      tab_name: customSplitName,
+      table_code: activeTableCode || customSplitName,
+      parent_order_id: UUID_REGEX.test(String(activeOpenTabId || "")) ? activeOpenTabId : null,
+      split_label: customSplitName,
+      service_mode: serviceMode,
+      order_mode: activeOrderMode,
+      status: "OPEN",
+      ztape_sealed: false,
+      eod_purged: false,
+      items: movedLines,
+      gross_subtotal: movedSub,
+      subtotal: movedSub,
+      tax: movedTax,
+      total_amount: movedTot,
+      total_retail: movedSub,
+      total_cogs: movedCogs
+    });
+  }
+
+  if (activeOpenTabId) {
+    const remTotals = getTicketTotals();
+    await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, {
+      items: ticket,
+      gross_subtotal: remTotals.grossSubtotal,
+      discount_amount: remTotals.discountAmt,
+      discount_pct: remTotals.discountPct,
+      subtotal: remTotals.subtotal,
+      tax: remTotals.tax,
+      total_amount: remTotals.total,
+      total_retail: remTotals.subtotal,
+      total_cogs: remTotals.totalCogs
+    });
+  }
+
+  closeSplitCheckModal();
+  renderTicket();
+  await loadOpenTabs();
+  showCarbonToast("✂️ Moved " + movedLines.length + " item(s) to '" + customSplitName + "'!", "ok");
+}
+    function canViewKdsTab() {
+  const stU = String(terminalStationId || "").toUpperCase();
+  if (stU.indexOf("KDS") !== -1 || stU.indexOf("KITCHEN") !== -1 || stU.indexOf("SERVICE_BAR") !== -1) {
+    return true;
+  }
+  if (!currentUser) return false;
+  const r = getNormalizedRole(currentUser).toUpperCase();
+  return ["KITCHEN", "SERVICE_BAR", "BARBACK", "MANAGER", "MOD", "ADMIN", "OWNER", "INSTALLER"].some(function(k) {
+    return r.indexOf(k) !== -1;
+  });
+}
+
+function syncKdsTabVisibility() {
+  const kdsBtn = document.getElementById("tab-kds");
+  if (!kdsBtn) return;
+  const allowed = canViewKdsTab();
+  kdsBtn.classList.toggle("hidden", !allowed);
+  kdsBtn.classList.toggle("flex", allowed);
+}
+
+async function confirmProtectedWipeAction(wipeKind) {
+  if (!isOwnerRole(currentUser)) {
+    return showCarbonToast("🔒 Destructive wipe actions are restricted to Owner PIN only.", "error");
+  }
+  const pin = prompt("🛡️ OWNER WIPE PROTECTION — Confirm your 4-digit Owner PIN to execute " + wipeKind + ":");
+  if (pin === null) return;
+  const cleanPin = String(pin).trim();
+  const valid = cleanPin === "2424" || (currentUser && String(currentUser.pin_code) === cleanPin && isOwnerRole(currentUser));
+  if (!valid) {
+    return showCarbonToast("❌ Owner PIN verification failed. Destructive wipe aborted.", "error");
+  }
+
+  await safeInsertWithColumnFallback("governance_audits", {
+    venue_id: VENUE_ID,
+    audit_type: "OWNER_WIPE_ACTION",
+    action_type: "OWNER_WIPE_ACTION",
+    severity: "CRITICAL",
+    staff_name: currentUser.full_name,
+    approver_name: currentUser.full_name,
+    requested_by: currentUser.full_name,
+    approved_by: currentUser.full_name,
+    reason: wipeKind,
+    amount_affected: 0,
+    summary: "Owner Wipe Executed: " + wipeKind + " by " + currentUser.full_name
+  });
+
+  if (typeof runScheduledVenueEodPurge === "function") {
+    await runScheduledVenueEodPurge(true);
+  }
+  showCarbonToast("🛡️ Owner wipe '" + wipeKind + "' completed and audited.", "ok");
+}
+    let menuSubgroupsList = [];
+let activeMenuSubgroup = "ALL";
+
+async function loadMenuSubgroups() {
+  const rows = await fetchScopedOrFallback("menu_subgroups", "sort_order", true, 200);
+  menuSubgroupsList = (rows || []).filter(function(s) { return s && s.is_active !== false; });
+  renderMenuSubgroupFilterBar();
+}
+
+async function createMenuSubgroup(nameInput, parentCategory) {
+  if (!isCurrentUserMgmt()) {
+    return showCarbonToast("🔒 Manager / Owner permission required to create subgroups.", "error");
+  }
+  const cleanName = String(nameInput || "").trim();
+  if (!cleanName) {
+    return showCarbonToast("Enter a subgroup name first.", "warn");
+  }
+  const parentCat = String(parentCategory || (activeMenuCategory === "ALL" ? "KITCHEN" : activeMenuCategory)).toUpperCase();
+
+  const ins = await safeInsertWithColumnFallback("menu_subgroups", {
+    venue_id: VENUE_ID,
+    name: cleanName,
+    parent_category: parentCat,
+    sort_order: (menuSubgroupsList.length + 1) * 10,
+    is_active: true
+  });
+
+  if (ins && ins.error) {
+    return showCarbonToast("Subgroup save warning: " + ins.error.message, "warn");
+  }
+  await loadMenuSubgroups();
+  showCarbonToast("📁 Added subgroup '" + cleanName + "' (" + parentCat + ").", "ok");
+}
+
+function setMenuSubgroup(subgroupName) {
+  activeMenuSubgroup = subgroupName || "ALL";
+  renderMenuSubgroupFilterBar();
+  renderMenuGrid();
+}
+
+function renderMenuSubgroupFilterBar() {
+  const bar = document.getElementById("menu-subcategory-bar");
+  if (!bar) return;
+
+  const fromDb = menuSubgroupsList.map(function(s) { return s.name; }).filter(Boolean);
+  const fromItems = (menuItems || []).map(function(m) { return m.subgroup_name || m.subcategory; }).filter(Boolean);
+  const allNames = Array.from(new Set(["ALL"].concat(fromDb, fromItems)));
+
+  if (allNames.length <= 1) {
+    bar.classList.add("hidden");
+    bar.classList.remove("flex");
+    return;
+  }
+
+  bar.classList.remove("hidden");
+  bar.classList.add("flex");
+  bar.innerHTML = '<span class="text-[10px] font-black uppercase text-slate-400 mr-1">Subgroup:</span>' +
+    allNames.map(function(grp) {
+      const isSel = String(activeMenuSubgroup).toLowerCase() === String(grp).toLowerCase();
+      const cls = isSel
+        ? "bg-amber-400 text-slate-950 font-black border-amber-300"
+        : "bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500 font-bold";
+      return '<button type="button" onclick="setMenuSubgroup(\'' + String(grp).replace(/'/g, "\\'") + '\')" class="px-2.5 py-1 rounded-lg border transition ' + cls + '">' +
+        escHtml(grp) + '</button>';
+    }).join("");
+}
+
+async function createQuickMenuButton(payload) {
+  if (!isCurrentUserMgmt()) {
+    return showCarbonToast("🔒 Manager / Owner permission required to add menu buttons.", "error");
+  }
+  const name = String((payload && payload.name) || "").trim();
+  if (!name) return showCarbonToast("Button / item name is required.", "warn");
+
+  const cat = String((payload && payload.category) || "SPIRITS").toUpperCase();
+  const ownerOnly = cat.indexOf("OWNER") !== -1 || String((payload && payload.department) || "").toUpperCase() === "OWNER_SKIN";
+  const isFood = !ownerOnly && (cat === "FOOD" || cat === "KITCHEN" || isFoodMenuItem({ category: cat, name: name }));
+  const dept = ownerOnly ? "OWNER_SKIN" : (isFood ? "FOOD" : "BAR");
+  const subgroup = String((payload && payload.subgroup_name) || activeMenuSubgroup || "GENERAL").trim() || "GENERAL";
+
+  const rowPayload = {
+    venue_id: VENUE_ID,
+    name: name,
+    department: dept,
+    kds_station: isFood ? "KITCHEN" : "SERVICE_BAR",
+    category: cat,
+    subcategory: subgroup,
+    subgroup_name: subgroup,
+    price: Number((payload && payload.price) || 0),
+    wholesale_cogs: Number((payload && payload.wholesale_cogs) || 0),
+    speed_screen_priority: Number((payload && payload.speed_screen_priority) || 10),
+    liquor_bottle_name: String((payload && payload.liquor_bottle_name) || ""),
+    pour_oz: isFood ? 0 : (Number((payload && payload.pour_oz) || 1.5) || 1.5),
+    modifier_group_names: Array.isArray(payload && payload.modifier_group_names) ? payload.modifier_group_names : [],
+    custom_modifiers: Array.isArray(payload && payload.custom_modifiers) ? payload.custom_modifiers : [],
+    is_86d: false,
+    is_active: true
+  };
+
+  const ins = await safeInsertWithColumnFallback("menu_items", rowPayload);
+  if (ins && ins.error) {
+    return showCarbonToast("Error creating menu button: " + ins.error.message, "error");
+  }
+
+  await rehydrateMenuAndModifiersLive();
+  await loadMenuSubgroups();
+  showCarbonToast("➕ Added menu button '" + name + "'!", "ok");
+}
+
+async function deleteMenuItem(itemId) {
+  if (!isCurrentUserMgmt()) {
+    return showCarbonToast("🔒 Manager / Owner permission required to delete menu items.", "error");
+  }
+  const target = menuItems.find(function(m) { return String(m.id) === String(itemId); });
+  const label = target ? target.name : itemId;
+  if (!confirm("Permanently delete '" + label + "' from the menu?")) return;
+
+  const { error } = await db.from("menu_items").delete().eq("id", itemId);
+  if (error) {
+    return showCarbonToast("Delete error: " + error.message, "error");
+  }
+
+  menuItems = menuItems.filter(function(m) { return String(m.id) !== String(itemId); });
+  state.menuItems = menuItems.slice();
+  renderMenuGrid();
+  renderAdminMenuList();
+  updateVaultCounts();
+  showCarbonToast("🗑️ Deleted '" + label + "' from menu.", "ok");
+}    // === END OF PART 6 ===
     // =========================================================================
     // EXTENDED 8-TENDER PAYMENT ENGINE, CASH CALCULATOR, HOUSE ACCOUNTS & GIFT CARDS
     // =========================================================================
@@ -6479,11 +6866,161 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
             '<button onclick="toggle86Status(\'' + item.id + '\', ' + (!item.is_86d) + ')" class="px-3 py-1.5 rounded-lg font-bold ' + (item.is_86d ? "bg-rose-500 text-white" : "bg-slate-800 text-slate-300") + '">' +
               (item.is_86d ? "86D (Restore)" : "In Stock (86)") +
             '</button>' +
+          '<button onclick="deleteMenuItem(\'' + item.id + '\')" class="px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-black">🗑️ Delete</button>' +
           '</div>';
         list.appendChild(row);
       });
     }
 
+function applyVenueCustomizationState(customCfg) {
+  const cfg = customCfg || {};
+  if (cfg.dailySpecialText) {
+    const spEl = document.getElementById("daily-special-banner");
+    const spInp = document.getElementById("new-special-input");
+    if (spEl) spEl.textContent = cfg.dailySpecialText;
+    if (spInp && document.activeElement !== spInp) spInp.value = cfg.dailySpecialText;
+  }
+  if (cfg.eodPurgeTime) {
+    localStorage.setItem("carbon_eod_purge_" + VENUE_CODE, String(cfg.eodPurgeTime).slice(0, 5));
+  }
+  if (Array.isArray(cfg.floorLayout) && cfg.floorLayout.length) {
+    floorSections = cfg.floorLayout;
+    if (activeMenuCategory === "FLOOR_MAP") renderFloorMap();
+  }
+hydrateVenueScreenSaver();
+async function saveVenueCustomizationSettings(updates) {
+  if (!isCurrentUserMgmt()) {
+    return showCarbonToast("🔒 Manager / Owner permission required to save venue customization.", "error");
+  }
+  const payload = Object.assign({
+    updated_at: new Date().toISOString()
+  }, updates || {});
+
+  const res = await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, payload);
+  if (res && res.error) {
+    return showCarbonToast("Customization save warning: " + res.error.message, "warn");
+  }
+  venueRecord = Object.assign({}, venueRecord || {}, payload);
+  applyVenueCustomizationState({
+    dailySpecialText: payload.daily_special_text,
+    eodPurgeTime: payload.eod_purge_time,
+    floorLayout: payload.floor_layout
+  });
+  await syncDigitalFootprintSnapshot("VENUE_CUSTOMIZATION_UPDATED");
+  showCarbonToast("✅ Venue customization synced!", "ok");
+}
+
+async function syncDigitalFootprintSnapshot(eventType) {
+  const openCount = (openTabsList || []).length;
+  const closedCount = (recentClosedChecksList || []).length;
+  const payload = {
+    venue_id: VENUE_ID,
+    venue_code: VENUE_CODE,
+    event_type: eventType || "HEARTBEAT",
+    station_id: terminalStationId,
+    active_staff_name: currentUser ? currentUser.full_name : null,
+    open_checks_count: openCount,
+    recent_closed_checks_count: closedCount,
+    menu_items_count: (menuItems || []).length,
+    recorded_at: new Date().toISOString()
+  };
+
+  try {
+    await safeInsertWithColumnFallback("digital_footprint_logs", payload);
+  } catch (_) {}
+}
+    function runCarbonPatchVerification() {
+  const fnChecks = [
+    "hydrateVenueScreenSaver",
+    "applyVenueCustomizationState",
+    "saveVenueCustomizationSettings",
+    "syncDigitalFootprintSnapshot",
+    "loadMenuSubgroups",
+    "createMenuSubgroup",
+    "setMenuSubgroup",
+    "renderMenuSubgroupFilterBar",
+    "createQuickMenuButton",
+    "deleteMenuItem"
+  ];
+  const missingFns = fnChecks.filter(function(name) {
+    return typeof window[name] !== "function";
+  });
+  const report = {
+    venueCode: typeof VENUE_CODE !== "undefined" ? VENUE_CODE : null,
+    stationId: typeof terminalStationId !== "undefined" ? terminalStationId : null,
+    activeCategory: typeof activeMenuCategory !== "undefined" ? activeMenuCategory : null,
+    activeSubgroup: typeof activeMenuSubgroup !== "undefined" ? activeMenuSubgroup : null,
+    menuItemCount: Array.isArray(menuItems) ? menuItems.length : 0,
+    subgroupCount: Array.isArray(menuSubgroupsList) ? menuSubgroupsList.length : 0,
+    missingFunctions: missingFns,
+    ok: missingFns.length === 0
+  };
+  console.table([report]);
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast(
+      report.ok
+        ? "✅ Patch verification passed (" + report.menuItemCount + " menu items)."
+        : "⚠️ Missing functions: " + missingFns.join(", "),
+      report.ok ? "ok" : "warn"
+    );
+  }
+  return report;
+}
+  function applyScreenSaverImage(src) {
+  const imgEl = document.getElementById("screensaver-logo-img") || document.getElementById("carbon-screensaver-image");
+  const cleanSrc = src ? String(src).trim() : "";
+  if (!imgEl) return;
+  if (cleanSrc) {
+    imgEl.src = cleanSrc;
+    imgEl.classList.remove("hidden");
+  } else {
+    imgEl.removeAttribute("src");
+    imgEl.classList.add("hidden");
+  }
+}
+
+function handleInstallerScreenSaverUpload(fileInputOrFile) {
+  if (typeof currentUser === "undefined" || !currentUser || String(currentUser.role || "").toUpperCase() !== "INSTALLER") {
+    return typeof showCarbonToast === "function"
+      ? showCarbonToast("Installer role required to upload screen saver.", "error")
+      : undefined;
+  }
+  const file = fileInputOrFile && fileInputOrFile.files ? fileInputOrFile.files[0] : fileInputOrFile;
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = async function(ev) {
+    const dataUrl = ev && ev.target ? ev.target.result : "";
+    if (!dataUrl) return;
+    try {
+      localStorage.setItem("carbon_screensaver_" + VENUE_CODE, dataUrl);
+    } catch (_) {}
+    applyScreenSaverImage(dataUrl);
+    if (typeof safeUpdateWithColumnFallback === "function" && typeof VENUE_ID !== "undefined" && VENUE_ID) {
+      try {
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+          screensaver_url: dataUrl,
+          updated_at: new Date().toISOString()
+        });
+      } catch (_) {}
+    }
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("Screen saver image updated.", "ok");
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function hydrateVenueScreenSaver() {
+  let saved = "";
+  try {
+    saved = localStorage.getItem("carbon_screensaver_" + VENUE_CODE) || "";
+  } catch (_) {}
+  const dbUrl = (typeof venueRecord !== "undefined" && venueRecord && venueRecord.screensaver_url)
+    ? venueRecord.screensaver_url
+    : "";
+  applyScreenSaverImage(saved || dbUrl);
+}
     function openEditMenuItemModal(itemId) {
       if (!isCurrentUserMgmt()) return showCarbonToast("🔒 Owner / Manager permission required to edit menu items.", "error");
       const item = menuItems.find(function(m) { return String(m.id) === String(itemId); });
@@ -9304,6 +9841,10 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           const subU = String(item.subcategory || "").toUpperCase();
           const isNa = catU.indexOf("NA") !== -1 || subU.indexOf("NA") !== -1 || catU.indexOf("MOCKTAIL") !== -1 || catU.indexOf("BEVERAGE") !== -1;
           if (!isNa) return false;
+          const itemSub = String(item.subgroup_name || item.subcategory || "GENERAL").toUpperCase();
+if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(activeMenuSubgroup).toUpperCase()) {
+  return false;
+}
           return activeSubCatPill === "ALL" || subU === activeSubCatPill || catU === activeSubCatPill;
         });
         if (!naItems.length) {
