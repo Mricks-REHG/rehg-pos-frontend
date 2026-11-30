@@ -60,8 +60,10 @@
     </div>
   </div>
 
-  <!-- TOP TELEMETRY & BRAND HEADER -->
-  <div class="w-10 h-10 rounded-lg bg-slate-900 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-500/10 overflow-hidden">
+ <!-- TOP TELEMETRY & BRAND HEADER -->
+  <header class="border-b border-slate-800 bg-slate-950/95 px-5 py-3 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-30 backdrop-blur">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-slate-900 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-500/10 overflow-hidden">
         <img id="header-venue-logo-img" alt="Venue Logo" onerror="handleVenueLogoError()" class="hidden w-full h-full object-contain p-0.5" />
         <svg id="header-venue-logo-fallback" class="w-6 h-6" viewBox="0 0 24 24" fill="none">
           <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="#94a3b8" stroke-width="2" fill="#0f172a"/>
@@ -74,10 +76,9 @@
           <span class="text-lg font-black tracking-tight text-white">CARBON<sup class="text-[10px] text-emerald-400 ml-0.5">TM</sup></span>
           <span id="ui-mode-badge" class="ml-2 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">LOCKED TERMINAL</span>
         </div>
-       <p class="text-[11px] text-slate-400" id="venue-subtitle">Active Venue Scope • Guardrails: 14% Bar / 22% Food</p>
+        <p class="text-[11px] text-slate-400" id="venue-subtitle">Active Venue Scope • Guardrails: 14% Bar / 22% Food</p>
       </div>
     </div>
-
     <!-- ROLE NAVIGATION TABS -->
     <nav id="main-nav" class="hidden flex-wrap items-center gap-1.5">
       <button onclick="switchTab('terminal')" id="tab-terminal" class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition">⚡ Carbon Terminal</button>
@@ -1068,7 +1069,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           </select>
         </div>
         <div id="gateway-stripe-fields" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <input id="cfg-stripe-pub-key" type="text" value="pk_test_CARBON_DEFAULT_PLACEHOLDER" placeholder="Stripe Publishable Key / PaymentIntent Hook" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" />
+         <input id="cfg-stripe-pub-key" type="text" value="" placeholder="pk_live_... (Stripe Publishable Key)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" />
           <div class="px-3 py-2 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-200 text-[11px]">
             ✓ Out-of-the-box instant card settlement active via Carbon Stripe Terminal / Manual Keyed fallback.
           </div>
@@ -2064,7 +2065,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     // Dynamic Venue Resolution: ?v= -> localStorage -> CARBON_HQ (auto-maps to UUID column in rehg-pos-core)
     const _rawUrlVenue = new URLSearchParams(window.location.search).get("v");
     const _rawStoredVenue = localStorage.getItem("carbon_pos_venue_code") || localStorage.getItem("rehg_pos_venue_id");
-    const VENUE_CODE = (_rawUrlVenue ? _rawUrlVenue.trim() : (_rawStoredVenue && _rawStoredVenue !== "ELEVEN11_ATL" ? _rawStoredVenue.trim() : "CARBON_HQ")).toUpperCase();
+   const VENUE_CODE = (_rawUrlVenue ? _rawUrlVenue.trim() : (_rawStoredVenue ? _rawStoredVenue.trim() : "CARBON_HQ")).toUpperCase();
     localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
     const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     let VENUE_ID = UUID_REGEX.test(VENUE_CODE)
@@ -9910,10 +9911,24 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       }
     };
 
-    // --- CHECKPOINT 2: ROLE ISOLATION, KDS SCREEN LOCK, SUBGROUPS, NA_BEV & EOD PURGE ---
+    // --- CHECKPOINT 2 & 3 FINAL RELEASE: ROLE LOCKS, INSTALLER STUDIO (1985), INTERNAL COMM HUB, 2D VIP FLOOR PLAN & Z-TAPE RELAY ---
     let pendingStationTargetVal = "";
+    let vipReservationsList = [];
+    let floorViewRenderMode = "AUTO";
+    let ringSyncDebounceTimer = null;
 
-    // 1. Fix 1985 Installer privilege leak when switching to staff PIN or logging out
+    // 1. Fix 1985 Installer privilege leak & reset #ui-mode-badge cleanly on lockscreen
+    const _cp3OrigSyncSlice1Ui = syncSlice1ScopeUi;
+    syncSlice1ScopeUi = function() {
+      _cp3OrigSyncSlice1Ui();
+      const hdrBadge = document.getElementById("ui-mode-badge");
+      if (!isInstallerSessionActive && !currentUser && hdrBadge) {
+        hdrBadge.textContent = isScreenFrozenLock ? "FROZEN LOCK" : "LOCKED TERMINAL";
+        hdrBadge.className = "ml-2 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30";
+      }
+      syncInstallerStudioVisibility();
+    };
+
     const _cp2OrigVerifyPin = verifyPin;
     verifyPin = async function(pin) {
       const cleanPin = String(pin || "").trim();
@@ -9922,7 +9937,13 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
         activeTrainingSessionId = "";
         syncSlice1ScopeUi();
       }
-      return await _cp2OrigVerifyPin(cleanPin);
+      const res = await _cp2OrigVerifyPin(cleanPin);
+      if (cleanPin === "1985") {
+        mountInstallerStudioPanel();
+        syncInstallerStudioVisibility();
+        switchTab("engines");
+      }
+      return res;
     };
 
     const _cp2OrigFullLogout = fullLogoutTerminal;
@@ -9968,14 +9989,16 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     loginStaff = async function(user, fastResume) {
       await _cp2OrigLoginStaff(user, fastResume);
       syncKdsTabVisibility();
-      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
-      if (wipePanel) wipePanel.classList.toggle("hidden", !canRunSlice1Wipe());
+      mountInstallerStudioPanel();
+      syncInstallerStudioVisibility();
+      ensureModChatRealtime();
+      loadLiveModChatFeed();
       if (String(terminalStationId || "").toUpperCase().indexOf("KDS") !== -1) {
         switchTab("kds");
       }
     };
 
-    // 3. Lock Shift Cash-Out & Shift Report behind Manager/Owner PIN (while still checking Open Checks first)
+    // 3. Lock Shift Cash-Out & Shift Report behind Manager/Owner PIN (while checking Open Checks first)
     const _cp2OrigStaffShiftReport = runStaffShiftCheckoutReport;
     runStaffShiftCheckoutReport = async function(bypassPinGate) {
       if (!currentUser) return showCarbonToast("Log in first.", "warn");
@@ -10023,7 +10046,7 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       _cp2OrigConfirmGate();
     };
 
-    // 4. Unified Sub-Groups (Apps, Desserts, Custom) + NA_BEV + "+ Add Button" on Terminal Grid
+    // 4. Unified Sub-Groups (Apps, Desserts, Custom) + NA_BEV + "+ Add Menu Button" + Ring-Time App Sync
     function getUnifiedSubgroupListForCat(catVal) {
       const cu = String(catVal || "").toUpperCase();
       let presets = ["GENERAL"];
@@ -10125,6 +10148,26 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       }
     };
 
+    // Ring-time telemetry sync to Carbon Apps when items are rung or held
+    const _cp3OrigAddTicket = addItemToTicket;
+    addItemToTicket = async function(item) {
+      await _cp3OrigAddTicket(item);
+      if (ringSyncDebounceTimer) clearTimeout(ringSyncDebounceTimer);
+      ringSyncDebounceTimer = setTimeout(function() {
+        syncDigitalFootprintSnapshot("ITEM_RUNG_LIVE");
+      }, 1200);
+    };
+
+    const _cp3OrigHoldTab = holdOpenTab;
+    holdOpenTab = async function() {
+      const snapshotItems = JSON.parse(JSON.stringify((ticket || []).filter(function(i) { return !i.sent_to_prep && !i.voided; })));
+      const res = await _cp3OrigHoldTab();
+      if (snapshotItems.length) {
+        await syncDigitalFootprintSnapshot("TAB_HELD_TO_KDS");
+      }
+      return res;
+    };
+
     const _c4OrigCreateItem = createMenuItem;
     createMenuItem = async function() {
       const addedName = String((document.getElementById("add-item-name") || {}).value || "").trim().toLowerCase();
@@ -10150,9 +10193,7 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       if (!item) return;
       const catSel = document.getElementById("modal-edit-cat");
       const rawCat = String(item.category || "").toUpperCase();
-      if (catSel && (rawCat === "NA_BEV" || rawCat === "KITCHEN")) {
-        catSel.value = rawCat;
-      }
+      if (catSel && (rawCat === "NA_BEV" || rawCat === "KITCHEN")) catSel.value = rawCat;
       syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat", String(item.subcategory || item.subgroup_name || "").toUpperCase());
     };
 
@@ -10187,6 +10228,613 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       if (typeof runScheduledVenueEodPurge === "function") runScheduledVenueEodPurge(false);
     }, 30000);
 
+    // 6. INTERNAL-ONLY STAFF COMM HUB + GATED MOBILE SHIFT PUSH UPGRADE (Zero Outside Carrier SMS)
+    function playInternalHubChime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+
+    function isMobileShiftPushUnlocked() {
+      const e = venueEntitlements || {};
+      return Boolean(e.mobile_push_enabled || e.sovereign_portal_enabled || e.portal_active);
+    }
+
+    function maybeFireMobileShiftPushNotification(titleTxt, bodyTxt) {
+      if (!isMobileShiftPushUnlocked() || !currentUser || !activeShiftRecord) return;
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification(titleTxt, { body: bodyTxt }); } catch (_) {}
+      }
+    }
+
+    async function enableClockedInDevicePush() {
+      if (!isMobileShiftPushUnlocked()) {
+        return showCarbonToast("🔒 Mobile Shift Push is a paid Carbon Upgrade. Enable in Installer / Cartridges.", "warn");
+      }
+      if (!("Notification" in window)) {
+        return showCarbonToast("Browser notifications not supported on this device.", "warn");
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        showCarbonToast("📱 Shift Push paired! Alerts will buzz while clocked in & auto-mute at clock-out.", "ok");
+      } else {
+        showCarbonToast("Notification permission declined on device.", "warn");
+      }
+    }
+
+    function upgradeCommModalsToInternalHub() {
+      const smsLink = document.getElementById("page-mod-native-sms-link");
+      if (smsLink) {
+        const pushBtn = document.createElement("button");
+        pushBtn.type = "button";
+        pushBtn.id = "internal-hub-push-pair-btn";
+        pushBtn.onclick = enableClockedInDevicePush;
+        pushBtn.className = "w-full py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-black text-xs uppercase";
+        pushBtn.textContent = isMobileShiftPushUnlocked() ? "📱 Pair Shift Push (Auto-Mutes Off Shift)" : "🔒 Mobile Shift Push (Upgrade)";
+        smsLink.replaceWith(pushBtn);
+      }
+      const modTitle = document.querySelector("#page-mod-modal h3");
+      if (modTitle) modTitle.textContent = "💬 Internal Shift Comm Hub (MOD & Logged-In Team)";
+      const modSub = document.querySelector("#page-mod-modal p");
+      if (modSub) modSub.textContent = "100% internal in-app Realtime messaging across clocked-in terminals (zero external SMS)";
+      const bbSub = document.querySelector("#page-barback-modal p");
+      if (bbSub) bbSub.textContent = "Routes internally to clocked-in Barback & MOD screens with Well ID";
+    }
+
+    async function sendInternalCommMessage(targetRole, reasonCode, customNote, severityLvl) {
+      const sender = currentUser ? currentUser.full_name : "BOH / KDS Screen";
+      const senderRole = currentUser ? getNormalizedRole(currentUser) : "KDS";
+      const msgBody = customNote ? (reasonCode + " — " + customNote) : reasonCode;
+
+      await safeInsertWithColumnFallback("mod_chat_messages", {
+        venue_id: VENUE_ID,
+        sender_name: sender,
+        sender_role: senderRole,
+        station_id: terminalStationId,
+        recipient_scope: "INTERNAL_SHIFT_HUB",
+        target_recipient: targetRole || "MOD",
+        quick_action: reasonCode,
+        message_text: msgBody,
+        alert_level: severityLvl || "HIGH"
+      });
+
+      const pageRow = {
+        venue_id: VENUE_ID,
+        page_type: "INTERNAL_HUB_MSG",
+        station_id: terminalStationId,
+        sender_name: sender,
+        sender_role: senderRole,
+        target_role: targetRole || "MOD",
+        reason_code: reasonCode,
+        custom_msg: customNote || "",
+        target_phone: "INTERNAL_IN_APP_ONLY",
+        sms_status: "INTERNAL_HUB",
+        severity: severityLvl || "HIGH",
+        owner_feed_visible: true
+      };
+      const ins = await safeInsertWithColumnFallback("floor_pages_log", pageRow);
+      if (ins && ins.data) floorPagesList.unshift(ins.data);
+      await loadLiveModChatFeed();
+    }
+
+    dispatchModPage = async function() {
+      const sel = document.getElementById("page-mod-target-select");
+      const targetWho = sel ? sel.value : "ALL_MODS";
+      const reason = (document.getElementById("page-mod-reason") || {}).value || "MOD Assistance";
+      const note = ((document.getElementById("page-mod-note") || {}).value || "").trim();
+      document.getElementById("page-mod-note").value = "";
+      await sendInternalCommMessage(targetWho, reason, note, reason === "VIP Priority" ? "CRITICAL" : "HIGH");
+      showCarbonToast("💬 Sent internally to clocked-in MOD & Shift Hub!", "ok");
+    };
+
+    dispatchBarbackSms = async function(presetReason) {
+      document.getElementById("page-barback-modal").classList.add("hidden");
+      await sendInternalCommMessage("BARBACK_AND_MOD", presetReason, "Well: " + terminalStationId, "HIGH");
+      showCarbonToast("🧊 Internal supply alert sent to clocked-in Barback & MOD [" + terminalStationId + "]!", "ok");
+    };
+
+    dispatchBarbackCustom = async function() {
+      const txt = ((document.getElementById("barback-custom-text") || {}).value || "").trim();
+      if (!txt) return showCarbonToast("Type what your bar well needs first.", "warn");
+      document.getElementById("barback-custom-text").value = "";
+      document.getElementById("page-barback-modal").classList.add("hidden");
+      await sendInternalCommMessage("BARBACK_AND_MOD", "WELL SUPPLY REQUEST", txt + " (Well: " + terminalStationId + ")", "HIGH");
+      showCarbonToast("🧊 Internal request '" + txt + "' sent to Barback & MOD!", "ok");
+    };
+
+    pageManagerToKitchen = async function() {
+      await sendInternalCommMessage("MOD", "MOD NEEDED IN KITCHEN IMMEDIATELY", "Dispatched from Kitchen KDS", "CRITICAL");
+      showCarbonToast("📟 Urgent internal alert flashed on all active MOD screens!", "ok");
+    };
+
+    ensureModChatRealtime = function() {
+      if (modChatChannelSub) return;
+      modChatChannelSub = db.channel("carbon-internal-comm-" + VENUE_ID)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "mod_chat_messages" }, function(payload) {
+          const row = payload.new;
+          if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
+          if (!modChatFeedRows.some(function(x) { return x.id && x.id === row.id; })) {
+            modChatFeedRows.unshift(row);
+          }
+          renderLiveModChatFeed();
+          if (currentUser && activeShiftRecord) {
+            playInternalHubChime();
+            const headline = "💬 [" + (row.station_id || "HUB") + "] " + (row.sender_name || "Team") + ": " + (row.message_text || "");
+            showCarbonToast(headline, String(row.alert_level || "").toUpperCase() === "CRITICAL" ? "error" : "warn");
+            maybeFireMobileShiftPushNotification("REHG Carbon Shift Hub", headline);
+          }
+        })
+        .subscribe();
+    };
+
+    // 7. INTERACTIVE 2D VIP FLOOR PLAN + CARBON | FEEDER RESERVATION & DEPOSIT SYNC
+    async function loadVipReservationsLive() {
+      vipReservationsList = await fetchScopedOrFallback("vip_reservations", "created_at", false, 100);
+    }
+
+    async function seatFeederVipReservation(resId, seatName) {
+      const r = (vipReservationsList || []).find(function(x) { return String(x.id) === String(resId); });
+      if (!r) return;
+      const staffSel = document.getElementById("vip-assign-staff-" + resId);
+      const assignedId = staffSel ? staffSel.value : (currentUser ? currentUser.id : null);
+      const assignedStaff = staffList.find(function(s) { return String(s.id) === String(assignedId); }) || currentUser || { id: null, full_name: "VIP Host" };
+      const depositAmt = Number(r.deposit_amount || r.prepaid_deposit || r.amount_paid || 0);
+      const guestName = r.guest_name || r.customer_name || "VIP Guest";
+      const partySz = Math.max(1, parseInt(r.party_size || r.guests || "4", 10) || 4);
+      const tabTitle = seatName + " • " + guestName;
+      const chkNum = await ensureAllocatedCheckNumber();
+
+      const ins = await safeInsertWithColumnFallback("orders", {
+        venue_id: VENUE_ID,
+        check_number: chkNum,
+        staff_id: assignedStaff.id,
+        staff_name: assignedStaff.full_name,
+        station_name: terminalStationId,
+        tab_name: tabTitle,
+        table_code: seatName,
+        service_mode: "TABLE_SERVICE",
+        order_mode: "DINE_IN",
+        order_source: "CARBON_FEEDER_VIP",
+        feeder_booking_id: String(r.id),
+        prepaid_deposit_amount: depositAmt,
+        discount_amount: depositAmt,
+        auto_grat_pct: 18,
+        guest_count_stated: partySz,
+        status: "OPEN",
+        items: []
+      });
+
+      await safeUpdateWithColumnFallback("vip_reservations", "id", r.id, {
+        status: "SEATED",
+        assigned_staff_id: assignedStaff.id,
+        assigned_staff_name: assignedStaff.full_name
+      });
+
+      await loadVipReservationsLive();
+      await loadOpenTabs();
+      if (ins && ins.data && ins.data.id) {
+        recallOpenTab(ins.data.id);
+        setMenuCategory("ALL");
+      }
+      showCarbonToast("🍾 Seated " + guestName + " at " + seatName + " (" + fmt(depositAmt) + " Feeder Deposit Credited)!", "ok");
+    }
+
+    renderFloorMap = function() {
+      const container = document.getElementById("floor-map-grid");
+      if (!container) return;
+      const feederUnlocked = isCartridgeUnlocked("FEEDER") || isInstallerSessionActive;
+      const use2d = floorViewRenderMode === "2D" || (floorViewRenderMode === "AUTO" && feederUnlocked);
+      const activeSections = (Array.isArray(floorSections) && floorSections.length) ? floorSections : DEFAULT_FLOOR_SECTIONS;
+
+      const modeHeader =
+        '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2 text-xs">' +
+          '<div class="flex items-center gap-2">' +
+            '<button type="button" onclick="floorViewRenderMode=\'GRID\';renderFloorMap();" class="px-2.5 py-1 rounded-lg font-bold ' + (!use2d ? "bg-emerald-500 text-slate-950 font-black" : "bg-slate-950 text-slate-300 border border-slate-700") + '">🪑 Standard Seat Grid</button>' +
+            '<button type="button" onclick="if(!isCartridgeUnlocked(\'FEEDER\')&&!isInstallerSessionActive){window.open(formatStripeUrlWithRef(EXTENSION_STRIPE_LINKS.FEEDER),\'_blank\');return;}floorViewRenderMode=\'2D\';loadVipReservationsLive().then(renderFloorMap);" class="px-2.5 py-1 rounded-lg font-bold ' + (use2d ? "bg-sky-500 text-slate-950 font-black" : "bg-slate-950 text-sky-300 border border-sky-500/40") + '">' +
+              (feederUnlocked ? "🗺️ 2D Interactive VIP Floor Plan (Feeder Live)" : "🔒 2D Interactive VIP Floor Plan (Upgrade)") +
+            '</button>' +
+          '</div>' +
+          (feederUnlocked
+            ? '<button type="button" onclick="loadVipReservationsLive().then(renderFloorMap)" class="text-[11px] font-bold text-sky-300 hover:text-white">↻ Sync Feeder Bookings</button>'
+            : '<a href="' + formatStripeUrlWithRef(EXTENSION_STRIPE_LINKS.FEEDER) + '" target="_blank" rel="noopener" class="text-[11px] font-black text-amber-300 hover:underline">⚡ Unlock Feeder Floor-Plan & Deposit Sync →</a>') +
+        '</div>';
+
+      if (!use2d) {
+        container.innerHTML = modeHeader + activeSections.map(function(sec) {
+          const seatButtons = (sec.seats || []).map(function(seatObj) {
+            const seatName = typeof seatObj === "string" ? seatObj : (seatObj.name || "Table");
+            const matchingTab = openTabsList.find(function(t) {
+              return (t.tab_name || "").toLowerCase().indexOf(seatName.toLowerCase()) === 0 ||
+                     (t.table_code || "").toLowerCase() === seatName.toLowerCase();
+            });
+            if (matchingTab) {
+              const canAccess = isCurrentUserMgmt() || (currentUser && (matchingTab.staff_id === currentUser.id || matchingTab.staff_name === currentUser.full_name));
+              const amt = Number(matchingTab.total_amount || matchingTab.subtotal || matchingTab.total_retail || 0);
+              const ownerTag = matchingTab.staff_name || getStaffNameById(matchingTab.staff_id);
+              return '<button onclick="handleFloorSeatTap(\'' + seatName.replace(/'/g, "\\'") + '\')" class="p-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-left transition">' +
+                '<div class="flex items-center justify-between text-[10px] font-black text-amber-300 uppercase"><span>● SEATED</span><span>' + (canAccess ? fmt(amt) : "LOCKED") + '</span></div>' +
+                '<div class="text-xs font-black text-white mt-1">' + escHtml(seatName) + '</div>' +
+                '<div class="text-[10px] text-slate-300 mt-0.5 truncate">Server: ' + escHtml(ownerTag) + '</div>' +
+              '</button>';
+            }
+            return '<button onclick="handleFloorSeatTap(\'' + seatName.replace(/'/g, "\\'") + '\')" class="p-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-emerald-400 text-left transition">' +
+              '<div class="text-[10px] font-bold text-emerald-400 uppercase">● AVAILABLE</div>' +
+              '<div class="text-xs font-black text-white mt-1">' + escHtml(seatName) + '</div>' +
+              '<div class="text-[10px] text-slate-500 mt-0.5">Tap to seat</div>' +
+            '</button>';
+          }).join("");
+          return '<div class="pt-2"><div class="text-[11px] font-black uppercase tracking-wider text-slate-300 mb-2">' + escHtml(sec.zone) + '</div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + seatButtons + '</div></div>';
+        }).join("");
+        return;
+      }
+
+      const staffOpts = staffList.filter(function(s) { return s.is_active !== false && isSalesRingAuthorized(s); })
+        .map(function(s) { return '<option value="' + s.id + '">' + escHtml(s.full_name) + '</option>'; }).join("");
+
+      const zones2dHtml = activeSections.map(function(sec, zIdx) {
+        const isBarZone = zIdx === 0 || String(sec.zone || "").toUpperCase().indexOf("BAR") !== -1;
+        const isVipZone = String(sec.zone || "").toUpperCase().indexOf("VIP") !== -1 || String(sec.zone || "").toUpperCase().indexOf("BOOTH") !== -1;
+        const zoneShellCls = isVipZone
+          ? "rounded-2xl border-2 border-purple-500/50 bg-gradient-to-br from-purple-950/30 via-slate-950 to-slate-950 p-4"
+          : (isBarZone
+              ? "rounded-2xl border-2 border-sky-500/40 bg-slate-950/95 p-4"
+              : "rounded-2xl border border-emerald-500/30 bg-slate-950/80 p-4");
+
+        const gridCols = isBarZone ? "grid-cols-5 sm:grid-cols-10" : (isVipZone ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-4");
+
+        const nodes = (sec.seats || []).map(function(seatObj) {
+          const seatName = typeof seatObj === "string" ? seatObj : (seatObj.name || "Seat");
+          const minSpend = (typeof seatObj === "object" && seatObj.min_spend) ? Number(seatObj.min_spend) : (isVipZone ? 500 : 0);
+          const matchingTab = openTabsList.find(function(t) {
+            return (t.tab_name || "").toLowerCase().indexOf(seatName.toLowerCase()) === 0 ||
+                   (t.table_code || "").toLowerCase() === seatName.toLowerCase();
+          });
+          const activeRes = !matchingTab && (vipReservationsList || []).find(function(r) {
+            const st = String(r.status || "CONFIRMED").toUpperCase();
+            if (st === "SEATED" || st === "CANCELLED" || st === "COMPLETED") return false;
+            const tbl = String(r.table_name || r.booth_name || r.table_code || "").toLowerCase();
+            return tbl === seatName.toLowerCase();
+          });
+
+          if (activeRes) {
+            const dep = Number(activeRes.deposit_amount || activeRes.prepaid_deposit || activeRes.amount_paid || 0);
+            const gName = activeRes.guest_name || activeRes.customer_name || "VIP Booking";
+            return '<div class="p-3 rounded-2xl bg-purple-950/50 border-2 border-purple-400 space-y-2 text-left shadow-lg">' +
+              '<div class="flex items-center justify-between text-[10px] font-black text-purple-200 uppercase"><span>🟣 RESERVED</span><span>Dep: ' + fmt(dep) + '</span></div>' +
+              '<div class="text-xs font-black text-white">' + escHtml(seatName) + ' • ' + escHtml(gName) + '</div>' +
+              '<select id="vip-assign-staff-' + activeRes.id + '" class="w-full bg-slate-900 border border-purple-500/40 rounded-lg px-2 py-1 text-[10px] text-white font-bold">' +
+                (staffOpts || '<option value="">Assign Server/VIP Host</option>') +
+              '</select>' +
+              '<button type="button" onclick="seatFeederVipReservation(\'' + activeRes.id + '\', \'' + seatName.replace(/'/g, "\\'") + '\')" class="w-full py-1.5 rounded-lg bg-purple-400 hover:bg-purple-300 text-slate-950 text-[10px] font-black uppercase">🍾 Seat & Credit Deposit</button>' +
+            '</div>';
+          }
+
+          if (matchingTab) {
+            const amt = Number(matchingTab.total_amount || matchingTab.subtotal || 0);
+            const depCred = Number(matchingTab.prepaid_deposit_amount || 0);
+            return '<button type="button" onclick="handleFloorSeatTap(\'' + seatName.replace(/'/g, "\\'") + '\')" class="' + (isBarZone ? "p-2 rounded-full aspect-square flex flex-col items-center justify-center text-center" : "p-3 rounded-2xl text-left") + ' bg-amber-500/25 hover:bg-amber-500/35 border-2 border-amber-400 transition">' +
+              '<div class="text-[10px] font-black text-amber-300 uppercase">' + (isBarZone ? "●" : "● SEATED • " + fmt(amt)) + '</div>' +
+              '<div class="text-[11px] font-black text-white mt-0.5 truncate">' + escHtml(isBarZone ? seatName.replace(/Bar Stool\s*/i, "S") : seatName) + '</div>' +
+              (!isBarZone ? '<div class="text-[10px] text-slate-300 truncate">' + escHtml(matchingTab.staff_name || "Staff") + (depCred > 0 ? " • Dep -" + fmt(depCred) : "") + '</div>' : '') +
+            '</button>';
+          }
+
+          return '<button type="button" onclick="handleFloorSeatTap(\'' + seatName.replace(/'/g, "\\'") + '\')" class="' + (isBarZone ? "p-2 rounded-full aspect-square flex flex-col items-center justify-center text-center" : "p-3 rounded-2xl text-left") + ' bg-slate-900/90 hover:bg-slate-800 border ' + (isVipZone ? "border-purple-500/40 hover:border-purple-300" : "border-slate-700 hover:border-emerald-400") + ' transition">' +
+            '<div class="text-[9px] font-black ' + (isVipZone ? "text-purple-300" : "text-emerald-400") + ' uppercase">' + (isBarZone ? "OPEN" : (isVipZone ? "🍾 VIP OPEN" : "● OPEN")) + '</div>' +
+            '<div class="text-[11px] font-black text-white mt-0.5">' + escHtml(isBarZone ? seatName.replace(/Bar Stool\s*/i, "S") : seatName) + '</div>' +
+            (!isBarZone && minSpend > 0 ? '<div class="text-[10px] text-amber-300 font-bold">Min: ' + fmt(minSpend) + '</div>' : '') +
+          '</button>';
+        }).join("");
+
+        return '<div class="' + zoneShellCls + '">' +
+          '<div class="flex items-center justify-between mb-2.5"><span class="text-[11px] font-black uppercase tracking-wider text-white">' + escHtml(sec.zone) + '</span>' +
+          '<span class="text-[10px] font-mono text-slate-400">' + (isBarZone ? "2D Bar Rail" : (isVipZone ? "Feeder VIP Deposit Sync" : "2D Floor Deck")) + '</span></div>' +
+          '<div class="grid ' + gridCols + ' gap-2.5">' + nodes + '</div>' +
+        '</div>';
+      }).join("");
+
+      container.innerHTML = modeHeader + '<div class="space-y-3 pt-1">' + zones2dHtml + '</div>';
+    };
+
+    // 8. COLIN'S PIN 1985 INSTALLER STUDIO (Venue Profile, Logo, EOD Purge Time, Entitlements & Floor Layout)
+    function syncInstallerStudioVisibility() {
+      const canSeeInstaller = Boolean(isInstallerSessionActive || (currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER"));
+      const studio = document.getElementById("carbon-installer-studio-card");
+      if (studio) studio.classList.toggle("hidden", !canSeeInstaller);
+      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
+      if (wipePanel) wipePanel.classList.toggle("hidden", !canRunSlice1Wipe());
+    }
+
+    async function mountInstallerStudioPanel() {
+      const enginesView = document.getElementById("view-engines");
+      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
+      if (!enginesView || !wipePanel || document.getElementById("carbon-installer-studio-card")) return;
+
+      const card = document.createElement("div");
+      card.id = "carbon-installer-studio-card";
+      card.className = "hidden titanium-panel rounded-2xl p-6 border-2 border-emerald-500/60 space-y-5";
+      card.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">' +
+          '<div>' +
+            '<span class="px-2.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-[10px] font-black uppercase">🛠️ REHG Installer Studio (PIN 1985)</span>' +
+            '<h3 class="text-xl font-black text-white mt-1">Venue Profile Builder, Brand Logo, EOD Purge & Upgrade Entitlements</h3>' +
+            '<p class="text-xs text-slate-400">Multi-tenant provisioning — zero hardcoded venue skins. Hidden from floor staff & managers.</p>' +
+          '</div>' +
+          '<button type="button" onclick="saveInstallerVenueStudio()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase shadow-lg">💾 Save Full Venue Setup</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs bg-slate-950 border border-slate-800 rounded-xl p-3.5">' +
+          '<div><label class="block text-[10px] font-bold uppercase text-sky-400 mb-1">Switch Existing Venue</label><select id="inst-venue-picker" onchange="switchInstallerVenueSelect(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"></select></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">New Client Slug (e.g. ELEVEN11_ATL)</label><input id="inst-new-slug" type="text" placeholder="VENUE_SLUG" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-mono uppercase font-bold" /></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">New Client Display Name</label><input id="inst-new-name" type="text" placeholder="Client Lounge Name" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /></div>' +
+          '<div class="flex items-end"><button type="button" onclick="createAndSwitchClientVenue()" class="w-full py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-black uppercase">➕ Create & Switch Venue</button></div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">' +
+          '<div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Active Venue Display Name</label><input id="inst-venue-name" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-amber-400 mb-1">Lockscreen & Header Logo URL</label><input id="inst-logo-url" type="text" placeholder="https://... or upload image →" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" /></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-amber-400 mb-1">Upload Logo File (.png/.jpg/.svg)</label><input id="inst-logo-file" type="file" accept="image/*" onchange="uploadInstallerLogoFile(event)" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-white file:font-bold" /></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-rose-400 mb-1">Daily Closed-Check Purge Time</label><div class="flex gap-1.5"><input id="inst-purge-time" type="time" value="05:00" class="no-touch-kb flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /><button type="button" onclick="runScheduledVenueEodPurge(true)" class="px-2.5 py-2 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 font-black">🧹 Purge Now</button></div></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">Guardrails: Bar % / Food %</label><div class="grid grid-cols-2 gap-1.5"><input id="inst-bar-target" type="number" step="0.5" value="14" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /><input id="inst-food-target" type="number" step="0.5" value="22" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /></div></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-sky-400 mb-1">Bind This Screen Station</label><select id="inst-station-bind" onchange="setTerminalStationId(this.value);document.getElementById(\'terminal-station-select\').value=this.value;" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold"><option value="MAIN_BAR_WELL_1">Main Bar Well #1</option><option value="MAIN_BAR_WELL_2">Main Bar Well #2</option><option value="SERVICE_VIP_WELL">Service & VIP Well</option><option value="FLOOR_POS_1">Floor Dining POS #1</option><option value="PATIO_BAR">Patio Express Bar</option><option value="KITCHEN_KDS_DISPLAY">🍳 Kitchen KDS Screen (BOH)</option><option value="SERVICE_BAR_KDS_DISPLAY">🍸 Service Bar KDS Screen</option></select></div>' +
+        '</div>' +
+        '<div class="space-y-2 text-xs">' +
+          '<div class="text-[10px] font-black uppercase tracking-wider rehg-gold">Paid Upgrade & Cartridge Entitlements (`public.venue_entitlements`)</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-bar" class="w-4 h-4 accent-amber-400" /><span class="font-bold text-amber-300">🟡 Carbon Bar</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-kitchen" class="w-4 h-4 accent-emerald-400" /><span class="font-bold text-emerald-300">🟢 Carbon Kitchen</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-loss" class="w-4 h-4 accent-rose-400" /><span class="font-bold text-rose-300">🔴 Carbon Loss</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-feeder" class="w-4 h-4 accent-sky-400" /><span class="font-bold text-sky-300">🔵 Feeder + 2D Map</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-portal" class="w-4 h-4 accent-yellow-400" /><span class="font-bold rehg-gold">👑 Sovereign Portal</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-push" class="w-4 h-4 accent-teal-400" /><span class="font-bold text-teal-300">📱 Shift Push</span></label>' +
+          '</div>' +
+        '</div>' +
+        '<div class="space-y-1.5 text-xs">' +
+          '<label class="block text-[10px] font-black uppercase text-emerald-400">🗺️ Venue Floor-Plan Zones & VIP Booths (One Zone per Line: `Zone Title | Seat 1, Seat 2, VIP Booth 1`)</label>' +
+          '<textarea id="inst-floor-lines" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white font-mono text-[11px]"></textarea>' +
+        '</div>';
+
+      enginesView.insertBefore(card, wipePanel);
+      await hydrateInstallerStudioFields();
+      syncInstallerStudioVisibility();
+    }
+
+    async function hydrateInstallerStudioFields() {
+      const picker = document.getElementById("inst-venue-picker");
+      if (picker) {
+        try {
+          const { data: vRows } = await db.from("venues").select("id,name,slug").order("created_at", { ascending: false }).limit(100);
+          const list = vRows || [];
+          picker.innerHTML = list.map(function(v) {
+            const code = String(v.slug || v.name || v.id).toUpperCase();
+            const sel = String(v.id) === String(VENUE_ID) ? " selected" : "";
+            return '<option value="' + escHtml(code) + '" data-uuid="' + escHtml(v.id) + '"' + sel + '>' + escHtml(v.name || code) + " (" + escHtml(code) + ")</option>";
+          }).join("") || ('<option value="' + escHtml(VENUE_CODE) + '">' + escHtml(VENUE_CODE) + '</option>');
+        } catch (_) {}
+      }
+      const setVal = function(id, v) { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+      setVal("inst-venue-name", (venueRecord && venueRecord.name) || VENUE_CODE);
+      setVal("inst-logo-url", (venueRecord && (venueRecord.logo_url || venueRecord.screensaver_url)) || "");
+      setVal("inst-purge-time", String((venueRecord && venueRecord.eod_purge_time) || localStorage.getItem("carbon_eod_purge_" + VENUE_CODE) || "05:00").slice(0, 5));
+      setVal("inst-bar-target", Number((venueRecord && venueRecord.target_pour_cost_pct) || 14));
+      setVal("inst-food-target", Number((venueRecord && venueRecord.target_food_cost_pct) || 22));
+      setVal("inst-station-bind", terminalStationId);
+
+      const e = venueEntitlements || {};
+      const setChk = function(id, on) { const el = document.getElementById(id); if (el) el.checked = Boolean(on); };
+      setChk("inst-ent-bar", e.bar_engine_enabled || e.bar_engine_active);
+      setChk("inst-ent-kitchen", e.kitchen_engine_enabled || e.kitchen_engine_active);
+      setChk("inst-ent-loss", e.loss_engine_enabled || e.loss_engine_active);
+      setChk("inst-ent-feeder", e.feeder_engine_enabled || e.feeder_engine_active);
+      setChk("inst-ent-portal", e.sovereign_portal_enabled || e.portal_active);
+      setChk("inst-ent-push", e.mobile_push_enabled);
+
+      const floorArea = document.getElementById("inst-floor-lines");
+      if (floorArea) {
+        const secs = (Array.isArray(floorSections) && floorSections.length) ? floorSections : DEFAULT_FLOOR_SECTIONS;
+        floorArea.value = secs.map(function(s) {
+          const names = (s.seats || []).map(function(x) { return typeof x === "string" ? x : x.name; }).join(", ");
+          return s.zone + " | " + names;
+        }).join("\n");
+      }
+    }
+
+    function switchInstallerVenueSelect(slugVal) {
+      const picker = document.getElementById("inst-venue-picker");
+      if (!picker || !slugVal) return;
+      const opt = picker.options[picker.selectedIndex];
+      const uuid = opt ? opt.getAttribute("data-uuid") : "";
+      if (uuid) localStorage.setItem("carbon_pos_venue_uuid_" + slugVal.toUpperCase(), uuid);
+      localStorage.setItem("carbon_pos_venue_code", slugVal.toUpperCase());
+      window.location.search = "?v=" + encodeURIComponent(slugVal.toUpperCase());
+    }
+
+    async function createAndSwitchClientVenue() {
+      if (!isInstallerSessionActive && !(currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER")) return;
+      const rawSlug = String((document.getElementById("inst-new-slug") || {}).value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_");
+      const rawName = String((document.getElementById("inst-new-name") || {}).value || "").trim();
+      if (!rawSlug || !rawName) return showCarbonToast("Enter both New Client Slug and Display Name.", "warn");
+
+      const existingRes = await db.from("venues").select("*").eq("slug", rawSlug).maybeSingle();
+      let vRow = existingRes && existingRes.data ? existingRes.data : null;
+      if (!vRow) {
+        const ins = await safeInsertWithColumnFallback("venues", {
+          name: rawName,
+          slug: rawSlug,
+          daily_special_text: "Welcome to " + rawName,
+          eod_purge_time: "05:00",
+          floor_layout: DEFAULT_FLOOR_SECTIONS,
+          is_active: true
+        });
+        if (ins && ins.error) return showCarbonToast("Venue create error: " + ins.error.message, "error");
+        vRow = ins && ins.data ? ins.data : null;
+      }
+      if (vRow && vRow.id) {
+        localStorage.setItem("carbon_pos_venue_uuid_" + rawSlug, vRow.id);
+        await db.from("venue_entitlements").upsert({ venue_id: vRow.id, ingestion_source: "CARBON_POS_LIVE" }, { onConflict: "venue_id" });
+      }
+      localStorage.setItem("carbon_pos_venue_code", rawSlug);
+      window.location.search = "?v=" + encodeURIComponent(rawSlug);
+    }
+
+    function uploadInstallerLogoFile(evt) {
+      const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const dataUrl = e && e.target ? String(e.target.result || "") : "";
+        if (!dataUrl) return;
+        const inp = document.getElementById("inst-logo-url");
+        if (inp) inp.value = dataUrl;
+        if (!venueRecord) venueRecord = {};
+        venueRecord.logo_url = dataUrl;
+        applyDynamicVenueLogo();
+        showCarbonToast("🖼️ Logo preview loaded! Click 'Save Full Venue Setup' to persist.", "ok");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function saveInstallerVenueStudio() {
+      if (!isInstallerSessionActive && !(currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER")) {
+        return showCarbonToast("🔒 Installer (1985) or Owner PIN required.", "error");
+      }
+      const vName = String((document.getElementById("inst-venue-name") || {}).value || "").trim() || VENUE_CODE;
+      const logoUrl = String((document.getElementById("inst-logo-url") || {}).value || "").trim();
+      const purgeHm = String((document.getElementById("inst-purge-time") || {}).value || "05:00").slice(0, 5);
+      const barTgt = parseFloat((document.getElementById("inst-bar-target") || {}).value || "14") || 14;
+      const foodTgt = parseFloat((document.getElementById("inst-food-target") || {}).value || "22") || 22;
+      const rawFloor = String((document.getElementById("inst-floor-lines") || {}).value || "").trim();
+
+      const parsedFloor = rawFloor.split(/\r?\n/).map(function(line) {
+        const parts = line.split("|");
+        if (parts.length < 2) return null;
+        const zone = parts[0].trim();
+        const seats = parts.slice(1).join("|").split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+        return (zone && seats.length) ? { zone: zone, seats: seats } : null;
+      }).filter(Boolean);
+
+      const nextLayout = parsedFloor.length ? parsedFloor : DEFAULT_FLOOR_SECTIONS;
+      localStorage.setItem("carbon_eod_purge_" + VENUE_CODE, purgeHm);
+
+      await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+        name: vName,
+        logo_url: logoUrl,
+        screensaver_url: logoUrl,
+        eod_purge_time: purgeHm,
+        target_pour_cost_pct: barTgt,
+        target_food_cost_pct: foodTgt,
+        floor_layout: nextLayout,
+        updated_at: new Date().toISOString()
+      });
+
+      venueRecord = Object.assign({}, venueRecord || {}, {
+        name: vName,
+        logo_url: logoUrl,
+        screensaver_url: logoUrl,
+        eod_purge_time: purgeHm,
+        target_pour_cost_pct: barTgt,
+        target_food_cost_pct: foodTgt,
+        floor_layout: nextLayout
+      });
+      floorSections = nextLayout;
+
+      const subEl = document.getElementById("venue-subtitle");
+      if (subEl) subEl.textContent = vName + " • Guardrails: " + barTgt + "% Bar / " + foodTgt + "% Food";
+      applyDynamicVenueLogo();
+
+      const entPayload = {
+        venue_id: VENUE_ID,
+        bar_engine_enabled: Boolean((document.getElementById("inst-ent-bar") || {}).checked),
+        bar_engine_active: Boolean((document.getElementById("inst-ent-bar") || {}).checked),
+        kitchen_engine_enabled: Boolean((document.getElementById("inst-ent-kitchen") || {}).checked),
+        kitchen_engine_active: Boolean((document.getElementById("inst-ent-kitchen") || {}).checked),
+        loss_engine_enabled: Boolean((document.getElementById("inst-ent-loss") || {}).checked),
+        loss_engine_active: Boolean((document.getElementById("inst-ent-loss") || {}).checked),
+        feeder_engine_enabled: Boolean((document.getElementById("inst-ent-feeder") || {}).checked),
+        feeder_engine_active: Boolean((document.getElementById("inst-ent-feeder") || {}).checked),
+        sovereign_portal_enabled: Boolean((document.getElementById("inst-ent-portal") || {}).checked),
+        portal_active: Boolean((document.getElementById("inst-ent-portal") || {}).checked),
+        mobile_push_enabled: Boolean((document.getElementById("inst-ent-push") || {}).checked),
+        ingestion_source: "CARBON_POS_LIVE"
+      };
+      const { error: entErr } = await db.from("venue_entitlements").upsert(entPayload, { onConflict: "venue_id" });
+      if (entErr) await safeUpdateWithColumnFallback("venue_entitlements", "venue_id", VENUE_ID, entPayload);
+      venueEntitlements = Object.assign({}, venueEntitlements, entPayload);
+
+      upgradeCommModalsToInternalHub();
+      if (currentActiveView === "engines") await loadExecutionEngines();
+      showCarbonToast("✅ Venue Profile, Logo, Purge Time, Floor Plan & Entitlements saved!", "ok");
+    }
+
+    // 9. Z-REPORT GAS/WEBHOOK CORS-SAFE DISPATCH + INSTANT EMAIL CLIENT FALLBACK
+    dispatchWebhookIfConfigured = async function(payloadObj) {
+      const hooks = [];
+      if (venueAlertSettings) {
+        if (venueAlertSettings.gas_relay_url) hooks.push(venueAlertSettings.gas_relay_url);
+        const wh = venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url;
+        if (wh && !hooks.includes(wh)) hooks.push(wh);
+      }
+      if (!hooks.length) return false;
+      let okAny = false;
+      const bodyStr = JSON.stringify(payloadObj);
+      for (const h of hooks) {
+        try {
+          await fetch(h, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: bodyStr
+          });
+          okAny = true;
+        } catch (e) {
+          console.warn("Relay dispatch warning:", e);
+        }
+      }
+      return okAny;
+    };
+
+    function openFormattedZTapeMailtoFallback(snap, recipientsArr) {
+      if (!snap) return;
+      const toStr = (recipientsArr && recipientsArr.length) ? recipientsArr.join(",") : "Mricks@rehgexec.com";
+      const vName = (venueRecord && venueRecord.name) ? venueRecord.name : VENUE_CODE;
+      const subj = "[REHG CARBON Z-TAPE] " + vName + " • " + snap.business_date + " (Net: " + fmt(snap.net_sales) + ")";
+      const bodyLines = [
+        "REHG CARBON™ NIGHTLY Z-TAPE & MOD RED BOOK",
+        "Venue: " + vName + " (" + VENUE_CODE + ")",
+        "Business Date: " + snap.business_date,
+        "----------------------------------------",
+        "Gross Sales: " + fmt(snap.gross_sales),
+        "Comps / Discounts: -" + fmt(snap.comps_total),
+        "Net Sales: " + fmt(snap.net_sales),
+        "Sales Tax: " + fmt(snap.tax_collected),
+        "Auto-Gratuity: " + fmt(snap.auto_grat_total),
+        "CC / App Tips: " + fmt(snap.cc_tips_total),
+        "Total Settled Receipts: " + fmt(snap.total_settled_receipts),
+        "----------------------------------------",
+        "Card Direct: " + fmt(snap.card_tender_total),
+        "Cash Direct: " + fmt(snap.cash_tender_total),
+        "Split Tender: " + fmt(snap.split_tender_total),
+        "House Accounts: " + fmt(snap.house_account_tender_total),
+        "Gift Cards: " + fmt(snap.gift_card_tender_total),
+        "Delivery Apps: " + fmt(snap.delivery_apps_tender_total),
+        "Expected Drawer Cash Due: " + fmt(snap.expected_cash_due),
+        "----------------------------------------",
+        "Bar COGS %: " + snap.bar_cogs_pct.toFixed(1) + "% | Food COGS %: " + snap.food_cogs_pct.toFixed(1) + "%",
+        "Labor %: " + snap.labor_pct.toFixed(1) + "% | Prime Cost %: " + snap.prime_cost_pct.toFixed(1) + "%",
+        "Closed Checks: " + snap.closed_checks_count + " | Open Tabs: " + snap.open_tabs_count + " | No-Sales: " + snap.no_sale_count
+      ];
+      window.location.href = "mailto:" + encodeURIComponent(toStr) + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(bodyLines.join("\n"));
+    }
+
     function formatSuiteUrlWithParams(rawUrl) {
       const base = String(rawUrl || "").split("?")[0];
       const sep = base.indexOf("?") === -1 ? "?" : "&";
@@ -10212,29 +10860,60 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     renderModularCartridgeDock = function(rollup, closedCount) {
       _c4OrigRenderCartridges(rollup, closedCount);
       syncCrossSuiteAndStripeAnchors();
-      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
-      if (wipePanel) wipePanel.classList.toggle("hidden", !canRunSlice1Wipe());
+      syncInstallerStudioVisibility();
+    };
+
+    const _cp3OrigRenderRptCarts = renderReportsExtensionCartridges;
+    renderReportsExtensionCartridges = function(snap) {
+      _cp3OrigRenderRptCarts(snap);
+      syncCrossSuiteAndStripeAnchors();
     };
 
     const _c4OrigSealZTape = sealNightlyZTapeAndDispatch;
     sealNightlyZTapeAndDispatch = async function() {
+      const recipients = Array.isArray(zReportEmailRecipients) ? zReportEmailRecipients.slice() : [];
       const toSealIds = (recentClosedChecksList || []).map(function(o) { return o.id; }).filter(Boolean);
       const res = await _c4OrigSealZTape();
+
       const latestEod = await fetchScopedOrFallback("eod_reports", "closed_at", false, 1);
-      const justSealed = latestEod && latestEod[0] && latestEod[0].closed_at && (Date.now() - new Date(latestEod[0].closed_at).getTime() < 20000);
+      const justSealed = latestEod && latestEod[0] && latestEod[0].closed_at && (Date.now() - new Date(latestEod[0].closed_at).getTime() < 25000);
       if (justSealed) {
         for (const oid of toSealIds) {
           await safeUpdateWithColumnFallback("orders", "id", oid, { ztape_sealed: true });
         }
         await loadOpenTabs();
+        let edgeDelivered = false;
+        try {
+          const fnRes = await db.functions.invoke("pos-alert-dispatch", {
+            body: {
+              event: "NIGHTLY_ZTAPE_SEALED",
+              venue_id: VENUE_ID,
+              venue_code: VENUE_CODE,
+              recipient_emails: recipients,
+              snapshot: latestReportSnapshot
+            }
+          });
+          if (fnRes && !fnRes.error) edgeDelivered = true;
+        } catch (_) {}
+
+        const hasRelay = Boolean(venueAlertSettings && (venueAlertSettings.gas_relay_url || venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url));
+        if (!hasRelay && !edgeDelivered && recipients.length && latestReportSnapshot) {
+          openFormattedZTapeMailtoFallback(latestReportSnapshot, recipients);
+        }
       }
       return res;
     };
 
     const _cp2OrigInitOS = initCarbonOS;
     initCarbonOS = async function() {
+      const emailInp = document.getElementById("alert-emails");
+      if (emailInp) emailInp.placeholder = "Z-Report Emails (e.g. Mricks@rehgexec.com, gm@venue.com)";
       await _cp2OrigInitOS();
+      await loadVipReservationsLive();
+      upgradeCommModalsToInternalHub();
+      await mountInstallerStudioPanel();
       applyDynamicVenueLogo();
+      syncSlice1ScopeUi();
       syncSubCatOptionsForForm("add-item-cat", "add-item-subcat");
       syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat");
       syncCrossSuiteAndStripeAnchors();
