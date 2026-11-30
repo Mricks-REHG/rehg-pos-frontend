@@ -6888,6 +6888,7 @@ function applyVenueCustomizationState(customCfg) {
     if (activeMenuCategory === "FLOOR_MAP") renderFloorMap();
   }
 hydrateVenueScreenSaver();
+}
 async function saveVenueCustomizationSettings(updates) {
   if (!isCurrentUserMgmt()) {
     return showCarbonToast("🔒 Manager / Owner permission required to save venue customization.", "error");
@@ -9383,8 +9384,7 @@ function hydrateVenueScreenSaver() {
       });
       document.querySelectorAll("#kds-kitchen-list > div, #kds-bar-list > div").forEach(function(card) {
         const btn = card.querySelector('button[onclick*="bumpWholeCheckCard"]');
-        if (!btn) return;
-        const m = String(btn.getAttribute("onclick") || "").match(/bumpWholeCheckCard\('([^']+)'\)/);
+        if (!btn) return;const m = String(btn.getAttribute("onclick") || "").match(/bumpWholeCheckCard\(['"]([^'"]+)['"]\)/);
         if (!m) return;
         const firstId = m[1].split(",")[0];
         const prepObj = (prepTicketsList || []).find(function(p) { return String(p.id) === String(firstId); });
