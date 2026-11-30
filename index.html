@@ -61,10 +61,9 @@
   </div>
 
   <!-- TOP TELEMETRY & BRAND HEADER -->
-  <header class="border-b border-slate-800 bg-slate-950/95 px-5 py-3 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-30 backdrop-blur">
-    <div class="flex items-center gap-3">
-      <div class="w-10 h-10 rounded-lg bg-slate-900 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-500/10">
-        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none">
+  <div class="w-10 h-10 rounded-lg bg-slate-900 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-500/10 overflow-hidden">
+        <img id="header-venue-logo-img" alt="Venue Logo" onerror="handleVenueLogoError()" class="hidden w-full h-full object-contain p-0.5" />
+        <svg id="header-venue-logo-fallback" class="w-6 h-6" viewBox="0 0 24 24" fill="none">
           <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="#94a3b8" stroke-width="2" fill="#0f172a"/>
           <path d="M15.5 8.5C14.5 7.5 13.3 7 12 7C9.2 7 7 9.2 7 12C7 14.8 9.2 17 12 17C13.3 17 14.5 16.5 15.5 15.5" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
@@ -145,6 +144,8 @@
           <option value="SERVICE_VIP_WELL">Service & VIP Well</option>
           <option value="FLOOR_POS_1">Floor Dining POS #1</option>
           <option value="PATIO_BAR">Patio Express Bar</option>
+          <option value="KITCHEN_KDS_DISPLAY">🍳 Kitchen KDS Screen (BOH)</option>
+          <option value="SERVICE_BAR_KDS_DISPLAY">🍸 Service Bar KDS Screen</option>
         </select>
       </div>
       <div class="flex items-center gap-2">
@@ -165,6 +166,9 @@
       </div>
 
       <div class="text-center">
+        <div class="mb-3 flex justify-center">
+          <img id="lockscreen-venue-logo-img" alt="Venue Logo" onerror="handleVenueLogoError()" class="hidden max-h-20 max-w-[220px] rounded-xl object-contain border border-slate-800 bg-slate-950/80 px-3 py-1.5 shadow-lg" />
+        </div>
         <div class="inline-block px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wider uppercase mb-2">
           Two-Tier Timeclock & Register Access
         </div>
@@ -373,8 +377,9 @@
             <button onclick="setOrderMode('TO_GO')" id="mode-btn-TO_GO" class="py-2 rounded-xl text-xs font-bold bg-slate-900 text-amber-300 border border-amber-500/40 hover:border-amber-400 transition">🛍️ TO-GO / CARRYOUT</button>
           </div>
 
-          <!-- MANAGER OVERRIDE CONTROLS -->
-          <div class="grid grid-cols-3 gap-2">
+          <!-- MANAGER OVERRIDE & SPLIT CHECK CONTROLS -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" onclick="openSplitCheckModal()" class="py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/50 text-[11px] font-black text-purple-300">✂️ Split Check</button>
             <button onclick="requestManagerOverride('COMP_DISC')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-amber-300">🔒 Comp / Disc %</button>
             <button onclick="requestManagerOverride('VOID_TICKET')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-rose-300">🔒 Void Check</button>
             <button onclick="requestManagerOverride('TRANSFER_CHECK')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-sky-300">🔒 Transfer</button>
@@ -688,15 +693,20 @@
         <h3 class="text-sm font-black uppercase tracking-wider text-emerald-400">➕ Quick-Add Single Menu Item</h3>
         <div class="grid grid-cols-2 gap-2 text-xs">
           <input id="add-item-name" type="text" placeholder="Item Name (e.g. Lemon Pepper Wings)" class="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" />
-          <select id="add-item-cat" class="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+          <select id="add-item-cat" onchange="syncSubCatOptionsForForm('add-item-cat','add-item-subcat')" class="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
             <option value="SPIRITS">BAR • SPIRITS (Service Bar KDS + 1.5oz)</option>
             <option value="COCKTAILS">BAR • COCKTAILS (Service Bar KDS + 1.5oz)</option>
             <option value="BEER / WINE">BAR • BEER / WINE</option>
+            <option value="NA_BEV">🥤 NA BEV • MOCKTAILS / SODAS / ENERGY (0oz)</option>
             <option value="VIP SERVICE">VIP • BOTTLE SERVICE (25.36oz)</option>
             <option value="FOOD">FOOD • ENTREES & APPS (Kitchen KDS)</option>
             <option value="KITCHEN">FOOD • SIDES & DESSERTS (Kitchen KDS)</option>
             <option value="OWNER_SKIN">👑 OWNER'S SKIN • OFF-MENU / COMP VAULT (PIN Locked)</option>
           </select>
+          <div class="col-span-2 flex gap-1.5">
+            <select id="add-item-subcat" class="flex-1 bg-slate-950 border border-teal-500/40 rounded-lg px-2.5 py-2 text-teal-200 font-bold"></select>
+            <button type="button" onclick="promptNewMenuSubgroup('add-item-cat','add-item-subcat')" class="px-2.5 py-2 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/50 text-teal-300 font-black whitespace-nowrap">+ Sub-Group</button>
+          </div>
           <div class="col-span-2">
             <label class="block text-[10px] font-bold text-purple-300 uppercase mb-1">Modifier Group(s) — Multi-Select Supported (Ctrl/Tap)</label>
             <select id="add-item-modgroup" multiple size="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"></select>
@@ -9900,13 +9910,235 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       }
     };
 
+    // --- CHECKPOINT 2: ROLE ISOLATION, KDS SCREEN LOCK, SUBGROUPS, NA_BEV & EOD PURGE ---
+    let pendingStationTargetVal = "";
+
+    // 1. Fix 1985 Installer privilege leak when switching to staff PIN or logging out
+    const _cp2OrigVerifyPin = verifyPin;
+    verifyPin = async function(pin) {
+      const cleanPin = String(pin || "").trim();
+      if (cleanPin !== "1985") {
+        isInstallerSessionActive = false;
+        activeTrainingSessionId = "";
+        syncSlice1ScopeUi();
+      }
+      return await _cp2OrigVerifyPin(cleanPin);
+    };
+
+    const _cp2OrigFullLogout = fullLogoutTerminal;
+    fullLogoutTerminal = function(skipConfirm) {
+      isInstallerSessionActive = false;
+      activeTrainingSessionId = "";
+      _cp2OrigFullLogout(skipConfirm);
+      syncSlice1ScopeUi();
+      applyDynamicVenueLogo();
+    };
+
+    // 2. Lock KDS Tab strictly to Kitchen / Service Bar KDS screens (plus Installer/Owner) & PIN-gate Station switching
+    canViewKdsTab = function() {
+      const stU = String(terminalStationId || "").toUpperCase();
+      if (stU.indexOf("KDS") !== -1) return true;
+      if (isInstallerSessionActive) return true;
+      if (currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER") return true;
+      return false;
+    };
+
+    const _cp2OrigSetStation = setTerminalStationId;
+    setTerminalStationId = function(val) {
+      if (currentUser && !isCurrentUserMgmt() && !isInstallerSessionActive) {
+        const sel = document.getElementById("terminal-station-select");
+        if (sel) sel.value = terminalStationId;
+        pendingStationTargetVal = val;
+        openExecutivePinModal(
+          "CHANGE_STATION",
+          "Terminal Station Lock",
+          "🔒 Manager / Installer PIN Required",
+          "Frontline staff cannot switch terminal well or KDS display bindings. Enter Manager, Owner, or Installer PIN."
+        );
+        return;
+      }
+      _cp2OrigSetStation(val);
+      syncKdsTabVisibility();
+      if (String(val || "").toUpperCase().indexOf("KDS") !== -1 && currentUser) {
+        switchTab("kds");
+      }
+    };
+
+    const _cp2OrigLoginStaff = loginStaff;
+    loginStaff = async function(user, fastResume) {
+      await _cp2OrigLoginStaff(user, fastResume);
+      syncKdsTabVisibility();
+      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
+      if (wipePanel) wipePanel.classList.toggle("hidden", !canRunSlice1Wipe());
+      if (String(terminalStationId || "").toUpperCase().indexOf("KDS") !== -1) {
+        switchTab("kds");
+      }
+    };
+
+    // 3. Lock Shift Cash-Out & Shift Report behind Manager/Owner PIN (while still checking Open Checks first)
+    const _cp2OrigStaffShiftReport = runStaffShiftCheckoutReport;
+    runStaffShiftCheckoutReport = async function(bypassPinGate) {
+      if (!currentUser) return showCarbonToast("Log in first.", "warn");
+      if (await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out")) return;
+      if (!bypassPinGate && !isCurrentUserMgmt() && !isInstallerSessionActive) {
+        openExecutivePinModal(
+          "STAFF_SHIFT_CASHOUT",
+          "Shift Checkout Governance",
+          "🔒 Manager PIN Required for Shift Cash-Out",
+          "Ask a Manager, MOD, or Owner to enter their 4-digit PIN to run " + escHtml(currentUser.full_name) + "'s Shift Cash-Out."
+        );
+        return;
+      }
+      return await _cp2OrigStaffShiftReport();
+    };
+
+    triggerTerminalShiftCashOut = async function() {
+      await runStaffShiftCheckoutReport(false);
+    };
+
+    const _cp2OrigConfirmGate = confirmReportsPinGate;
+    confirmReportsPinGate = function() {
+      const target = pendingExecGateTarget;
+      const pinVal = String((document.getElementById("reports-gate-pin-input") || {}).value || "").trim();
+      if (target === "STAFF_SHIFT_CASHOUT" || target === "CHANGE_STATION") {
+        const okExec = pinVal === "2424" || pinVal === "1985" || staffList.some(function(s) {
+          return String(s.pin_code) === pinVal && s.is_active !== false && s.active !== false && isUserReportsAuthorized(s);
+        });
+        if (!okExec) {
+          document.getElementById("reports-gate-pin-error").classList.remove("hidden");
+          return showCarbonToast("🔒 Manager, Owner, or Installer PIN required.", "error");
+        }
+        closeReportsPinGateModal();
+        if (target === "STAFF_SHIFT_CASHOUT") {
+          runStaffShiftCheckoutReport(true);
+        } else if (target === "CHANGE_STATION" && pendingStationTargetVal) {
+          _cp2OrigSetStation(pendingStationTargetVal);
+          const sel = document.getElementById("terminal-station-select");
+          if (sel) sel.value = pendingStationTargetVal;
+          syncKdsTabVisibility();
+          pendingStationTargetVal = "";
+        }
+        return;
+      }
+      _cp2OrigConfirmGate();
+    };
+
+    // 4. Unified Sub-Groups (Apps, Desserts, Custom) + NA_BEV + "+ Add Button" on Terminal Grid
+    function getUnifiedSubgroupListForCat(catVal) {
+      const cu = String(catVal || "").toUpperCase();
+      let presets = ["GENERAL"];
+      if (cu === "FOOD" || cu === "KITCHEN") {
+        presets = ["APPETIZER", "ENTREES", "HANDHELDS", "SIDES", "DESSERT"];
+      } else if (cu === "NA_BEV") {
+        presets = ["NA_BEV", "MOCKTAILS", "SODAS / JUICE", "ENERGY / WATER"];
+      } else if (cu === "VIP SERVICE") {
+        presets = ["VIP BOTTLES", "CHAMPAGNE", "PACKAGES"];
+      } else {
+        presets = ["SPIRITS", "COCKTAILS", "DRAFT BEER", "BOTTLE BEER", "WINE", "CHAMPAGNE"];
+      }
+      const customDb = (menuSubgroupsList || []).map(function(s) { return String(s.name || "").trim().toUpperCase(); }).filter(Boolean);
+      const fromItems = (menuItems || []).map(function(m) { return String(m.subcategory || m.subgroup_name || "").trim().toUpperCase(); }).filter(Boolean);
+      return Array.from(new Set(presets.concat(customDb, fromItems)));
+    }
+
+    function syncSubCatOptionsForForm(catSelectId, subSelectId, preferredVal) {
+      const catEl = document.getElementById(catSelectId);
+      const subEl = document.getElementById(subSelectId);
+      if (!catEl || !subEl) return;
+      const list = getUnifiedSubgroupListForCat(catEl.value);
+      const cur = String(preferredVal !== undefined ? preferredVal : (subEl.value || "")).trim().toUpperCase();
+      subEl.innerHTML = list.map(function(sg) {
+        return '<option value="' + escHtml(sg) + '">' + escHtml(sg) + '</option>';
+      }).join("");
+      if (cur && list.includes(cur)) subEl.value = cur;
+      else if (String(catEl.value || "").toUpperCase() === "NA_BEV") subEl.value = "NA_BEV";
+    }
+
+    async function promptNewMenuSubgroup(catSelectId, subSelectId) {
+      if (!isCurrentUserMgmt()) return showCarbonToast("🔒 Manager / Owner / Installer required.", "error");
+      const raw = prompt("Enter new Menu Sub-Group name (e.g. APPS, DESSERTS, HOOKAH, MOCKTAILS):");
+      if (!raw || !raw.trim()) return;
+      const clean = raw.trim().toUpperCase();
+      const catEl = document.getElementById(catSelectId);
+      const parentDept = (catEl && (catEl.value === "FOOD" || catEl.value === "KITCHEN")) ? "KITCHEN" : (catEl && catEl.value === "NA_BEV" ? "NA_BEV" : "BAR");
+      await createMenuSubgroup(clean, parentDept);
+      syncSubCatOptionsForForm("add-item-cat", "add-item-subcat", clean);
+      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat", clean);
+      renderSubCategoryPills();
+    }
+
+    renderSubCategoryPills = function() {
+      const bar = document.getElementById("menu-subcategory-bar");
+      if (!bar) return;
+      if (activeMenuCategory !== "BAR" && activeMenuCategory !== "KITCHEN" && activeMenuCategory !== "NA_BEV") {
+        bar.classList.add("hidden");
+        bar.classList.remove("flex");
+        activeSubCatPill = "ALL";
+        return;
+      }
+      const baseList = SUBCATS_BY_MAIN[activeMenuCategory] ? SUBCATS_BY_MAIN[activeMenuCategory].slice() : ["ALL"];
+      (menuSubgroupsList || []).forEach(function(s) {
+        const nm = String(s.name || "").trim().toUpperCase();
+        const pCat = String(s.parent_category || "").toUpperCase();
+        if (nm && !baseList.includes(nm) && (!pCat || pCat === activeMenuCategory || (activeMenuCategory === "KITCHEN" && pCat === "FOOD"))) {
+          baseList.push(nm);
+        }
+      });
+      (menuItems || []).forEach(function(m) {
+        const sub = String(m.subcategory || m.subgroup_name || "").trim().toUpperCase();
+        if (!sub || baseList.includes(sub)) return;
+        const isNa = String(m.category || "").toUpperCase() === "NA_BEV" || sub.indexOf("NA") !== -1 || sub.indexOf("MOCKTAIL") !== -1;
+        if (activeMenuCategory === "NA_BEV" && isNa) baseList.push(sub);
+        else if (activeMenuCategory === "KITCHEN" && isFoodMenuItem(m)) baseList.push(sub);
+        else if (activeMenuCategory === "BAR" && !isFoodMenuItem(m) && !isNa && !isOwnerSkinMenuItem(m)) baseList.push(sub);
+      });
+
+      bar.classList.remove("hidden");
+      bar.classList.add("flex");
+      bar.innerHTML = '<span class="text-[10px] font-black uppercase text-slate-400 mr-1">Sub-Group:</span>' +
+        baseList.map(function(sc) {
+          const isSel = activeSubCatPill === sc;
+          return '<button type="button" onclick="selectMenuSubCategory(\'' + sc.replace(/'/g, "\\'") + '\')" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition ' +
+            (isSel ? "bg-sky-500 text-slate-950" : "bg-slate-900 text-slate-300 border border-slate-700 hover:border-sky-400") + '">' +
+            escHtml(sc) + '</button>';
+        }).join("");
+    };
+
+    const _cp2OrigRenderGrid = renderMenuGrid;
+    renderMenuGrid = function() {
+      _cp2OrigRenderGrid();
+      const grid = document.getElementById("menu-grid");
+      if (!grid || activeMenuCategory === "FLOOR_MAP") return;
+      if (isCurrentUserMgmt() || isInstallerSessionActive) {
+        const addTile = document.createElement("button");
+        addTile.type = "button";
+        addTile.onclick = function() {
+          switchTab("loader");
+          const inp = document.getElementById("add-item-name");
+          if (inp) { inp.scrollIntoView({ behavior: "smooth", block: "center" }); inp.focus(); }
+        };
+        addTile.className = "p-4 rounded-xl bg-emerald-950/25 hover:bg-emerald-900/30 border border-dashed border-emerald-500/50 text-left transition flex flex-col justify-between";
+        addTile.innerHTML = '<div><div class="text-[10px] font-black uppercase text-emerald-400">MANAGER / INSTALLER</div>' +
+          '<div class="text-sm font-black text-white mt-1">➕ Add Menu Button</div></div>' +
+          '<div class="mt-3 text-[11px] font-bold text-slate-400">Open Quick-Add & Sub-Groups →</div>';
+        grid.appendChild(addTile);
+      }
+    };
+
     const _c4OrigCreateItem = createMenuItem;
     createMenuItem = async function() {
+      const addedName = String((document.getElementById("add-item-name") || {}).value || "").trim().toLowerCase();
+      const catVal = String((document.getElementById("add-item-cat") || {}).value || "").trim().toUpperCase();
       const subVal = String((document.getElementById("add-item-subcat") || {}).value || "").trim().toUpperCase();
       const res = await _c4OrigCreateItem();
-      if (subVal) {
-        const last = menuItems[menuItems.length - 1];
-        if (last && last.id) await safeUpdateWithColumnFallback("menu_items", "id", last.id, { subcategory: subVal });
+      if (addedName) {
+        const match = menuItems.slice().reverse().find(function(m) { return String(m.name || "").trim().toLowerCase() === addedName; });
+        if (match && match.id) {
+          const patch = { subcategory: subVal || catVal, subgroup_name: subVal || catVal };
+          if (catVal === "NA_BEV") { patch.category = "NA_BEV"; patch.pour_oz = 0; patch.department = "BAR"; }
+          await safeUpdateWithColumnFallback("menu_items", "id", match.id, patch);
+          await rehydrateMenuAndModifiersLive();
+        }
       }
       return res;
     };
@@ -9915,18 +10147,45 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     openEditMenuItemModal = function(itemId) {
       _c4OrigOpenEditItem(itemId);
       const item = menuItems.find(function(m) { return String(m.id) === String(itemId); });
-      const subSel = document.getElementById("modal-edit-subcat");
-      if (subSel) subSel.value = (item && item.subcategory) ? String(item.subcategory).toUpperCase() : "";
+      if (!item) return;
+      const catSel = document.getElementById("modal-edit-cat");
+      const rawCat = String(item.category || "").toUpperCase();
+      if (catSel && (rawCat === "NA_BEV" || rawCat === "KITCHEN")) {
+        catSel.value = rawCat;
+      }
+      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat", String(item.subcategory || item.subgroup_name || "").toUpperCase());
     };
 
     const _c4OrigCommitEditItem = commitFullMenuItemEdit;
     commitFullMenuItemEdit = async function() {
       const itemId = (document.getElementById("modal-edit-id") || {}).value;
+      const catVal = String((document.getElementById("modal-edit-cat") || {}).value || "").trim().toUpperCase();
       const subVal = String((document.getElementById("modal-edit-subcat") || {}).value || "").trim().toUpperCase();
       const res = await _c4OrigCommitEditItem();
-      if (itemId) await safeUpdateWithColumnFallback("menu_items", "id", itemId, { subcategory: subVal });
+      if (itemId) {
+        const patch = { subcategory: subVal || catVal, subgroup_name: subVal || catVal };
+        if (catVal === "NA_BEV") { patch.category = "NA_BEV"; patch.pour_oz = 0; patch.department = "BAR"; }
+        await safeUpdateWithColumnFallback("menu_items", "id", itemId, patch);
+        await rehydrateMenuAndModifiersLive();
+      }
       return res;
     };
+
+    // 5. EOD Closed-Check Purge Filter & Scheduled Timer
+    const _cp2OrigLoadOpenTabs = loadOpenTabs;
+    loadOpenTabs = async function() {
+      await _cp2OrigLoadOpenTabs();
+      const purgeCutMs = (venueRecord && venueRecord.last_eod_purge_at) ? new Date(venueRecord.last_eod_purge_at).getTime() : 0;
+      recentClosedChecksList = (recentClosedChecksList || []).filter(function(o) {
+        if (o.ztape_sealed === true || o.eod_purged === true) return false;
+        if (purgeCutMs > 0 && o.created_at && new Date(o.created_at).getTime() <= purgeCutMs) return false;
+        return true;
+      });
+    };
+
+    setInterval(function() {
+      if (typeof runScheduledVenueEodPurge === "function") runScheduledVenueEodPurge(false);
+    }, 30000);
 
     function formatSuiteUrlWithParams(rawUrl) {
       const base = String(rawUrl || "").split("?")[0];
@@ -9953,26 +10212,35 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     renderModularCartridgeDock = function(rollup, closedCount) {
       _c4OrigRenderCartridges(rollup, closedCount);
       syncCrossSuiteAndStripeAnchors();
+      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
+      if (wipePanel) wipePanel.classList.toggle("hidden", !canRunSlice1Wipe());
     };
 
     const _c4OrigSealZTape = sealNightlyZTapeAndDispatch;
     sealNightlyZTapeAndDispatch = async function() {
-      const recipients = (typeof zReportEmailRecipients !== "undefined" && Array.isArray(zReportEmailRecipients)) ? zReportEmailRecipients.slice() : [];
-      const hasRelay = Boolean(venueAlertSettings && (venueAlertSettings.gas_relay_url || venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url));
+      const toSealIds = (recentClosedChecksList || []).map(function(o) { return o.id; }).filter(Boolean);
       const res = await _c4OrigSealZTape();
-      const statusNote = hasRelay
-        ? ("Z-Tape sealed & dispatched via configured relay to " + (recipients.length ? recipients.join(", ") : "configured recipients") + ".")
-        : ("Z-Tape sealed locally/DB (no webhook/GAS relay URL configured; use Print Z-Tape or mailto fallback" + (recipients.length ? " for " + recipients.join(", ") : "") + ").");
-      showCarbonToast(statusNote, hasRelay ? "ok" : "warn");
+      const latestEod = await fetchScopedOrFallback("eod_reports", "closed_at", false, 1);
+      const justSealed = latestEod && latestEod[0] && latestEod[0].closed_at && (Date.now() - new Date(latestEod[0].closed_at).getTime() < 20000);
+      if (justSealed) {
+        for (const oid of toSealIds) {
+          await safeUpdateWithColumnFallback("orders", "id", oid, { ztape_sealed: true });
+        }
+        await loadOpenTabs();
+      }
       return res;
     };
 
-    applyDynamicVenueLogo();
-    syncCrossSuiteAndStripeAnchors();
- 
-    ensureModChatRealtime();
+    const _cp2OrigInitOS = initCarbonOS;
+    initCarbonOS = async function() {
+      await _cp2OrigInitOS();
+      applyDynamicVenueLogo();
+      syncSubCatOptionsForForm("add-item-cat", "add-item-subcat");
+      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat");
+      syncCrossSuiteAndStripeAnchors();
+    };
 
-    // BOOTSTRAP OS + SCRUB ANY SAMPLE UI HOOKS
+    ensureModChatRealtime();
     scrubLegacySampleUiHooks();
     initCarbonOS();
   </script>
