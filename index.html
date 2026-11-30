@@ -10228,7 +10228,33 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       if (typeof runScheduledVenueEodPurge === "function") runScheduledVenueEodPurge(false);
     }, 30000);
 
-    // 6. INTERNAL-ONLY STAFF COMM HUB + GATED MOBILE SHIFT PUSH UPGRADE (Zero Outside Carrier SMS)
+    // 6. FULL INTERNAL COMM HUB + MOBILE SHIFT PUSH — LOCKED AS PAID UPGRADE BY DEFAULT
+    function isCommHubUnlocked() {
+      const e = venueEntitlements || {};
+      if (e.comm_hub_enabled === true || e.mobile_push_enabled === true) return true;
+      if (venueRecord && venueRecord.comm_hub_enabled === true) return true;
+      return localStorage.getItem("carbon_comm_hub_" + VENUE_CODE) === "1";
+    }
+
+    function promptCommHubUpgradeGate() {
+      if (isInstallerSessionActive) {
+        switchTab("engines");
+        return showCarbonToast("🛠️ Check '💬 Comm Hub + Push' in Installer Studio and click Save to enable.", "warn");
+      }
+      if (currentUser && isCurrentUserMgmt()) {
+        const goUpgrade = confirm(
+          "🔒 INTERNAL TEAM COMM HUB & SHIFT PUSH (UPGRADE)\n\n" +
+          "Real-time terminal-to-MOD messaging, Barback well paging, KDS alerts & clocked-in phone push notifications are not active on this venue plan.\n\n" +
+          "Open the Carbon Upgrade Checkout page now?"
+        );
+        if (goUpgrade) {
+          window.open(formatStripeUrlWithRef(EXTENSION_STRIPE_LINKS.PORTAL), "_blank");
+        }
+        return;
+      }
+      showCarbonToast("🔒 Team Communication Hub is an upgrade and is not enabled for this venue.", "warn");
+    }
+
     function playInternalHubChime() {
       try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -10246,34 +10272,63 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       } catch (_) {}
     }
 
-    function isMobileShiftPushUnlocked() {
-      const e = venueEntitlements || {};
-      return Boolean(e.mobile_push_enabled || e.sovereign_portal_enabled || e.portal_active);
-    }
-
     function maybeFireMobileShiftPushNotification(titleTxt, bodyTxt) {
-      if (!isMobileShiftPushUnlocked() || !currentUser || !activeShiftRecord) return;
+      if (!isCommHubUnlocked() || !currentUser || !activeShiftRecord) return;
       if ("Notification" in window && Notification.permission === "granted") {
         try { new Notification(titleTxt, { body: bodyTxt }); } catch (_) {}
       }
     }
 
     async function enableClockedInDevicePush() {
-      if (!isMobileShiftPushUnlocked()) {
-        return showCarbonToast("🔒 Mobile Shift Push is a paid Carbon Upgrade. Enable in Installer / Cartridges.", "warn");
-      }
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
       if (!("Notification" in window)) {
         return showCarbonToast("Browser notifications not supported on this device.", "warn");
       }
       const perm = await Notification.requestPermission();
       if (perm === "granted") {
-        showCarbonToast("📱 Shift Push paired! Alerts will buzz while clocked in & auto-mute at clock-out.", "ok");
+        showCarbonToast("📱 Shift Push paired! Alerts buzz while clocked in & auto-mute at clock-out.", "ok");
       } else {
         showCarbonToast("Notification permission declined on device.", "warn");
       }
     }
 
+    function syncCommHubHeaderButtons() {
+      const unlocked = isCommHubUnlocked();
+      const modBtn = document.getElementById("page-mod-btn");
+      const bbBtn = document.getElementById("page-barback-btn");
+      if (modBtn) {
+        modBtn.textContent = unlocked ? "💬 Shift Comm Hub" : "🔒 Shift Comm Hub";
+        modBtn.className = (modBtn.classList.contains("hidden") ? "hidden " : "") +
+          (unlocked
+            ? "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition"
+            : "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-slate-400 border border-slate-700 hover:border-amber-500/40 transition");
+      }
+      if (bbBtn) {
+        bbBtn.textContent = unlocked ? "🧊 Barback / Supplies" : "🔒 Barback Hub";
+        bbBtn.className = (bbBtn.classList.contains("hidden") ? "hidden " : "") +
+          (unlocked
+            ? "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-300 border border-sky-500/40 hover:bg-sky-500/25 transition"
+            : "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-slate-400 border border-slate-700 hover:border-sky-500/40 transition");
+      }
+      const instChk = document.getElementById("inst-ent-push");
+      if (instChk && instChk.nextElementSibling) {
+        instChk.nextElementSibling.textContent = "💬 Comm Hub + Push";
+      }
+    }
+
     function upgradeCommModalsToInternalHub() {
+      const instChk = document.getElementById("inst-ent-push");
+      if (instChk) {
+        const isChecked = Boolean(instChk.checked);
+        venueEntitlements.mobile_push_enabled = isChecked;
+        venueEntitlements.comm_hub_enabled = isChecked;
+        localStorage.setItem("carbon_comm_hub_" + VENUE_CODE, isChecked ? "1" : "0");
+        safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { comm_hub_enabled: isChecked });
+      } else if (isCommHubUnlocked()) {
+        venueEntitlements.mobile_push_enabled = true;
+        venueEntitlements.comm_hub_enabled = true;
+      }
+
       const smsLink = document.getElementById("page-mod-native-sms-link");
       if (smsLink) {
         const pushBtn = document.createElement("button");
@@ -10281,7 +10336,7 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
         pushBtn.id = "internal-hub-push-pair-btn";
         pushBtn.onclick = enableClockedInDevicePush;
         pushBtn.className = "w-full py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-black text-xs uppercase";
-        pushBtn.textContent = isMobileShiftPushUnlocked() ? "📱 Pair Shift Push (Auto-Mutes Off Shift)" : "🔒 Mobile Shift Push (Upgrade)";
+        pushBtn.textContent = "📱 Pair Shift Push (Auto-Mutes Off Shift)";
         smsLink.replaceWith(pushBtn);
       }
       const modTitle = document.querySelector("#page-mod-modal h3");
@@ -10290,9 +10345,24 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       if (modSub) modSub.textContent = "100% internal in-app Realtime messaging across clocked-in terminals (zero external SMS)";
       const bbSub = document.querySelector("#page-barback-modal p");
       if (bbSub) bbSub.textContent = "Routes internally to clocked-in Barback & MOD screens with Well ID";
+      syncCommHubHeaderButtons();
     }
 
+    openModPageModal = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      _c3OrigOpenModModal();
+      ensureModChatRealtime();
+      await loadLiveModChatFeed();
+    };
+
+    openBarbackPageModal = function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      document.getElementById("barback-custom-text").value = "";
+      document.getElementById("page-barback-modal").classList.remove("hidden");
+    };
+
     async function sendInternalCommMessage(targetRole, reasonCode, customNote, severityLvl) {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
       const sender = currentUser ? currentUser.full_name : "BOH / KDS Screen";
       const senderRole = currentUser ? getNormalizedRole(currentUser) : "KDS";
       const msgBody = customNote ? (reasonCode + " — " + customNote) : reasonCode;
@@ -10329,6 +10399,7 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     }
 
     dispatchModPage = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
       const sel = document.getElementById("page-mod-target-select");
       const targetWho = sel ? sel.value : "ALL_MODS";
       const reason = (document.getElementById("page-mod-reason") || {}).value || "MOD Assistance";
@@ -10339,12 +10410,14 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     };
 
     dispatchBarbackSms = async function(presetReason) {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
       document.getElementById("page-barback-modal").classList.add("hidden");
       await sendInternalCommMessage("BARBACK_AND_MOD", presetReason, "Well: " + terminalStationId, "HIGH");
       showCarbonToast("🧊 Internal supply alert sent to clocked-in Barback & MOD [" + terminalStationId + "]!", "ok");
     };
 
     dispatchBarbackCustom = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
       const txt = ((document.getElementById("barback-custom-text") || {}).value || "").trim();
       if (!txt) return showCarbonToast("Type what your bar well needs first.", "warn");
       document.getElementById("barback-custom-text").value = "";
@@ -10354,6 +10427,7 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     };
 
     pageManagerToKitchen = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
       await sendInternalCommMessage("MOD", "MOD NEEDED IN KITCHEN IMMEDIATELY", "Dispatched from Kitchen KDS", "CRITICAL");
       showCarbonToast("📟 Urgent internal alert flashed on all active MOD screens!", "ok");
     };
@@ -10362,6 +10436,7 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       if (modChatChannelSub) return;
       modChatChannelSub = db.channel("carbon-internal-comm-" + VENUE_ID)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "mod_chat_messages" }, function(payload) {
+          if (!isCommHubUnlocked()) return;
           const row = payload.new;
           if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
           if (!modChatFeedRows.some(function(x) { return x.id && x.id === row.id; })) {
