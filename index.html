@@ -2062,15 +2062,39 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     const SUPABASE_URL = "https://ruvyxmpokjdzkagbltac.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dnl4bXBva2pkemthZ2JsdGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NzMyNjQsImV4cCI6MjExMDQ0OTI2NH0.boILrcxFURxXBL6zvWgTaMZHFkO8QmfUMq2X1B1XugQ";
 
-    // Dynamic Venue Resolution: ?v= -> localStorage -> CARBON_HQ (auto-maps to UUID column in rehg-pos-core)
-    const _rawUrlVenue = new URLSearchParams(window.location.search).get("v");
-    const _rawStoredVenue = localStorage.getItem("carbon_pos_venue_code") || localStorage.getItem("rehg_pos_venue_id");
-   const VENUE_CODE = (_rawUrlVenue ? _rawUrlVenue.trim() : (_rawStoredVenue ? _rawStoredVenue.trim() : "CARBON_HQ")).toUpperCase();
-    localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
-    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    let VENUE_ID = UUID_REGEX.test(VENUE_CODE)
-      ? VENUE_CODE
-      : (localStorage.getItem("carbon_pos_venue_uuid_" + VENUE_CODE) || "11111111-1111-1111-1111-111111111111");
+    // Dynamic Venue Resolution: ?venue= / ?venue_id= / ?v= (ignores numeric cache-busters, scrubs legacy ELEVEN11_ATL)
+const _params = new URLSearchParams(window.location.search);
+const _rawV = _params.get("v");
+const _safeV = _rawV && !/^\d+(\.\d+)*$/.test(_rawV.trim()) ? _rawV.trim() : null;
+const _rawUrlVenue = (_params.get("venue") || _params.get("venue_id") || _safeV || "").trim();
+const _rawStoredVenue = (localStorage.getItem("carbon_pos_venue_code") || localStorage.getItem("rehg_pos_venue_id") || "").trim();
+
+const _resolvedRaw = (_rawUrlVenue || _rawStoredVenue || "CARBON_HQ").toUpperCase();
+const VENUE_CODE = _resolvedRaw === "ELEVEN11_ATL" ? "CARBON_HQ" : _resolvedRaw;
+localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CARBON_HQ_UUID = "11111111-1111-1111-1111-111111111111";
+let VENUE_ID = UUID_REGEX.test(VENUE_CODE)
+  ? VENUE_CODE
+  : (localStorage.getItem("carbon_pos_venue_uuid_" + VENUE_CODE) || (VENUE_CODE === "CARBON_HQ" ? CARBON_HQ_UUID : null));
+
+// Dynamic Tax Rate & Multi-Bucket Config (hydrates saved venue install config, falls back to defaults)
+const DEFAULT_TAX_BUCKETS = [
+  { id: "STATE_TAX", name: "State Tax", rate_pct: 6.0, applies_to: "ALL_TAXABLE", is_non_taxable: false },
+  { id: "COUNTY_TAX", name: "County Tax", rate_pct: 1.0, applies_to: "ALL_TAXABLE", is_non_taxable: false },
+  { id: "NON_TAXABLE", name: "Non Taxable", rate_pct: 0.0, applies_to: "NONE", is_non_taxable: true }
+];
+let venueTaxBuckets = (() => {
+  try {
+    const saved = localStorage.getItem("carbon_pos_tax_buckets_" + VENUE_CODE);
+    return saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_TAX_BUCKETS));
+  } catch (_) {
+    return JSON.parse(JSON.stringify(DEFAULT_TAX_BUCKETS));
+  }
+})();
+let customVenueCategories = [];
+let activeOwnerSubSkin = "ALL";
 
     // Role Governance Matrices
     const OVERRIDE_TIERS = ["Manager", "MOD", "Admin", "Owner"];
@@ -2109,25 +2133,82 @@ const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // ZERO-400 SAFE SUPABASE TABLE FETCHER & SCHEMA-TOLERANT WRITER
-    async function fetchScopedOrFallback(tableName, orderCol, ascending, limitCnt) {
-      try {
-        let q = db.from(tableName).select("*").eq("venue_id", VENUE_ID);
-        if (orderCol) q = q.order(orderCol, { ascending: Boolean(ascending) });
-        if (limitCnt) q = q.limit(limitCnt);
-        const res = await q;
-        if (!res.error) return res.data || [];
-
-        let q2 = db.from(tableName).select("*");
-        if (limitCnt) q2 = q2.limit(limitCnt);
-        const res2 = await q2;
-        if (!res2.error && Array.isArray(res2.data)) {
-          return res2.data.filter(function(r) { return !r.venue_id || String(r.venue_id) === String(VENUE_ID); });
-        }
-        return [];
-      } catch (_) {
-        return [];
+    async function resolveVenueUuidSafe() {
+  if (UUID_REGEX.test(String(VENUE_ID || ""))) return VENUE_ID;
+  for (const col of ["venue_code", "code"]) {
+    try {
+      const res = await db.from("venues").select("id").eq(col, VENUE_CODE).limit(1);
+      const foundId = !res.error && Array.isArray(res.data) && res.data[0] ? String(res.data[0].id || "") : "";
+      if (UUID_REGEX.test(foundId)) {
+        VENUE_ID = foundId;
+        localStorage.setItem("carbon_pos_venue_uuid_" + VENUE_CODE, VENUE_ID);
+        return VENUE_ID;
       }
+    } catch (_) {}
+  }
+  return VENUE_ID;
+}
+
+async function fetchScopedOrFallback(tableName, orderCol, ascending, limitCnt) {
+  try {
+    if (!UUID_REGEX.test(String(VENUE_ID || ""))) await resolveVenueUuidSafe();
+    const scopeVal = String(VENUE_ID || "");
+    const canQueryUuidEq = UUID_REGEX.test(scopeVal);
+    if (canQueryUuidEq) {
+      let q = db.from(tableName).select("*").eq("venue_id", scopeVal);
+      if (orderCol) q = q.order(orderCol, { ascending: Boolean(ascending) });
+      if (limitCnt) q = q.limit(limitCnt);
+      const res = await q;
+      if (!res.error) return res.data || [];
     }
+
+    let q2 = db.from(tableName).select("*");
+    if (orderCol) q2 = q2.order(orderCol, { ascending: Boolean(ascending) });
+    if (limitCnt) q2 = q2.limit(limitCnt);
+    let res2 = await q2;
+    if (res2.error && orderCol) {
+      let q3 = db.from(tableName).select("*");
+      if (limitCnt) q3 = q3.limit(limitCnt);
+      res2 = await q3;
+    }
+    if (!res2.error && Array.isArray(res2.data)) {
+      return res2.data.filter(function(r) {
+        if (!r || !r.venue_id) return true;
+        const rv = String(r.venue_id);
+        return rv === scopeVal || rv.toUpperCase() === VENUE_CODE;
+      });
+    }
+    return [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
+  if (!UUID_REGEX.test(String(VENUE_ID || ""))) await resolveVenueUuidSafe();
+  const payload = Object.assign({
+    venue_id: VENUE_ID,
+    venue_code: VENUE_CODE,
+    event_type: eventKind,
+    station_id: typeof terminalStationId !== "undefined" ? terminalStationId : "TERMINAL_1",
+    targets: ["CARBON_BAR", "CARBON_KITCHEN", "CARBON_LOSS", "CARBON_FEEDER"],
+    synced_at: new Date().toISOString()
+  }, detailObj || {});
+  try {
+    if (typeof realtimeSub !== "undefined" && realtimeSub && typeof realtimeSub.send === "function") {
+      realtimeSub.send({
+        type: "broadcast",
+        event: "carbon_suite_sync",
+        payload: payload
+      });
+    }
+  } catch (_) {}
+  try {
+    if (typeof safeInsertWithColumnFallback === "function") {
+      await safeInsertWithColumnFallback("carbon_suite_sync_events", payload);
+    }
+  } catch (_) {}
+}
 
     async function safeInsertWithColumnFallback(tableName, payloadObj) {
       let attemptPayload = Object.assign({}, payloadObj);
@@ -2467,6 +2548,7 @@ const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
       updateNoSaleBadge();
 
       try {
+        await resolveVenueUuidSafe();
         const [venueRes, staffRows, menuRows, modRows, liqRows, foodRows, dryRows, entRes, alertRes, pagesRows, haRows, gcRows] = await Promise.all([
           db.from("venues").select("*").eq("id", VENUE_ID).maybeSingle(),
           fetchScopedOrFallback("staff_users", null, true, 300),
@@ -2484,6 +2566,10 @@ const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
 
         if (venueRes && venueRes.data) {
           venueRecord = venueRes.data;
+          venueTaxBuckets = normalizeTaxBucketsFromVenue(venueRes.data);
+  if (Array.isArray(venueRes.data.custom_categories)) {
+    customVenueCategories = venueRes.data.custom_categories;
+  }
           document.getElementById("daily-special-banner").textContent = venueRes.data.daily_special_text || "Welcome to REHG Carbon";
           document.getElementById("new-special-input").value = venueRes.data.daily_special_text || "";
           if (venueRes.data.name) {
@@ -4078,7 +4164,8 @@ async function deleteMenuItem(itemId) {
         }
       }
       const subtotal = Math.max(0, Number((grossSubtotal - discountAmt).toFixed(2)));
-      const tax = isOwnerSkinActive ? 0 : Number((subtotal * 0.08).toFixed(2));
+      const taxBreakdown = computeDynamicTicketTax(subtotal, activeLines);
+  const tax = isOwnerSkinActive ? 0 : taxBreakdown.totalTax;
       const autoGrat = isOwnerSkinActive ? 0 : Number((subtotal * (activeAutoGratPct / 100)).toFixed(2));
       const total = Number((subtotal + tax + autoGrat).toFixed(2));
       return {
@@ -5388,7 +5475,13 @@ async function deleteMenuItem(itemId) {
       }
 
       await runSilentMicroDepletion(orderId, itemsSnapshot, activeOrderMode, guestCountStated, modelBGuests);
-
+await emitCarbonSuiteSyncEvent("ORDER_CLOSED_RING", {
+    order_id: orderId || null,
+    tab_name: tabName,
+    total: totals && totals.total ? totals.total : 0,
+    subtotal: totals && totals.subtotal ? totals.subtotal : 0,
+    tax: totals && totals.tax ? totals.tax : 0
+  });
       const autoClaimedTipTotal = ccTipVal + (activePaymentMethod !== "CASH" ? totals.autoGrat : 0);
       if (autoClaimedTipTotal > 0 && currentUser && activeShiftRecord && activeShiftRecord.id && activeShiftRecord.id !== "OWNER-AUTO") {
         const updatedCc = Number(activeShiftRecord.cc_tips || 0) + autoClaimedTipTotal;
@@ -7080,6 +7173,7 @@ function hydrateVenueScreenSaver() {
 
       const { error } = await safeUpdateWithColumnFallback("menu_items", "id", itemId, updates);
       if (error) return showCarbonToast("Edit item error: " + error.message, "error");
+      await emitCarbonSuiteSyncEvent("MENU_ITEM_UPDATED", Object.assign({ id: itemId }, updates));
       document.getElementById("edit-menu-item-modal").classList.add("hidden");
       await rehydrateMenuAndModifiersLive();
       showCarbonToast("✅ Updated '" + name + "' & refreshed active POS skin!", "ok");
@@ -7252,6 +7346,7 @@ function hydrateVenueScreenSaver() {
 
       const { error } = await safeInsertWithColumnFallback("menu_items", payload);
       if (error) return showCarbonToast("Error adding item: " + error.message, "error");
+      await emitCarbonSuiteSyncEvent("MENU_ITEM_CREATED", payload);
 
       await rehydrateMenuAndModifiersLive();
       if (activeMenuCategory === "FLOOR_MAP") {
@@ -8346,6 +8441,19 @@ function hydrateVenueScreenSaver() {
           voids_total: Number(voidsTotal.toFixed(2)),
           net_sales: Number(netSales.toFixed(2)),
           tax_collected: Number(taxCollected.toFixed(2)),
+          tax_buckets_summary: (typeof venueTaxBuckets !== "undefined" && Array.isArray(venueTaxBuckets) ? venueTaxBuckets : []).map(function(b) {
+      return {
+        label: b.label || b.name || "Tax",
+        rate: Number(b.rate || 0),
+        applies_to: b.applies_to || "ALL"
+      };
+    }),
+    revenue_centers_summary: {
+      gross_sales: Number(grossSales.toFixed(2)),
+      net_sales: Number(netSales.toFixed(2)),
+      tax_collected: Number(taxCollected.toFixed(2)),
+      custom_categories: (typeof customVenueCategories !== "undefined" && Array.isArray(customVenueCategories)) ? customVenueCategories : []
+    },
           cc_tips_total: Number(ccTipsTotal.toFixed(2)),
           auto_grat_total: Number(autoGratTotal.toFixed(2)),
           total_settled_receipts: Number(totalSettledReceipts.toFixed(2)),
@@ -9772,23 +9880,158 @@ function hydrateVenueScreenSaver() {
     }
 
     function applyDynamicVenueLogo() {
-      const url = String((venueRecord && venueRecord.logo_url) || "").trim();
-      const altName = String((venueRecord && venueRecord.name) || ("Carbon • " + VENUE_CODE));
-      if (!url) {
-        handleVenueLogoError();
-        return;
-      }
-      ["header", "lockscreen"].forEach(function(prefix) {
-        const img = document.getElementById(prefix + "-venue-logo-img");
-        const svg = document.getElementById(prefix + "-venue-logo-fallback");
-        if (img) {
-          img.src = url;
-          img.alt = altName;
-          img.classList.remove("hidden");
-        }
-        if (svg) svg.classList.add("hidden");
-      });
+  ["header", "lockscreen"].forEach(function(prefix) {
+    const img = document.getElementById(prefix + "-venue-logo-img");
+    const svg = document.getElementById(prefix + "-venue-logo-fallback");
+    if (img) {
+      img.removeAttribute("src");
+      img.classList.add("hidden");
     }
+    if (svg) svg.classList.remove("hidden");
+  });
+  hydrateVenueScreenSaver();
+}
+
+function applyScreenSaverImage(src) {
+  const imgEl = document.getElementById("screensaver-logo-img") || document.getElementById("carbon-screensaver-image") || document.getElementById("screensaver-bg-img");
+  const cleanSrc = src ? String(src).trim() : "";
+  if (!imgEl) return;
+  if (cleanSrc) {
+    imgEl.src = cleanSrc;
+    imgEl.classList.remove("hidden");
+  } else {
+    imgEl.removeAttribute("src");
+    imgEl.classList.add("hidden");
+  }
+}
+
+function hydrateVenueScreenSaver() {
+  let saved = "";
+  try {
+    saved = localStorage.getItem("carbon_screensaver_" + VENUE_CODE) || "";
+  } catch (_) {}
+  const dbUrl = (typeof venueRecord !== "undefined" && venueRecord && venueRecord.screensaver_url)
+    ? venueRecord.screensaver_url
+    : "";
+  applyScreenSaverImage(saved || dbUrl);
+}
+
+function computeDynamicTicketTax(subtotalAmt, linesArr) {
+  const sub = Math.max(0, Number(subtotalAmt || 0));
+  const buckets = (Array.isArray(venueTaxBuckets) && venueTaxBuckets.length) ? venueTaxBuckets : DEFAULT_TAX_BUCKETS;
+  const items = Array.isArray(linesArr) ? linesArr.filter(function(i) { return i && !i.voided; }) : [];
+  const nonTaxableRatio = items.length > 0
+    ? (items.filter(function(i) { return Boolean(i.is_non_taxable) || String(i.category || "").toUpperCase().indexOf("NON_TAX") !== -1; })
+        .reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0) /
+       Math.max(0.01, items.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0)))
+    : 0;
+  const taxableBase = Math.max(0, Number((sub * (1 - Math.min(1, nonTaxableRatio))).toFixed(2)));
+  const nonTaxableBase = Math.max(0, Number((sub - taxableBase).toFixed(2)));
+
+  let totalTax = 0;
+  const lines = buckets.map(function(b) {
+    const isNonTax = Boolean(b.is_non_taxable) || Number(b.rate_pct || 0) <= 0;
+    const base = isNonTax ? nonTaxableBase : taxableBase;
+    const ratePct = isNonTax ? 0 : Number(b.rate_pct || 0);
+    const amt = isNonTax ? 0 : Number((base * (ratePct / 100)).toFixed(2));
+    totalTax = Number((totalTax + amt).toFixed(2));
+    return {
+      id: b.id || b.name,
+      name: b.name || "Tax Bucket",
+      rate_pct: ratePct,
+      taxable_amount: Number(base.toFixed(2)),
+      tax_amount: amt,
+      is_non_taxable: isNonTax
+    };
+  });
+
+  return {
+    totalTax: totalTax,
+    taxableAmount: taxableBase,
+    nonTaxableAmount: nonTaxableBase,
+    lines: lines
+  };
+}
+
+function normalizeTaxBucketsFromVenue(vRec) {
+  if (vRec && Array.isArray(vRec.tax_buckets) && vRec.tax_buckets.length) {
+    return vRec.tax_buckets.map(function(tb, idx) {
+      return {
+        id: tb.id || ("TAX_" + (idx + 1)),
+        name: String(tb.name || tb.label || ("Tax Rate " + (idx + 1))).trim(),
+        rate_pct: Number(tb.rate_pct !== undefined ? tb.rate_pct : (tb.rate || 0)) || 0,
+        is_non_taxable: Boolean(tb.is_non_taxable)
+      };
+    });
+  }
+  if (vRec && vRec.tax_rate_pct !== undefined && vRec.tax_rate_pct !== null && !isNaN(Number(vRec.tax_rate_pct))) {
+    const pct = Number(vRec.tax_rate_pct);
+    return [
+      { id: "VENUE_TAX", name: "Venue Tax (" + pct + "%)", rate_pct: pct, is_non_taxable: false },
+      { id: "NON_TAXABLE", name: "Non Taxable", rate_pct: 0, is_non_taxable: true }
+    ];
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_TAX_BUCKETS));
+}
+
+function getCategoryBucketMapping(catName, itemOrSubgroup) {
+  const cUpper = String(catName || "").toUpperCase();
+  const subUpper = String((itemOrSubgroup && (itemOrSubgroup.subgroup_name || itemOrSubgroup.sub_skin || itemOrSubgroup.subcategory)) || "").toUpperCase();
+  const custom = (customVenueCategories || []).find(function(c) {
+    return String(c.code || c.name || "").toUpperCase() === cUpper || String(c.name || "").toUpperCase() === cUpper;
+  });
+  if (custom) {
+    return {
+      code: String(custom.code || custom.name).toUpperCase(),
+      label: custom.name,
+      report_category: String(custom.report_category || custom.name || "Other").trim(),
+      revenue_center: String(custom.revenue_center || (isFoodMenuItem({ department: custom.department, category: cUpper }) ? "Dining Room" : "Bar")).trim(),
+      sub_groups: Array.isArray(custom.sub_groups) ? custom.sub_groups : []
+    };
+  }
+  if (subUpper.indexOf("BOTTLED BEER") !== -1 || cUpper.indexOf("BEER") !== -1) {
+    return { code: cUpper, label: catName, report_category: "Bottled Beer", revenue_center: "Bar", sub_groups: [] };
+  }
+  if (subUpper.indexOf("HOOKAH") !== -1 || cUpper.indexOf("HOOKAH") !== -1) {
+    return { code: cUpper, label: catName, report_category: "Hookah", revenue_center: "Bar", sub_groups: [] };
+  }
+  if (subUpper.indexOf("LIQUOR") !== -1 || cUpper.indexOf("SPIRIT") !== -1 || cUpper.indexOf("LIQUOR") !== -1 || cUpper.indexOf("COCKTAIL") !== -1 || cUpper.indexOf("VIP") !== -1) {
+    return { code: cUpper, label: catName, report_category: "Liquor", revenue_center: "Bar", sub_groups: [] };
+  }
+  if (isFoodMenuItem(itemOrSubgroup || { category: cUpper })) {
+    return { code: cUpper, label: catName, report_category: "Food", revenue_center: "Dining Room", sub_groups: [] };
+  }
+  return { code: cUpper || "UNCATEGORIZED", label: catName || "No Sales Category Assigned", report_category: catName || "No Sales Category Assigned", revenue_center: "Bar", sub_groups: [] };
+}
+
+async function saveVenueCategoryAndTaxConfig(configObj) {
+  if (!isCurrentUserMgmt()) {
+    return showCarbonToast("Manager / Owner permission required to update venue categories or tax config.", "error");
+  }
+  if (!UUID_REGEX.test(String(VENUE_ID || ""))) await resolveVenueUuidSafe();
+  const nextCats = Array.isArray(configObj && configObj.custom_categories) ? configObj.custom_categories : customVenueCategories;
+  const nextTax = Array.isArray(configObj && configObj.tax_buckets) ? configObj.tax_buckets : venueTaxBuckets;
+  customVenueCategories = nextCats;
+  venueTaxBuckets = nextTax;
+  try {
+    localStorage.setItem("carbon_custom_cats_" + VENUE_CODE, JSON.stringify(customVenueCategories));
+    localStorage.setItem("carbon_pos_tax_buckets_" + VENUE_CODE, JSON.stringify(venueTaxBuckets));
+  } catch (_) {}
+  if (UUID_REGEX.test(String(VENUE_ID || ""))) {
+    await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+      custom_categories: customVenueCategories,
+      tax_buckets: venueTaxBuckets,
+      updated_at: new Date().toISOString()
+    });
+  }
+  if (typeof renderMenuGrid === "function") renderMenuGrid();
+  if (typeof renderMenuSubgroupFilterBar === "function") renderMenuSubgroupFilterBar();
+  await emitCarbonSuiteSyncEvent("VENUE_TAX_AND_CATEGORY_UPDATED", {
+    custom_categories_count: customVenueCategories.length,
+    tax_buckets_count: venueTaxBuckets.length
+  });
+  showCarbonToast("Saved venue categories, sub-groups & tax rates.", "ok");
+}
 
     function renderSubCategoryPills() {
       const bar = document.getElementById("menu-subcategory-bar");
