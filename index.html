@@ -10719,6 +10719,81 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       ensureModChatRealtime();
       await loadLiveModChatFeed();
     };
+    let venueChatAllowedRoles = [];
+    let venueChatAppLoginEnabled = true;
+
+    function isUserAllowedInInternalChat(user) {
+      if (!venueChatAppLoginEnabled) return false;
+      if (!user) return false;
+      const roleU = getNormalizedRole(user).toUpperCase();
+      if (roleU === "OWNER" || roleU === "ADMIN" || roleU === "MANAGER" || roleU === "MOD") return true;
+      if (!Array.isArray(venueChatAllowedRoles) || venueChatAllowedRoles.length === 0) return true;
+      return venueChatAllowedRoles.map(function(r) { return String(r).toUpperCase(); }).includes(roleU);
+    }
+
+    function normalizeChatRowText(row) {
+      return String((row && (row.message_text || row.message_body || row.custom_msg || row.reason_code)) || "").trim();
+    }
+
+    loadLiveModChatFeed = async function() {
+      const raw = await fetchScopedOrFallback("mod_chat_messages", "created_at", false, 50);
+      modChatFeedRows = (raw || []).map(function(r) {
+        return Object.assign({}, r, { message_text: normalizeChatRowText(r) });
+      });
+      renderLiveModChatFeed();
+    };
+
+    renderLiveModChatFeed = function() {
+      const box = document.getElementById("mod-chat-thread-list");
+      if (!box) return;
+      if (!isUserAllowedInInternalChat(currentUser)) {
+        box.innerHTML = '<div class="text-amber-300 text-center py-2 font-bold">🔒 Internal Chat is not enabled for your role/app login on this venue.</div>';
+        return;
+      }
+      if (!modChatFeedRows.length) {
+        box.innerHTML = '<div class="text-slate-500 text-center py-2">No live internal messages yet for ' + escHtml(VENUE_CODE) + '.</div>';
+        return;
+      }
+      box.innerHTML = modChatFeedRows.slice().reverse().map(function(m) {
+        const tm = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+        const isBot = String(m.sender_role || "").toUpperCase() === "CHAT_BOT";
+        const crit = String(m.alert_level || "").toUpperCase() === "CRITICAL";
+        return '<div class="rounded-lg border p-2.5 space-y-1 ' +
+          (crit ? "border-rose-500/60 bg-rose-950/30" : (isBot ? "border-sky-500/40 bg-sky-950/25" : "border-slate-800 bg-slate-900/80")) + '">' +
+          '<div class="flex items-center justify-between gap-2 text-[10px]">' +
+            '<span class="font-black ' + (isBot ? "text-sky-300" : "text-amber-300") + '">' + escHtml(m.sender_name || "Staff") +
+              ' <em class="text-slate-400">(' + escHtml(m.station_id || terminalStationId) + ')</em></span>' +
+            '<span class="text-slate-400">' + escHtml(m.quick_action || m.alert_level || "") + (tm ? " • " + tm : "") + '</span>' +
+          '</div>' +
+          '<div class="text-xs text-white">' + escHtml(normalizeChatRowText(m)) + '</div>' +
+        '</div>';
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    };
+
+    async function postChatBotReply(promptText) {
+      const lower = String(promptText || "").toLowerCase();
+      let reply = "🤖 Carbon Chat Bot: Message routed to active shift team (" + terminalStationId + ").";
+      if (lower.indexOf("86") !== -1) {
+        const list86 = (menuItems || []).filter(function(i) { return i.is_86d; }).map(function(i) { return i.name; });
+        reply = "🤖 Carbon Chat Bot • Current 86'd Items: " + (list86.length ? list86.join(", ") : "None");
+      } else if (lower.indexOf("open") !== -1 || lower.indexOf("tab") !== -1 || lower.indexOf("check") !== -1) {
+        reply = "🤖 Carbon Chat Bot • Active Open Checks: " + (openTabsList ? openTabsList.length : 0);
+      }
+      await safeInsertWithColumnFallback("mod_chat_messages", {
+        venue_id: VENUE_ID,
+        sender_name: "Carbon Chat Bot",
+        sender_role: "CHAT_BOT",
+        station_id: terminalStationId,
+        recipient_scope: "INTERNAL_SHIFT_HUB",
+        target_recipient: "ALL",
+        quick_action: "BOT_REPLY",
+        message_text: reply,
+        message_body: reply,
+        alert_level: "NORMAL"
+      });
+      await loadLiveModChatFeed();
+    }
 
     openBarbackPageModal = function() {
       if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
