@@ -11038,6 +11038,18 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
             '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-push" class="w-4 h-4 accent-teal-400" /><span class="font-bold text-teal-300">📱 Shift Push</span></label>' +
           '</div>' +
         '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-950 border border-amber-500/30 rounded-xl p-3">' +
+          '<label class="flex items-center justify-between gap-2 cursor-pointer font-bold text-rose-300">' +
+            '<span>🔓 Staff Access: No Sale / Drawer</span>' +
+            '<input type="checkbox" id="inst-lock-nosale" checked class="w-4 h-4 accent-emerald-400" />' +
+          '</label>' +
+          '<label class="flex items-center justify-between gap-2 cursor-pointer font-bold text-purple-300">' +
+            '<span>✂️ Staff Access: Split Check</span>' +
+            '<input type="checkbox" id="inst-lock-splitcheck" checked class="w-4 h-4 accent-emerald-400" />' +
+          '</label>' +
+        '</div>' +
+        '<div class="space-y-1.5 text-xs">' +
         '<div class="space-y-1.5 text-xs">' +
           '<label class="block text-[10px] font-black uppercase text-emerald-400">🗺️ Venue Floor-Plan Zones & VIP Booths (One Zone per Line: `Zone Title | Seat 1, Seat 2, VIP Booth 1`)</label>' +
           '<textarea id="inst-floor-lines" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white font-mono text-[11px]"></textarea>' +
