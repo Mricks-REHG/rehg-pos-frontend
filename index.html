@@ -932,6 +932,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
         </select>
         <button onclick="loadExecutionEngines()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700">↻ Refresh</button>
         <button onclick="runNightlyEodCloseout()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition">🔒 Run Nightly EOD Z-Report</button>
+        <input id="zreport-auto-emails" type="text" placeholder="Z-Report Emails (comma-separated)" onchange="saveCloseoutEmailRecipients(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold w-64" />
       </div>
     </div>
 
