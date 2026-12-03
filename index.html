@@ -2562,33 +2562,36 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
       }
     }, 1000);
 
-    async function dispatchWebhookIfConfigured(payloadObj) {
-      const hooks = [];
-      if (venueAlertSettings) {
-        if (venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url) {
-          hooks.push(venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url);
-        }
-        if (venueAlertSettings.gas_relay_url && !hooks.includes(venueAlertSettings.gas_relay_url)) {
-          hooks.push(venueAlertSettings.gas_relay_url);
-        }
-      }
-      if (!hooks.length) return false;
-      let okAny = false;
-      for (const h of hooks) {
-        try {
-          await fetch(h, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payloadObj)
-          });
-          okAny = true;
-        } catch (e) {
-          console.warn("Relay dispatch warning:", e);
-        }
-      }
-      return okAny;
+   async function dispatchWebhookIfConfigured(payloadObj) {
+  const isHttpUrl = (val) => typeof val === "string" && /^https?:\/\//i.test(val.trim());
+  const hooks = [];
+  if (venueAlertSettings) {
+    const primaryHook = (venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url || "").trim();
+    if (isHttpUrl(primaryHook)) {
+      hooks.push(primaryHook);
     }
+    const relayUrl = (venueAlertSettings.gas_relay_url || "").trim();
+    if (isHttpUrl(relayUrl) && !hooks.includes(relayUrl)) {
+      hooks.push(relayUrl);
+    }
+  }
+  if (!hooks.length) return false;
+  let okAny = false;
+  for (const h of hooks) {
+    try {
+      await fetch(h, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payloadObj)
+      });
+      okAny = true;
+    } catch (e) {
+      console.warn("Relay dispatch warning:", e);
+    }
+  }
+  return okAny;
+}
 
     async function initCarbonOS() {
       const badge = document.getElementById("db-status-badge");
