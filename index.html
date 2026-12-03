@@ -10383,7 +10383,151 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
     triggerTerminalShiftCashOut = async function() {
       await runStaffShiftCheckoutReport(false);
     };
+async function printShiftCashOutThermalReport() {
+      if (!currentUser) return;
+      const sh = await fetchActiveShiftForUser(currentUser) || activeShiftRecord;
+      const sinceIso = (sh && sh.clock_in) ? sh.clock_in : computeReportDateBounds("TODAY").start.toISOString();
+      const sinceMs = new Date(sinceIso).getTime();
+      const normName = String(currentUser.full_name || "").trim().toLowerCase();
 
+      const [allOrders, allAudits] = await Promise.all([
+        fetchScopedOrFallback("orders", "created_at", false, 400),
+        fetchScopedOrFallback("governance_audits", "created_at", false, 300)
+      ]);
+
+      const closedMine = (allOrders || []).filter(function(o) {
+        if (String(o.status || "").trim().toUpperCase() !== "CLOSED") return false;
+        const tMs = o.created_at ? new Date(o.created_at).getTime() : Date.now();
+        if (!isNaN(sinceMs) && tMs < sinceMs) return false;
+        return (currentUser.id && o.staff_id === currentUser.id) || String(o.staff_name || "").trim().toLowerCase() === normName;
+      });
+
+      const shiftAudits = (allAudits || []).filter(function(a) {
+        const tMs = a.created_at ? new Date(a.created_at).getTime() : Date.now();
+        if (!isNaN(sinceMs) && tMs < sinceMs) return false;
+        const req = String(a.requested_by || a.staff_name || "").trim().toLowerCase();
+        const app = String(a.approved_by || a.approver_name || "").trim().toLowerCase();
+        return req === normName || app === normName || isCurrentUserMgmt();
+      });
+
+      let grossSales = 0, netSales = 0, taxCollected = 0, ccTipsEntered = 0, gratuityTotal = 0, serviceFeesTotal = 0;
+      let foodSales = 0, barSales = 0, bottleServiceSales = 0, hookahSales = 0;
+      let cashCollected = 0, creditCardsCollected = 0, guestCount = 0;
+
+      closedMine.forEach(function(o) {
+        const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
+        const lineGross = items.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
+        const ordGross = Number(o.gross_subtotal || lineGross || o.subtotal || o.total_retail || 0);
+        const ordNet = Number(o.subtotal || o.total_retail || Math.max(0, ordGross - Number(o.discount_amount || 0)));
+        const ordTax = Number(o.tax || o.tax_amount || 0);
+        const ordTip = Number(o.cc_tip || o.tip_amount || 0);
+        const ordGrat = Number(o.auto_grat || 0);
+        const ordFee = Number(o.service_fee || 0);
+        const ordGuests = Number(o.guest_count_stated || o.guest_count || 1) || 1;
+
+        grossSales += ordGross;
+        netSales += ordNet;
+        taxCollected += ordTax;
+        ccTipsEntered += ordTip;
+        gratuityTotal += ordGrat;
+        serviceFeesTotal += ordFee;
+        guestCount += ordGuests;
+
+        items.forEach(function(it) {
+          const amt = Number(it.price || 0) * Number(it.qty || 1);
+          const catU = String(it.category || "").toUpperCase();
+          const nameU = String(it.name || "").toUpperCase();
+          if (catU.indexOf("HOOKAH") !== -1 || nameU.indexOf("HOOKAH") !== -1) {
+            hookahSales += amt;
+          } else if (catU.indexOf("VIP") !== -1 || nameU.indexOf("BOTTLE") !== -1) {
+            bottleServiceSales += amt;
+            barSales += amt;
+          } else if (isFoodMenuItem(it)) {
+            foodSales += amt;
+          } else {
+            barSales += amt;
+          }
+        });
+
+        const pm = String(o.payment_method || "CARD").toUpperCase();
+        const totPaid = Number(o.total_amount || (ordNet + ordTax + ordGrat + ordFee));
+        if (pm === "CASH") {
+          cashCollected += totPaid;
+        } else if (pm === "SPLIT" && Array.isArray(o.split_payments)) {
+          o.split_payments.forEach(function(sp) {
+            if (String(sp.tender || "").toUpperCase() === "CASH") cashCollected += Number(sp.amount || 0);
+            else creditCardsCollected += Number(sp.amount || 0);
+          });
+        } else if (pm === "CARD" || pm === "CREDIT" || pm === "DEBIT") {
+          creditCardsCollected += totPaid;
+        }
+      });
+
+      let paidOuts = 0, paidIns = 0, compsTotal = 0, voidsTotal = 0, noSalesCount = 0;
+      shiftAudits.forEach(function(a) {
+        const act = String(a.action_type || a.audit_type || "").toUpperCase();
+        const amt = Math.abs(Number(a.amount_affected || a.amount || 0));
+        if (act === "CASH_PAID_OUT") paidOuts += amt;
+        else if (act === "CASH_PAID_IN") paidIns += amt;
+        else if (act === "COMP_DISC") compsTotal += amt;
+        else if (act === "VOID_TICKET" || act === "VOID_ITEM") voidsTotal += amt;
+        else if (act === "NO_SALE") noSalesCount += 1;
+      });
+      if (noSalesCount === 0 && shiftNoSaleCount > 0) noSalesCount = shiftNoSaleCount;
+
+      const totalRevenue = Number((netSales + taxCollected + gratuityTotal + serviceFeesTotal + paidIns).toFixed(2));
+      const cashDueToHouse = Number((cashCollected + paidIns - paidOuts).toFixed(2));
+
+      const root = document.getElementById("thermal-ztape-print-root");
+      if (!root) return;
+      const vName = (venueRecord && venueRecord.name) ? venueRecord.name : VENUE_CODE;
+
+      root.innerHTML =
+        '<div class="zt-center zt-bold">' + escHtml(vName) + '</div>' +
+        '<div class="zt-center zt-bold">SHIFT CASH-OUT REPORT</div>' +
+        '<div class="zt-center">Staff: ' + escHtml(currentUser.full_name) + ' (' + escHtml(getNormalizedRole(currentUser)) + ')</div>' +
+        '<div class="zt-center">' + escHtml(new Date().toLocaleString()) + '</div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-row zt-bold"><span>Total Revenue:</span><span>' + fmt(totalRevenue) + '</span></div>' +
+        '<div class="zt-row"><span>Gross Sales:</span><span>' + fmt(grossSales) + '</span></div>' +
+        '<div class="zt-row"><span>Net Sales:</span><span>' + fmt(netSales) + '</span></div>' +
+        '<div class="zt-row"><span>Tax Collected:</span><span>' + fmt(taxCollected) + '</span></div>' +
+        '<div class="zt-row"><span>Gratuity:</span><span>' + fmt(gratuityTotal) + '</span></div>' +
+        '<div class="zt-row"><span>Service Fees:</span><span>' + fmt(serviceFeesTotal) + '</span></div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-row"><span>Food Sales:</span><span>' + fmt(foodSales) + '</span></div>' +
+        '<div class="zt-row"><span>Bar Sales:</span><span>' + fmt(barSales) + '</span></div>' +
+        '<div class="zt-row"><span>Bottle Service Sales:</span><span>' + fmt(bottleServiceSales) + '</span></div>' +
+        '<div class="zt-row"><span>Hookah Sales:</span><span>' + fmt(hookahSales) + '</span></div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-row"><span>Closed Checks:</span><span>' + closedMine.length + '</span></div>' +
+        '<div class="zt-row"><span>Guest Count:</span><span>' + guestCount + '</span></div>' +
+        '<div class="zt-row"><span>Comps:</span><span>' + fmt(compsTotal) + '</span></div>' +
+        '<div class="zt-row"><span>Voids:</span><span>' + fmt(voidsTotal) + '</span></div>' +
+        '<div class="zt-row"><span>No Sales:</span><span>' + noSalesCount + '</span></div>' +
+        '<div class="zt-row"><span>Paid Ins:</span><span>' + fmt(paidIns) + '</span></div>' +
+        '<div class="zt-row"><span>Paid Outs:</span><span>' + fmt(paidOuts) + '</span></div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-row"><span>Cash Collected:</span><span>' + fmt(cashCollected) + '</span></div>' +
+        '<div class="zt-row"><span>Credit Cards Collected:</span><span>' + fmt(creditCardsCollected) + '</span></div>' +
+        '<div class="zt-row"><span>Credit Card Tips Entered:</span><span>' + fmt(ccTipsEntered) + '</span></div>' +
+        '<div class="zt-row zt-bold"><span>Cash Due To The House:</span><span>' + fmt(cashDueToHouse) + '</span></div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-center">REHG CARBON POS • SHIFT CLOSEOUT</div>';
+
+      window.print();
+    }
+
+    const _step10OrigShiftReport = runStaffShiftCheckoutReport;
+    runStaffShiftCheckoutReport = async function(bypassPinGate) {
+      const res = await _step10OrigShiftReport(bypassPinGate);
+      if (currentUser && !(await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out"))) {
+        if (bypassPinGate || isCurrentUserMgmt() || isInstallerSessionActive) {
+          await printShiftCashOutThermalReport();
+        }
+      }
+      return res;
+    };
     const _cp2OrigConfirmGate = confirmReportsPinGate;
     confirmReportsPinGate = function() {
       const target = pendingExecGateTarget;
