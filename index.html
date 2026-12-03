@@ -11594,6 +11594,183 @@ async function printShiftCashOutThermalReport() {
     ensureModChatRealtime();
     scrubLegacySampleUiHooks();
     initCarbonOS();
+    function getCloseoutEmailRecipients() {
+      const inp = document.getElementById("zreport-auto-emails");
+      const rawFromInput = inp ? String(inp.value || "").trim() : "";
+      const saved = rawFromInput || localStorage.getItem("carbon_zreport_emails_" + VENUE_CODE) || (venueRecord && venueRecord.zreport_emails) || "";
+      return String(saved)
+        .split(/[,\s;]+/)
+        .map(function(e) { return e.trim(); })
+        .filter(function(e) { return e.indexOf("@") !== -1; });
+    }
+
+    async function saveCloseoutEmailRecipients(rawVal) {
+      const cleaned = String(rawVal || "")
+        .split(/[,\s;]+/)
+        .map(function(e) { return e.trim(); })
+        .filter(function(e) { return e.indexOf("@") !== -1; })
+        .join(", ");
+      localStorage.setItem("carbon_zreport_emails_" + VENUE_CODE, cleaned);
+      if (UUID_REGEX.test(String(VENUE_ID || ""))) {
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+          zreport_emails: cleaned,
+          updated_at: new Date().toISOString()
+        });
+      }
+      if (cleaned) showCarbonToast("📧 Saved Z-Report closeout recipients: " + cleaned, "ok");
+    }
+
+    async function buildExpandedZReportData() {
+      const [ordersRows, auditsRows] = await Promise.all([
+        fetchScopedOrFallback("orders", "created_at", false, 500),
+        fetchScopedOrFallback("governance_audits", "created_at", false, 400)
+      ]);
+      const closed = (ordersRows || []).filter(function(o) { return String(o.status || "").toUpperCase() === "CLOSED"; });
+      let grossSales = 0, netSales = 0, taxCollected = 0, ccTips = 0, gratuity = 0, serviceFees = 0;
+      let foodSales = 0, barSales = 0, bottleServiceSales = 0, hookahSales = 0;
+      let cashCollected = 0, cardCollected = 0, guestCount = 0;
+
+      closed.forEach(function(o) {
+        const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
+        const lineGross = items.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
+        const g = Number(o.gross_subtotal || lineGross || o.subtotal || o.total_retail || 0);
+        const n = Number(o.subtotal || o.total_retail || Math.max(0, g - Number(o.discount_amount || 0)));
+        const tx = Number(o.tax || o.tax_amount || 0);
+        const tp = Number(o.cc_tip || o.tip_amount || 0);
+        const gr = Number(o.auto_grat || 0);
+        const sf = Number(o.service_fee || 0);
+
+        grossSales += g;
+        netSales += n;
+        taxCollected += tx;
+        ccTips += tp;
+        gratuity += gr;
+        serviceFees += sf;
+        guestCount += Number(o.guest_count_stated || o.guest_count || 1) || 1;
+
+        items.forEach(function(it) {
+          const amt = Number(it.price || 0) * Number(it.qty || 1);
+          const catU = String(it.category || "").toUpperCase();
+          const nameU = String(it.name || "").toUpperCase();
+          if (catU.indexOf("HOOKAH") !== -1 || nameU.indexOf("HOOKAH") !== -1) {
+            hookahSales += amt;
+          } else if (catU.indexOf("VIP") !== -1 || nameU.indexOf("BOTTLE") !== -1) {
+            bottleServiceSales += amt;
+            barSales += amt;
+          } else if (isFoodMenuItem(it)) {
+            foodSales += amt;
+          } else {
+            barSales += amt;
+          }
+        });
+
+        const pm = String(o.payment_method || "CARD").toUpperCase();
+        const tot = Number(o.total_amount || (n + tx + gr + sf));
+        if (pm === "CASH") cashCollected += tot;
+        else if (pm === "SPLIT" && Array.isArray(o.split_payments)) {
+          o.split_payments.forEach(function(sp) {
+            if (String(sp.tender || "").toUpperCase() === "CASH") cashCollected += Number(sp.amount || 0);
+            else cardCollected += Number(sp.amount || 0);
+          });
+        } else {
+          cardCollected += tot;
+        }
+      });
+
+      let paidOuts = 0, paidIns = 0, comps = 0, voids = 0, noSales = 0;
+      (auditsRows || []).forEach(function(a) {
+        const act = String(a.action_type || a.audit_type || "").toUpperCase();
+        const amt = Math.abs(Number(a.amount_affected || a.amount || 0));
+        if (act === "CASH_PAID_OUT") paidOuts += amt;
+        else if (act === "CASH_PAID_IN") paidIns += amt;
+        else if (act === "COMP_DISC") comps += amt;
+        else if (act === "VOID_TICKET" || act === "VOID_ITEM") voids += amt;
+        else if (act === "NO_SALE") noSales += 1;
+      });
+
+      const totalRevenue = Number((netSales + taxCollected + gratuity + serviceFees + paidIns).toFixed(2));
+      const cashDueToHouse = Number((cashCollected + paidIns - paidOuts).toFixed(2));
+
+      return {
+        venue_code: VENUE_CODE,
+        venue_name: (venueRecord && venueRecord.name) || VENUE_CODE,
+        generated_at: new Date().toISOString(),
+        total_revenue: totalRevenue,
+        gross_sales: Number(grossSales.toFixed(2)),
+        net_sales: Number(netSales.toFixed(2)),
+        tax_collected: Number(taxCollected.toFixed(2)),
+        food_sales: Number(foodSales.toFixed(2)),
+        bar_sales: Number(barSales.toFixed(2)),
+        bottle_service_sales: Number(bottleServiceSales.toFixed(2)),
+        hookah_sales: Number(hookahSales.toFixed(2)),
+        closed_checks_count: closed.length,
+        guest_count: guestCount,
+        comps: Number(comps.toFixed(2)),
+        voids: Number(voids.toFixed(2)),
+        no_sales: noSales,
+        paid_ins: Number(paidIns.toFixed(2)),
+        paid_outs: Number(paidOuts.toFixed(2)),
+        cash_collected: Number(cashCollected.toFixed(2)),
+        credit_cards_collected: Number(cardCollected.toFixed(2)),
+        credit_card_tips_entered: Number(ccTips.toFixed(2)),
+        gratuity: Number(gratuity.toFixed(2)),
+        service_fees: Number(serviceFees.toFixed(2)),
+        cash_due_to_house: cashDueToHouse
+      };
+    }
+
+    async function autoSendZReportOnCloseout() {
+      const zData = await buildExpandedZReportData();
+      const recipients = getCloseoutEmailRecipients();
+      const csvRows = Object.keys(zData).map(function(k) {
+        return '"' + String(k).replace(/"/g, '""') + '","' + String(zData[k]).replace(/"/g, '""') + '"';
+      }).join("\n");
+      const summaryLines = [
+        "Z-REPORT CLOSEOUT — " + zData.venue_name + " (" + zData.venue_code + ")",
+        "Generated: " + new Date(zData.generated_at).toLocaleString(),
+        "Total Revenue: " + fmt(zData.total_revenue),
+        "Gross Sales: " + fmt(zData.gross_sales) + " | Net Sales: " + fmt(zData.net_sales) + " | Tax: " + fmt(zData.tax_collected),
+        "Food: " + fmt(zData.food_sales) + " | Bar: " + fmt(zData.bar_sales) + " | Bottle Service: " + fmt(zData.bottle_service_sales) + " | Hookah: " + fmt(zData.hookah_sales),
+        "Closed Checks: " + zData.closed_checks_count + " | Guests: " + zData.guest_count + " | No Sales: " + zData.no_sales,
+        "Comps: " + fmt(zData.comps) + " | Voids: " + fmt(zData.voids) + " | Paid Ins: " + fmt(zData.paid_ins) + " | Paid Outs: " + fmt(zData.paid_outs),
+        "Cash: " + fmt(zData.cash_collected) + " | Cards: " + fmt(zData.credit_cards_collected) + " | CC Tips: " + fmt(zData.credit_card_tips_entered),
+        "Gratuity: " + fmt(zData.gratuity) + " | Service Fees: " + fmt(zData.service_fees) + " | Cash Due To House: " + fmt(zData.cash_due_to_house)
+      ].join("\n");
+
+      if (typeof dispatchWebhookIfConfigured === "function") {
+        await dispatchWebhookIfConfigured({
+          event: "NIGHTLY_Z_REPORT_CLOSEOUT",
+          recipients: recipients,
+          z_report: zData,
+          csv: "Metric,Value\n" + csvRows,
+          summary_text: summaryLines
+        });
+      }
+
+      if (recipients.length) {
+        const subject = encodeURIComponent("Z-Report Closeout — " + zData.venue_name + " (" + toLocalIsoDateStr(new Date()) + ")");
+        const body = encodeURIComponent(summaryLines + "\n\n--- CSV DATA ---\nMetric,Value\n" + csvRows);
+        window.open("mailto:" + encodeURIComponent(recipients.join(",")) + "?subject=" + subject + "&body=" + body, "_blank");
+        showCarbonToast("📧 Z-Report prepared & dispatched to " + recipients.join(", "), "ok");
+      } else {
+        showCarbonToast("📊 Expanded Z-Report generated for closeout (add recipients in Z-Report Emails for auto-email).", "warn");
+      }
+    }
+
+    if (typeof runNightlyEodCloseout === "function") {
+      const _step11OrigEod = runNightlyEodCloseout;
+      runNightlyEodCloseout = async function() {
+        const res = await _step11OrigEod();
+        await autoSendZReportOnCloseout();
+        return res;
+      };
+    }
+
+    (function hydrateSavedZReportEmailField() {
+      const inp = document.getElementById("zreport-auto-emails");
+      const saved = localStorage.getItem("carbon_zreport_emails_" + VENUE_CODE) || (venueRecord && venueRecord.zreport_emails) || "";
+      if (inp && saved) inp.value = saved;
+    })();
   </script>
 </body>
 </html>
