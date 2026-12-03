@@ -10867,11 +10867,11 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
 
     // 8. COLIN'S PIN 1985 INSTALLER STUDIO (Venue Profile, Logo, EOD Purge Time, Entitlements & Floor Layout)
     function syncInstallerStudioVisibility() {
-      const canSeeInstaller = Boolean(isInstallerSessionActive || (currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER"));
+      const canSeeInstaller = Boolean(isInstallerSessionActive);
       const studio = document.getElementById("carbon-installer-studio-card");
       if (studio) studio.classList.toggle("hidden", !canSeeInstaller);
       const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
-      if (wipePanel) wipePanel.classList.toggle("hidden", !canRunSlice1Wipe());
+      if (wipePanel) wipePanel.classList.toggle("hidden", !canSeeInstaller);
     }
 
     async function mountInstallerStudioPanel() {
