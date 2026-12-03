@@ -1968,6 +1968,34 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     </div>
   </div>
 
+    <!-- MODAL 10B: OWNER / ADMIN / MANAGER CASH PAID-IN & PAID-OUT -->
+  <div id="cash-expense-modal" class="hidden fixed inset-0 z-[86] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="titanium-panel rounded-2xl max-w-md w-full p-6 space-y-4 border border-amber-500/50">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider text-amber-400">Owner / Admin / Manager Drawer Expense</span>
+          <h3 id="cash-expense-modal-title" class="text-lg font-black text-white">💵 Cash Expense</h3>
+        </div>
+        <button type="button" onclick="closeCashExpenseModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <input type="hidden" id="cash-expense-direction" value="PAID_OUT" />
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Amount ($)</label>
+          <input id="cash-expense-amount" type="number" min="0.01" step="0.01" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-black" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Reason / Payee / Expense Note</label>
+          <input id="cash-expense-reason" type="text" placeholder="e.g. Ice / Vendor Drop / Change Bank" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-amber-400 uppercase mb-1">Owner / Admin / Manager PIN</label>
+          <input id="cash-expense-pin" type="password" maxlength="4" placeholder="4-Digit Executive PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-black" />
+        </div>
+      </div>
+      <button type="button" onclick="confirmCashExpenseEntry()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">✓ Authorize & Log Cash Entry</button>
+    </div>
+  </div>
   <!-- MODAL 11: 3RD-PARTY DELIVERY STREAM & WEBHOOK BRIDGE (DOORDASH / UBEREATS / OTHER) -->
   <div id="delivery-stream-modal" class="hidden fixed inset-0 z-[77] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="titanium-panel rounded-2xl max-w-xl w-full p-6 space-y-4 border border-orange-500/50">
