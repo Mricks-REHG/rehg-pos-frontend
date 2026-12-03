@@ -272,6 +272,8 @@
             <button onclick="openClosedChecksModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-500/40 transition">🧾 Closed Checks</button>
             <button type="button" onclick="triggerTerminalShiftCashOut()" id="terminal-shift-cashout-btn" class="px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 transition">💵 SHIFT CASH-OUT</button>
             <button onclick="openNoSaleModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-rose-300 border border-rose-500/40 transition">🔓 No Sale / Drawer (<span id="shift-nosale-badge">0</span>)</button>
+            <button type="button" onclick="openCashExpenseModal('PAID_IN')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition">➕ Cash Paid-In</button>
+            <button type="button" onclick="openCashExpenseModal('PAID_OUT')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 transition">➖ Cash Paid-Out</button>
           </div>
 
           <div class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg">
@@ -3358,8 +3360,10 @@ hydrateVenueScreenSaver();
       }
     }
 
-    function setMenuCategory(cat) {
+function setMenuCategory(cat) {
       activeMenuCategory = cat;
+      activeMenuSubgroup = "ALL";
+      if (typeof renderMenuSubgroupFilterBar === "function") renderMenuSubgroupFilterBar();
       const styles = {
         ALL: "cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition",
         BAR: "cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-sky-300 border border-sky-500/40 hover:border-sky-400 transition",
