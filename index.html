@@ -1969,72 +1969,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     </div>
   </div>
 
-    function openCashExpenseModal(direction) {
-      const dir = direction === "PAID_IN" ? "PAID_IN" : "PAID_OUT";
-      const hid = document.getElementById("cash-expense-direction");
-      const title = document.getElementById("cash-expense-modal-title");
-      const amt = document.getElementById("cash-expense-amount");
-      const rsn = document.getElementById("cash-expense-reason");
-      const pin = document.getElementById("cash-expense-pin");
-      if (hid) hid.value = dir;
-      if (title) title.textContent = dir === "PAID_IN" ? "➕ Cash Paid-In (Drawer Add)" : "➖ Cash Paid-Out (Drawer Expense)";
-      if (amt) amt.value = "";
-      if (rsn) rsn.value = "";
-      if (pin) pin.value = "";
-      document.getElementById("cash-expense-modal").classList.remove("hidden");
-    }
-
-    function closeCashExpenseModal() {
-      const m = document.getElementById("cash-expense-modal");
-      if (m) m.classList.add("hidden");
-    }
-
-    async function confirmCashExpenseEntry() {
-      const dir = ((document.getElementById("cash-expense-direction") || {}).value) === "PAID_IN" ? "PAID_IN" : "PAID_OUT";
-      const amt = Math.max(0, parseFloat(((document.getElementById("cash-expense-amount") || {}).value) || "0") || 0);
-      const reason = String(((document.getElementById("cash-expense-reason") || {}).value) || "").trim() || (dir === "PAID_IN" ? "Cash Paid-In" : "Cash Paid-Out");
-      const pinVal = String(((document.getElementById("cash-expense-pin") || {}).value) || "").trim();
-
-      let approver = staffList.find(function(s) {
-        return String(s.pin_code) === pinVal &&
-          s.is_active !== false &&
-          s.active !== false &&
-          OVERRIDE_TIERS.some(function(t) { return t.toUpperCase() === getNormalizedRole(s).toUpperCase(); });
-      });
-      if (!approver && pinVal === "2424") {
-        approver = { id: null, full_name: "Michael Ricks (Master Override)", role: "Owner", role_tier: "Owner" };
-      }
-      if (!approver) {
-        return showCarbonToast("🔒 Owner, Admin, or Manager PIN required for Cash Paid-In / Paid-Out.", "error");
-      }
-      if (amt <= 0) {
-        return showCarbonToast("Enter a dollar amount greater than $0.00.", "warn");
-      }
-
-      const staffWho = currentUser ? currentUser.full_name : "Terminal";
-      const signedAdj = dir === "PAID_IN" ? amt : -amt;
-      const actionKey = dir === "PAID_IN" ? "CASH_PAID_IN" : "CASH_PAID_OUT";
-
-      await safeInsertWithColumnFallback("governance_audits", {
-        venue_id: VENUE_ID,
-        audit_type: actionKey,
-        action_type: actionKey,
-        severity: "WARNING",
-        staff_name: staffWho,
-        approver_name: approver.full_name,
-        requested_by: staffWho,
-        approved_by: approver.full_name,
-        approver_tier: getNormalizedRole(approver),
-        reason: reason,
-        amount_affected: amt,
-        amount: signedAdj,
-        summary: actionKey + " (" + fmt(amt) + ") at " + terminalStationId + " by " + staffWho + " • Auth: " + approver.full_name + " — " + reason
-      });
-
-      closeCashExpenseModal();
-      await loadTimeclockAndAudits();
-      showCarbonToast("✅ " + (dir === "PAID_IN" ? "Cash Paid-In" : "Cash Paid-Out") + " of " + fmt(amt) + " logged under " + approver.full_name, "ok");
-    }
+    
 
     <!-- MODAL 10B: OWNER / ADMIN / MANAGER CASH PAID-IN & PAID-OUT -->
   <div id="cash-expense-modal" class="hidden fixed inset-0 z-[86] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
