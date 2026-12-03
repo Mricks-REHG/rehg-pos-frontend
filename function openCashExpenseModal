@@ -1968,25 +1968,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     </div>
   </div>
 
-    function openCashExpenseModal(direction) {
-      const dir = direction === "PAID_IN" ? "PAID_IN" : "PAID_OUT";
-      const hid = document.getElementById("cash-expense-direction");
-      const title = document.getElementById("cash-expense-modal-title");
-      const amt = document.getElementById("cash-expense-amount");
-      const rsn = document.getElementById("cash-expense-reason");
-      const pin = document.getElementById("cash-expense-pin");
-      if (hid) hid.value = dir;
-      if (title) title.textContent = dir === "PAID_IN" ? "➕ Cash Paid-In (Drawer Add)" : "➖ Cash Paid-Out (Drawer Expense)";
-      if (amt) amt.value = "";
-      if (rsn) rsn.value = "";
-      if (pin) pin.value = "";
-      document.getElementById("cash-expense-modal").classList.remove("hidden");
-    }
-
-    function closeCashExpenseModal() {
-      const m = document.getElementById("cash-expense-modal");
-      if (m) m.classList.add("hidden");
-    }
+   
 
     <!-- MODAL 10B: OWNER / ADMIN / MANAGER CASH PAID-IN & PAID-OUT -->
   <div id="cash-expense-modal" class="hidden fixed inset-0 z-[86] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
