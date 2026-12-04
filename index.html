@@ -2236,14 +2236,36 @@ async function fetchScopedOrFallback(tableName, orderCol, ascending, limitCnt) {
 
 async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
   if (!UUID_REGEX.test(String(VENUE_ID || ""))) await resolveVenueUuidSafe();
+  const scopeUuid = UUID_REGEX.test(String(VENUE_ID || "")) ? String(VENUE_ID).toLowerCase() : null;
   const payload = Object.assign({
-    venue_id: VENUE_ID,
+    venue_id: scopeUuid,
     venue_code: VENUE_CODE,
     event_type: eventKind,
     station_id: typeof terminalStationId !== "undefined" ? terminalStationId : "TERMINAL_1",
     targets: ["CARBON_BAR", "CARBON_KITCHEN", "CARBON_LOSS", "CARBON_FEEDER"],
     synced_at: new Date().toISOString()
   }, detailObj || {});
+  try {
+    if (typeof realtimeSub !== "undefined" && realtimeSub && typeof realtimeSub.send === "function") {
+      realtimeSub.send({
+        type: "broadcast",
+        event: "carbon_suite_sync",
+        payload: payload
+      });
+    }
+  } catch (_) {}
+  try {
+    if (scopeUuid && typeof safeInsertWithColumnFallback === "function") {
+      await safeInsertWithColumnFallback("venue_silent_telemetry_events", {
+        venue_id: scopeUuid,
+        source_app: "CARBON_POS",
+        event_type: eventKind,
+        ref_id: payload.order_id ? String(payload.order_id) : null,
+        payload: payload
+      });
+    }
+  } catch (_) {}
+}, detailObj || {});
   try {
     if (typeof realtimeSub !== "undefined" && realtimeSub && typeof realtimeSub.send === "function") {
       realtimeSub.send({
@@ -2714,6 +2736,14 @@ hydrateVenueScreenSaver();
           }
           if (currentActiveView === "engines") loadExecutionEngines();
           if (currentActiveView === "reports") refreshCarbonReports();
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "venue_silent_telemetry_events" }, function(payload) {
+          const row = payload.new;
+          if (!row || (row.venue_id && String(row.venue_id).toLowerCase() !== String(VENUE_ID || "").toLowerCase())) return;
+          if (row.source_app === "CARBON_POS") return;
+          if (row.event_type === "ORDER_CLOSED_RING" || row.event_type === "CHECK_CLOSED") {
+            loadOpenTabs();
+          }
         })
         .subscribe();
     }
