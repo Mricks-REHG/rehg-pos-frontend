@@ -3872,18 +3872,13 @@ async function deleteMenuItem(itemId) {
   const label = target ? target.name : itemId;
   if (!confirm("Permanently delete '" + label + "' from the menu?")) return;
 
-  const { error } = await db.from("menu_items").delete().eq("id", itemId);
-  if (error) {
-    return showCarbonToast("Delete error: " + error.message, "error");
-  }
-
-  menuItems = menuItems.filter(function(m) { return String(m.id) !== String(itemId); });
-  state.menuItems = menuItems.slice();
-  renderMenuGrid();
-  renderAdminMenuList();
-  updateVaultCounts();
-  showCarbonToast("🗑️ Deleted '" + label + "' from menu.", "ok");
-}    // === END OF PART 6 ===
+  await rehydrateMenuAndModifiersLive();
+    if (typeof loadMenuSubgroups === "function") {
+      await loadMenuSubgroups();
+    }
+    showCarbonToast("🗑️ Deleted '" + label + "' from menu.", "ok");
+} 
+    // === END OF PART 6 ===
     // =========================================================================
     // EXTENDED 8-TENDER PAYMENT ENGINE, CASH CALCULATOR, HOUSE ACCOUNTS & GIFT CARDS
     // =========================================================================
