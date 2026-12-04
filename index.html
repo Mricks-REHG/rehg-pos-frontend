@@ -9544,6 +9544,24 @@ function hydrateVenueScreenSaver() {
       const res = await _c2OrigCloseAndPush(paymentMeta);
       currentTicketCheckNumber = null;
       updateTicketCheckNumberBadge();
+      if (window.CarbonTrojanEnergizer && typeof window.CarbonTrojanEnergizer.energizeClosedCheck === 'function') {
+      const closedItems = typeof getActiveTicketItems === 'function' ? getActiveTicketItems() : [];
+      const closedTotals = typeof getTicketTotals === 'function' ? getTicketTotals() : {};
+      await window.CarbonTrojanEnergizer.energizeClosedCheck(
+        {
+          id: activeOpenTabId || null,
+          check_number: chkNum || null,
+          table_code: (typeof activeTableCode !== 'undefined' && activeTableCode) || null,
+          subtotal: closedTotals.subtotal,
+          tax_amount: closedTotals.tax,
+          total_amount: closedTotals.total,
+          total_retail: closedTotals.total,
+          guest_count_stated: (typeof guestCountStated !== 'undefined' && guestCountStated) || 1,
+          items: closedItems
+        },
+        closedItems
+      );
+    }
       return res;
     };
 
