@@ -11704,5 +11704,372 @@ async function printShiftCashOutThermalReport() {
       if (inp && saved) inp.value = saved;
     })();
   </script>
+  <!-- ========================================================================= -->
+<!-- CARBON TROJAN ENERGIZER — DAY-ONE SILENT CAPTURE & ENTITLEMENT GATE     -->
+<!-- ========================================================================= -->
+<script>
+(function () {
+  if (window.CarbonTrojanEnergizer) return;
+
+  const OUTBOX_KEY = 'carbon_silent_outbox_v1';
+  const seenKeys = new Set();
+  let syncTimer = null;
+
+  function resolveVenueId() {
+    if (typeof state !== 'undefined' && state) {
+      const v = state.venueId || state.venue_id;
+      if (v && String(v).trim().length >= 3) {
+        return String(v).trim().replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
+      }
+    }
+    const storedKeys = [
+      'rehg_bar_venue_id',
+      'rehg_loss_venue_id',
+      'rehg_feeder_venue_id',
+      'rehg_kitchen_venue_id',
+      'rehg_pos_venue_id'
+    ];
+    for (const k of storedKeys) {
+      const raw = localStorage.getItem(k);
+      if (raw && raw.trim().length >= 3) {
+        return raw.trim().replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
+      }
+    }
+    return 'CARBON_HQ';
+  }
+
+  function resolveDbClient() {
+    if (typeof state !== 'undefined' && state) {
+      if (state.sbClient) return state.sbClient;
+      if (state.sb) return state.sb;
+    }
+    if (typeof db !== 'undefined' && db) return db;
+    return null;
+  }
+
+  function readOutbox() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function writeOutbox(rows) {
+    try {
+      localStorage.setItem(OUTBOX_KEY, JSON.stringify(rows.slice(-300)));
+    } catch (_e) {}
+  }
+
+  async function flushOutbox() {
+    const sb = resolveDbClient();
+    if (!sb) return;
+    const queue = readOutbox();
+    if (!queue.length) return;
+
+    const retryRows = [];
+    for (const row of queue) {
+      try {
+        const { error } = await sb.from('venue_silent_telemetry_events').insert([row]);
+        if (error) retryRows.push(row);
+      } catch (_e) {
+        retryRows.push(row);
+      }
+    }
+    writeOutbox(retryRows);
+  }
+
+  async function recordSilentEvent(eventType, refId, payload) {
+    const venueId = resolveVenueId();
+    const entry = {
+      venue_id: venueId,
+      source_app: (document.title || 'CARBON_APP').slice(0, 48),
+      event_type: String(eventType || 'TELEMETRY'),
+      ref_id: refId ? String(refId) : null,
+      payload: payload || {},
+      created_at: new Date().toISOString()
+    };
+
+    const sb = resolveDbClient();
+    if (!sb) {
+      const q = readOutbox();
+      q.push(entry);
+      writeOutbox(q);
+      return;
+    }
+
+    try {
+      const { error } = await sb.from('venue_silent_telemetry_events').insert([entry]);
+      if (error) {
+        const q = readOutbox();
+        q.push(entry);
+        writeOutbox(q);
+      }
+    } catch (_e) {
+      const q = readOutbox();
+      q.push(entry);
+      writeOutbox(q);
+    }
+  }
+
+  async function getModuleEntitlements() {
+    const venueId = resolveVenueId();
+    const sb = resolveDbClient();
+    const baseState = {
+      venue_id: venueId,
+      bar_enabled: false,
+      kitchen_enabled: false,
+      loss_enabled: false,
+      feeder_enabled: false,
+      plan_tier: 'POS_CORE_DAY1'
+    };
+    if (!sb) return baseState;
+
+    try {
+      const { data, error } = await sb
+        .from('venue_module_entitlements')
+        .select('*')
+        .eq('venue_id', venueId)
+        .maybeSingle();
+      if (!error && data) return Object.assign({}, baseState, data);
+    } catch (_e) {}
+    return baseState;
+  }
+
+  function detectDaypart(isoStr) {
+    const dt = isoStr ? new Date(isoStr) : new Date();
+    const hr = isNaN(dt.getTime()) ? new Date().getHours() : dt.getHours();
+    if (hr >= 6 && hr < 16) return 'AM_LUNCH';
+    if (hr >= 16 && hr < 22) return 'PM_DINNER';
+    return 'LATE_VIP';
+  }
+
+  function classifyItem(item, menuItems) {
+    const name = String(item.name || item.item_name || '').trim();
+    const upper = name.toUpperCase();
+    const match = (menuItems || []).find(function (m) {
+      return String(m.name || m.item_name || '').trim().toUpperCase() === upper;
+    });
+    const rawCat = String(
+      item.category ||
+      item.category_bucket ||
+      (match && (match.category || match.category_bucket)) ||
+      ''
+    ).toUpperCase();
+
+    const isFood =
+      rawCat.includes('FOOD') ||
+      rawCat.includes('KITCHEN') ||
+      rawCat.includes('ENTREE') ||
+      rawCat.includes('PROTEIN') ||
+      rawCat.includes('SEAFOOD') ||
+      rawCat.includes('BITE') ||
+      (match && String(match.department || '').toUpperCase() === 'FOOD');
+
+    const isVip =
+      Boolean(item.is_vip_bottle) ||
+      rawCat.includes('VIP') ||
+      rawCat.includes('BOTTLE SERVICE') ||
+      Number(item.price || item.unit_price || 0) >= 120;
+
+    const isSodaWater =
+      !isFood &&
+      (upper.includes('SODA') || upper.includes('WATER') || upper.includes('TONIC') || upper.includes('CLUB'));
+
+    let bucket = 'WELL_SPIRITS';
+    if (isFood) {
+      bucket = rawCat.includes('LOUNGE') || rawCat.includes('BITE') ? 'LOUNGE_BITES' : 'PRIME_PROTEINS';
+    } else if (isVip) {
+      bucket = 'VIP_BOTTLE_SERVICE';
+    } else if (rawCat.includes('BEER') || rawCat.includes('DRAFT') || upper.includes('BEER') || upper.includes('LAGER')) {
+      bucket = 'DRAFT_PACKAGED_BEER';
+    } else if (rawCat.includes('WINE') || rawCat.includes('CHAMP')) {
+      bucket = 'WINE_CHAMPAGNE';
+    } else if (rawCat.includes('COCKTAIL') || rawCat.includes('CRAFT')) {
+      bucket = 'CRAFT_COCKTAILS';
+    }
+
+    return {
+      isFood: isFood,
+      isVip: isVip,
+      isSodaWater: isSodaWater,
+      bucket: bucket,
+      screenTarget: isFood ? (bucket === 'LOUNGE_BITES' ? 'SPEED_SCREEN' : 'FOOD_SCREEN') : 'SPEED_SCREEN'
+    };
+  }
+
+  function triggerLocalRefresh(meta) {
+    const recId = (meta && meta.id) || (meta && meta.new && meta.new.id) || '';
+    const updAt = (meta && meta.new && meta.new.updated_at) || '';
+    const dedupKey = recId ? `${recId}:${updAt}` : '';
+    if (dedupKey && seenKeys.has(dedupKey)) return;
+    if (dedupKey) {
+      seenKeys.add(dedupKey);
+      if (seenKeys.size > 600) {
+        const oldest = seenKeys.values().next().value;
+        seenKeys.delete(oldest);
+      }
+    }
+
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(async function () {
+      await flushOutbox();
+      try {
+        if (typeof refreshAllData === 'function') await refreshAllData(false);
+        else if (typeof refreshAllTelemetry === 'function') await refreshAllTelemetry(false);
+        else if (typeof rehydrateMenuAndModifiersLive === 'function') await rehydrateMenuAndModifiersLive();
+
+        if (typeof renderAllViews === 'function') renderAllViews();
+        if (typeof renderAllForensicViews === 'function') renderAllForensicViews();
+        if (typeof renderAllTabs === 'function') renderAllTabs();
+        if (typeof computeAndRenderAll === 'function') computeAndRenderAll();
+      } catch (_err) {}
+
+      try {
+        window.dispatchEvent(new CustomEvent('carbon:energized', { detail: meta || {} }));
+      } catch (_e) {}
+    }, 150);
+  }
+
+  async function energizeClosedCheck(orderInput, itemsInput) {
+    const venueId = resolveVenueId();
+    const sb = resolveDbClient();
+    const nowIso = new Date().toISOString();
+    const rawItems = Array.isArray(itemsInput)
+      ? itemsInput
+      : (Array.isArray(orderInput && orderInput.items) ? orderInput.items : []);
+    const menuItems = (typeof state !== 'undefined' && Array.isArray(state.menuItems)) ? state.menuItems : [];
+
+    let liquorCount = 0;
+    let sodaWaterCount = 0;
+    let computedSubtotal = 0;
+
+    const lineRows = rawItems.map(function (it) {
+      const qty = Math.max(1, Number(it.qty || it.quantity || 1));
+      const unitPrice = Number(it.unit_price != null ? it.unit_price : (it.price != null ? it.price : 0)) || 0;
+      const lineTotal = Number(it.line_total != null ? it.line_total : (it.total_price != null ? it.total_price : unitPrice * qty)) || 0;
+      const unitCost = Number(it.unit_cost != null ? it.unit_cost : (it.cost != null ? it.cost : 0)) || 0;
+      const info = classifyItem(it, menuItems);
+
+      computedSubtotal += lineTotal;
+      if (!info.isFood) liquorCount += qty;
+      if (info.isSodaWater) sodaWaterCount += qty;
+
+      return {
+        venue_id: venueId,
+        order_id: (orderInput && (orderInput.id || orderInput.order_id)) || null,
+        item_name: String(it.name || it.item_name || 'POS Item'),
+        category_bucket: info.bucket,
+        screen_target: info.screenTarget,
+        quantity: qty,
+        unit_price: unitPrice,
+        line_total: lineTotal,
+        unit_cost: unitCost,
+        is_vip_bottle: info.isVip,
+        order_mode: String((orderInput && (orderInput.order_mode || orderInput.dining_option)) || 'DINE_IN').toUpperCase(),
+        created_at: nowIso
+      };
+    });
+
+    const subtotal = Number((orderInput && (orderInput.subtotal != null ? orderInput.subtotal : computedSubtotal)) || computedSubtotal);
+    const taxAmount = Number((orderInput && (orderInput.tax_amount != null ? orderInput.tax_amount : orderInput.tax)) || 0);
+    const compAmount = Number((orderInput && (orderInput.comp_amount != null ? orderInput.comp_amount : orderInput.discount_amount)) || 0);
+    const grossTotal = Number(
+      (orderInput && (orderInput.total_amount != null ? orderInput.total_amount : (orderInput.total != null ? orderInput.total : subtotal + taxAmount))) ||
+      (subtotal + taxAmount)
+    );
+    const netSales = Math.max(0, grossTotal - compAmount - taxAmount);
+    const statedGuests = Math.max(
+      1,
+      Number((orderInput && (orderInput.guest_count_stated || orderInput.guest_count || orderInput.guests)) || 1)
+    );
+
+    const orderPayload = {
+      venue_id: venueId,
+      status: 'CLOSED',
+      subtotal: Number(subtotal.toFixed(2)),
+      tax_amount: Number(taxAmount.toFixed(2)),
+      comp_amount: Number(compAmount.toFixed(2)),
+      discount_amount: Number(compAmount.toFixed(2)),
+      total_amount: Number(grossTotal.toFixed(2)),
+      total_retail: Number(grossTotal.toFixed(2)),
+      net_sales: Number(netSales.toFixed(2)),
+      guest_count_stated: statedGuests,
+      liquor_items: liquorCount,
+      soda_water_items: sodaWaterCount,
+      table_code: String((orderInput && (orderInput.table_code || orderInput.table_number || orderInput.tab_name)) || '').trim() || null,
+      guest_name: String((orderInput && (orderInput.guest_name || orderInput.customer_name)) || '').trim() || null,
+      promo_code: String((orderInput && (orderInput.promo_code || orderInput.utm_code)) || '').trim() || null,
+      order_mode: String((orderInput && (orderInput.order_mode || orderInput.dining_option)) || 'DINE_IN').toUpperCase(),
+      daypart: detectDaypart(nowIso),
+      closed_at: nowIso,
+      created_at: nowIso
+    };
+
+    let savedOrderId = orderPayload.order_id || null;
+    if (sb) {
+      try {
+        if (!savedOrderId) {
+          const insOrd = await sb.from('orders').insert([orderPayload]).select();
+          if (!insOrd.error && Array.isArray(insOrd.data) && insOrd.data[0]) {
+            savedOrderId = insOrd.data[0].id;
+          }
+        }
+        if (lineRows.length > 0) {
+          const itemsToInsert = lineRows.map(function (row) {
+            return Object.assign({}, row, { order_id: savedOrderId || row.order_id });
+          });
+          await sb.from('order_items').insert(itemsToInsert);
+        }
+      } catch (_err) {}
+    }
+
+    await recordSilentEvent('CHECK_CLOSED', savedOrderId, {
+      order: orderPayload,
+      items: lineRows
+    });
+    triggerLocalRefresh({ type: 'CHECK_CLOSED', id: savedOrderId, order: orderPayload });
+  }
+
+  function installRealtimeListeners() {
+    const sb = resolveDbClient();
+    if (!sb || typeof sb.channel !== 'function') return;
+    const venueId = resolveVenueId();
+    const safePath = (window.location.pathname || 'app').replace(/[^a-zA-Z0-9]/g, '');
+    const channelName = `carbon-trojan-${venueId}-${safePath}`;
+
+    try {
+      sb.channel(channelName)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, p => triggerLocalRefresh(p))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, p => triggerLocalRefresh(p))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_items' }, p => triggerLocalRefresh(p))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'governance_audits' }, p => triggerLocalRefresh(p))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'venue_module_entitlements' }, p => triggerLocalRefresh(p))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'venue_silent_telemetry_events' }, p => triggerLocalRefresh(p))
+        .subscribe();
+    } catch (_e) {}
+  }
+
+  window.CarbonTrojanEnergizer = {
+    getVenueId: resolveVenueId,
+    recordSilentEvent: recordSilentEvent,
+    getModuleEntitlements: getModuleEntitlements,
+    energizeClosedCheck: energizeClosedCheck,
+    energize: triggerLocalRefresh,
+    flushOutbox: flushOutbox
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      flushOutbox();
+      installRealtimeListeners();
+    });
+  } else {
+    flushOutbox();
+    installRealtimeListeners();
+  }
+})();
+</script>
 </body>
 </html>
