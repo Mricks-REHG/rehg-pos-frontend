@@ -12119,35 +12119,5 @@ async function printShiftCashOutThermalReport() {
 })();
 </script>
 
-<script>
-/* REHG_FORCE_PRESS_PIN */
-window.pressPin = function(digit) {
-  const input = document.querySelector("#pin-input, input[type='password'], input[id*='pin' i]");
-  const display = document.querySelector("#pin-display, [id*='pin-dots' i], [id*='pin-box' i]");
-  if (digit === "clear" || digit === "C") {
-    if (input) input.value = "";
-    if (display) display.textContent = "";
-    return;
-  }
-  if (digit === "back" || digit === "backspace" || digit === "del") {
-    if (input) input.value = input.value.slice(0, -1);
-    if (display) display.textContent = display.textContent.slice(0, -1);
-    return;
-  }
-  if (digit === "enter" || digit === "submit" || digit === "ok") {
-    const btn = document.querySelector("#pin-submit, button[id*='pin' i][type='submit'], button[onclick*='submitPin' i], button[onclick*='login' i]");
-    if (btn) btn.click();
-    return;
-  }
-  if (input) {
-    input.value = String(input.value || "") + String(digit);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  if (display) {
-    display.textContent = String(display.textContent || "") + "•";
-  }
-};
-</script>
-
 </body>
 </html>
