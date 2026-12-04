@@ -2244,7 +2244,6 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
     station_id: typeof terminalStationId !== "undefined" ? terminalStationId : "TERMINAL_1",
     targets: ["CARBON_BAR", "CARBON_KITCHEN", "CARBON_LOSS", "CARBON_FEEDER"],
     synced_at: new Date().toISOString()
-  }, detailObj || {});
   try {
     if (typeof realtimeSub !== "undefined" && realtimeSub && typeof realtimeSub.send === "function") {
       realtimeSub.send({
@@ -2265,7 +2264,6 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
       });
     }
   } catch (_) {}
-}, detailObj || {});
   try {
     if (typeof realtimeSub !== "undefined" && realtimeSub && typeof realtimeSub.send === "function") {
       realtimeSub.send({
