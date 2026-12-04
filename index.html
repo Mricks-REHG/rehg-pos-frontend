@@ -2759,7 +2759,8 @@ hydrateVenueScreenSaver();
       document.getElementById("pin-error").classList.add("hidden");
       updatePinDots();
     }
-
+window.pressPin = pressPin;
+window.clearPin = clearPin;    
     function updatePinDots() {
       for (let i = 1; i <= 4; i++) {
         const dot = document.getElementById("dot-" + i);
