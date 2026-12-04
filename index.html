@@ -2480,11 +2480,15 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
           const vipFlag = !ownerOnly && !foodFlag && (/VIP|BOTTLE/.test(rawCat) || String(m.department || "").toUpperCase() === "VIP");
           const normDept = ownerOnly ? "OWNER_SKIN" : (foodFlag ? "FOOD" : (vipFlag ? "VIP" : "BAR"));
           return Object.assign({}, m, {
-            department: normDept,
-            category: rawCat || (foodFlag ? "FOOD" : "SPIRITS"),
-            kds_station: foodFlag ? "KITCHEN" : "SERVICE_BAR",
-            speed_screen_priority: Number(m.speed_screen_priority || 10)
-          });
+        venue_id: m.venue_id || VENUE_ID,
+        department: normDept,
+        category: rawCat || (foodFlag ? "FOOD" : "SPIRITS"),
+        kds_station: m.kds_station || (foodFlag ? "KITCHEN" : "SERVICE_BAR"),
+        pour_oz: m.pour_oz ?? (foodFlag ? null : 1.5),
+        bar_spec: m.bar_spec ?? "",
+        cogs_pct: m.cogs_pct ?? null,
+        speed_screen_priority: Number(m.speed_screen_priority || 10)
+      });
         })
         .sort(function(a, b) {
           return Number(a.speed_screen_priority || 99) - Number(b.speed_screen_priority || 99);
