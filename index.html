@@ -2562,7 +2562,7 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
       }
     }, 1000);
 
-   async function dispatchWebhookIfConfigured(payloadObj) {
+  async function dispatchWebhookIfConfigured(payloadObj) {
   const isHttpUrl = (val) => typeof val === "string" && /^https?:\/\//i.test(val.trim());
   const hooks = [];
   if (venueAlertSettings) {
