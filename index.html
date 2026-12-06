@@ -3787,35 +3787,101 @@ async function confirmProtectedWipeAction(wipeKind) {
     let menuSubgroupsList = [];
 let activeMenuSubgroup = "ALL";
 
+function getLocalMenuSubgroupsKey() {
+  var vKey = (typeof VENUE_ID !== "undefined" && VENUE_ID) ? String(VENUE_ID) : "DEFAULT";
+  return "rehg_carbon_pos_subgroups_" + vKey;
+}
+
+function readLocalMenuSubgroups() {
+  try {
+    var raw = localStorage.getItem(getLocalMenuSubgroupsKey());
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeLocalMenuSubgroups(list) {
+  try {
+    localStorage.setItem(getLocalMenuSubgroupsKey(), JSON.stringify(list || []));
+  } catch (_) {}
+}
+
+function upsertLocalMenuSubgroup(entry) {
+  var existing = readLocalMenuSubgroups();
+  var targetUpper = String(entry.name || "").trim().toUpperCase();
+  var pCatUpper = String(entry.parent_category || "").trim().toUpperCase();
+  var found = existing.some(function(item) {
+    return String(item && item.name || "").trim().toUpperCase() === targetUpper &&
+           String(item && item.parent_category || "").trim().toUpperCase() === pCatUpper;
+  });
+  if (!found) {
+    existing.push(entry);
+    writeLocalMenuSubgroups(existing);
+  }
+}
+
 async function loadMenuSubgroups() {
-  const rows = await fetchScopedOrFallback("menu_subgroups", "sort_order", true, 200);
-  menuSubgroupsList = (rows || []).filter(function(s) { return s && s.is_active !== false; });
+  var rows = [];
+  try {
+    rows = await fetchScopedOrFallback("menu_subgroups", "sort_order", true, 200);
+  } catch (_) {
+    rows = [];
+  }
+  var remoteList = (rows || []).filter(function(r) { return r && r.is_active !== false; });
+  var localList = readLocalMenuSubgroups().filter(function(r) { return r && r.is_active !== false; });
+  var merged = remoteList.slice();
+  localList.forEach(function(loc) {
+    var locName = String(loc.name || "").trim().toUpperCase();
+    var locCat = String(loc.parent_category || "").trim().toUpperCase();
+    var exists = merged.some(function(rem) {
+      return String(rem && rem.name || "").trim().toUpperCase() === locName &&
+             String(rem && rem.parent_category || "").trim().toUpperCase() === locCat;
+    });
+    if (!exists && locName) {
+      merged.push(loc);
+    }
+  });
+  menuSubgroupsList = merged;
   renderMenuSubgroupFilterBar();
 }
 
 async function createMenuSubgroup(nameInput, parentCategory) {
   if (!isCurrentUserMgmt()) {
-    return showCarbonToast("🔒 Manager / Owner permission required to create subgroups.", "error");
+    showCarbonToast("🔒 Manager / Owner permission required to create subgroups.", "error");
+    return null;
   }
-  const cleanName = String(nameInput || "").trim();
+  const cleanName = String(nameInput || "").trim().toUpperCase();
   if (!cleanName) {
-    return showCarbonToast("Enter a subgroup name first.", "warn");
+    showCarbonToast("Enter a subgroup name first.", "warn");
+    return null;
   }
   const parentCat = String(parentCategory || (activeMenuCategory === "ALL" ? "KITCHEN" : activeMenuCategory)).toUpperCase();
-
-  const ins = await safeInsertWithColumnFallback("menu_subgroups", {
-    venue_id: VENUE_ID,
+  const newEntry = {
+    venue_id: (typeof VENUE_ID !== "undefined" ? VENUE_ID : null),
     name: cleanName,
     parent_category: parentCat,
     sort_order: (menuSubgroupsList.length + 1) * 10,
     is_active: true
-  });
+  };
+
+  let ins = null;
+  try {
+    ins = await safeInsertWithColumnFallback("menu_subgroups", newEntry);
+  } catch (err) {
+    ins = { error: { message: err && err.message ? err.message : String(err) } };
+  }
+
+  upsertLocalMenuSubgroup(newEntry);
+  await loadMenuSubgroups();
 
   if (ins && ins.error) {
-    return showCarbonToast("Subgroup save warning: " + ins.error.message, "warn");
+    showCarbonToast("Subgroup saved locally (Supabase auth/RLS): " + ins.error.message, "warn");
+  } else {
+    showCarbonToast("🗂️ Added subgroup '" + cleanName + "' (" + parentCat + ").", "ok");
   }
-  await loadMenuSubgroups();
-  showCarbonToast("📁 Added subgroup '" + cleanName + "' (" + parentCat + ").", "ok");
+  return cleanName;
 }
 
 function setMenuSubgroup(subgroupName) {
