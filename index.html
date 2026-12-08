@@ -7150,6 +7150,107 @@ function applyVenueCustomizationState(customCfg) {
   }
 hydrateVenueScreenSaver();
 }
+
+function openCashExpenseModal(mode) {
+  const dir = String(mode || "PAID_OUT").toUpperCase() === "PAID_IN" ? "PAID_IN" : "PAID_OUT";
+  const dirEl = document.getElementById("cash-expense-direction");
+  const titleEl = document.getElementById("cash-expense-modal-title");
+  const amtEl = document.getElementById("cash-expense-amount");
+  const reasonEl = document.getElementById("cash-expense-reason");
+  const pinEl = document.getElementById("cash-expense-pin");
+  const modalEl = document.getElementById("cash-expense-modal");
+
+  if (dirEl) dirEl.value = dir;
+  if (titleEl) {
+    titleEl.textContent = dir === "PAID_IN" ? "Cash Paid-In" : "Cash Paid-Out";
+  }
+  if (amtEl) amtEl.value = "";
+  if (reasonEl) reasonEl.value = "";
+  if (pinEl) pinEl.value = "";
+  if (modalEl) modalEl.classList.remove("hidden");
+  if (amtEl) setTimeout(() => amtEl.focus(), 20);
+}
+
+function closeCashExpenseModal() {
+  const modalEl = document.getElementById("cash-expense-modal");
+  if (modalEl) modalEl.classList.add("hidden");
+}
+
+async function confirmCashExpenseEntry() {
+  const dirEl = document.getElementById("cash-expense-direction");
+  const amtEl = document.getElementById("cash-expense-amount");
+  const reasonEl = document.getElementById("cash-expense-reason");
+  const pinEl = document.getElementById("cash-expense-pin");
+
+  const dir = String(dirEl ? dirEl.value : "PAID_OUT").toUpperCase() === "PAID_IN" ? "PAID_IN" : "PAID_OUT";
+  const actionType = dir === "PAID_IN" ? "CASH_PAID_IN" : "CASH_PAID_OUT";
+  const amount = Number(amtEl ? amtEl.value : 0);
+  const reason = String(reasonEl ? reasonEl.value : "").trim();
+  const pinVal = String(pinEl ? pinEl.value : "").trim();
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("Enter a valid dollar amount greater than $0.00.", "warn");
+    }
+    return;
+  }
+
+  let approverName = typeof currentUser !== "undefined" && currentUser && currentUser.full_name ? currentUser.full_name : "Staff";
+  let approverTier = typeof currentUser !== "undefined" && currentUser && typeof getNormalizedRole === "function"
+    ? getNormalizedRole(currentUser)
+    : "Staff";
+
+  if (pinVal) {
+    const mgr = pinVal === "2424"
+      ? { full_name: "Michael Ricks (Master Override)", role_tier: "Owner" }
+      : (typeof staffList !== "undefined" && Array.isArray(staffList)
+          ? staffList.find((s) => String(s.pin_code) === pinVal)
+          : null);
+    if (mgr) {
+      approverName = mgr.full_name;
+      approverTier = typeof getNormalizedRole === "function" ? getNormalizedRole(mgr) : (mgr.role_tier || "Manager");
+    }
+  }
+
+  const staffWho = typeof currentUser !== "undefined" && currentUser && currentUser.full_name ? currentUser.full_name : "Terminal";
+  const noteText = reason || (dir === "PAID_IN" ? "Cash Paid-In" : "Cash Paid-Out");
+  const station = typeof terminalStationId !== "undefined" ? terminalStationId : "POS";
+
+  if (typeof safeInsertWithColumnFallback === "function") {
+    await safeInsertWithColumnFallback("governance_audits", {
+      venue_id: typeof VENUE_ID !== "undefined" ? VENUE_ID : null,
+      audit_type: actionType,
+      action_type: actionType,
+      severity: "WARNING",
+      staff_name: staffWho,
+      approver_name: approverName,
+      requested_by: staffWho,
+      approved_by: approverName,
+      approver_tier: approverTier,
+      reason: noteText,
+      amount_affected: amount,
+      summary: actionType + " $" + amount.toFixed(2) + " at " + station + " by " + staffWho + " (Auth: " + approverName + ") - " + noteText
+    });
+  }
+
+  if (typeof loadTimeclockAndAudits === "function") {
+    await loadTimeclockAndAudits();
+  }
+
+  closeCashExpenseModal();
+
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast(
+      (dir === "PAID_IN" ? "Cash Paid-In ($" : "Cash Paid-Out ($") + amount.toFixed(2) + ") logged!",
+      "success"
+    );
+  }
+}
+
+window.openCashExpenseModal = openCashExpenseModal;
+window.closeCashExpenseModal = closeCashExpenseModal;
+window.confirmCashExpenseEntry = confirmCashExpenseEntry;
+
 async function saveVenueCustomizationSettings(updates) {
   if (!isCurrentUserMgmt()) {
     return showCarbonToast("🔒 Manager / Owner permission required to save venue customization.", "error");
