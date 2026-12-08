@@ -7247,6 +7247,106 @@ async function confirmCashExpenseEntry() {
   }
 }
 
+function getCarbonReportEmailConfig() {
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  const recRaw = localStorage.getItem("carbon_report_recipients_" + venueKey) || localStorage.getItem("carbon_report_recipients") || "";
+  const senderRaw = localStorage.getItem("carbon_report_sender_" + venueKey) || localStorage.getItem("carbon_report_sender") || "";
+  const webhookRaw = localStorage.getItem("carbon_report_webhook_url_" + venueKey) || localStorage.getItem("carbon_report_webhook_url") || "";
+  const recipients = Array.isArray(window.CARBON_REPORT_RECIPIENTS) && window.CARBON_REPORT_RECIPIENTS.length
+    ? window.CARBON_REPORT_RECIPIENTS.map((e) => String(e).trim()).filter(Boolean)
+    : recRaw.split(/[;,\s]+/).map((e) => e.trim()).filter(Boolean);
+  return {
+    recipients,
+    sender: String(window.CARBON_REPORT_SENDER || senderRaw || "").trim(),
+    webhookUrl: String(window.CARBON_REPORT_WEBHOOK_URL || webhookRaw || "").trim()
+  };
+}
+
+function setCarbonReportEmailConfig(cfg) {
+  const opts = cfg && typeof cfg === "object" ? cfg : {};
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  if (opts.recipients !== undefined) {
+    const list = Array.isArray(opts.recipients)
+      ? opts.recipients.map((e) => String(e).trim()).filter(Boolean)
+      : String(opts.recipients || "").split(/[;,\s]+/).map((e) => e.trim()).filter(Boolean);
+    window.CARBON_REPORT_RECIPIENTS = list;
+    localStorage.setItem("carbon_report_recipients_" + venueKey, list.join(", "));
+  }
+  if (opts.sender !== undefined) {
+    const s = String(opts.sender || "").trim();
+    window.CARBON_REPORT_SENDER = s;
+    localStorage.setItem("carbon_report_sender_" + venueKey, s);
+  }
+  if (opts.webhookUrl !== undefined) {
+    const u = String(opts.webhookUrl || "").trim();
+    window.CARBON_REPORT_WEBHOOK_URL = u;
+    localStorage.setItem("carbon_report_webhook_url_" + venueKey, u);
+  }
+  return getCarbonReportEmailConfig();
+}
+
+async function sendCarbonReportEmail(payload) {
+  const data = payload && typeof payload === "object" ? payload : {};
+  const cfg = getCarbonReportEmailConfig();
+  const recipients = Array.isArray(data.recipients) && data.recipients.length ? data.recipients : cfg.recipients;
+  const sender = String(data.sender || cfg.sender || "").trim();
+  const webhookUrl = String(data.webhookUrl || cfg.webhookUrl || "").trim();
+  const subject = String(data.subject || "REHG Carbon Shift / Z-Report").trim();
+  const textBody = String(data.textBody || "").trim();
+  const htmlBody = String(data.htmlBody || "").trim();
+
+  if (!recipients.length) {
+    return { ok: false, reason: "no_recipients" };
+  }
+
+  const bodyPayload = {
+    venue_id: typeof VENUE_ID !== "undefined" ? VENUE_ID : null,
+    venue_code: typeof VENUE_CODE !== "undefined" ? VENUE_CODE : null,
+    sender,
+    recipients,
+    subject,
+    text: textBody,
+    html: htmlBody,
+    summary: data.summary || {}
+  };
+
+  if (webhookUrl) {
+    try {
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyPayload)
+      });
+      if (typeof showCarbonToast === "function") {
+        showCarbonToast(
+          res.ok
+            ? "Shift report emailed to " + recipients.length + " recipient(s)."
+            : "Report webhook returned HTTP " + res.status + ".",
+          res.ok ? "success" : "warn"
+        );
+      }
+      return { ok: res.ok, status: res.status, recipients };
+    } catch (err) {
+      if (typeof showCarbonToast === "function") {
+        showCarbonToast("Report email dispatch failed; opening mail client fallback.", "warn");
+      }
+    }
+  }
+
+  const mailtoUrl = "mailto:" + encodeURIComponent(recipients.join(","))
+    + "?subject=" + encodeURIComponent(subject)
+    + "&body=" + encodeURIComponent(textBody || subject);
+  if (typeof window.open === "function") {
+    window.open(mailtoUrl, "_blank", "noopener,noreferrer");
+  }
+  return { ok: true, fallback: "mailto", recipients };
+}
+
+window.getCarbonReportEmailConfig = getCarbonReportEmailConfig;
+window.setCarbonReportEmailConfig = setCarbonReportEmailConfig;
+window.sendCarbonReportEmail = sendCarbonReportEmail;
+
+
 window.openCashExpenseModal = openCashExpenseModal;
 window.closeCashExpenseModal = closeCashExpenseModal;
 window.confirmCashExpenseEntry = confirmCashExpenseEntry;
@@ -10669,7 +10769,51 @@ async function printShiftCashOutThermalReport() {
         '<div class="zt-divider"></div>' +
         '<div class="zt-center">REHG CARBON POS • SHIFT CLOSEOUT</div>';
 
-      window.print();
+    
+  if (typeof sendCarbonReportEmail === "function") {
+    const _staffLabel = currentUser && currentUser.full_name ? currentUser.full_name : "Staff";
+    const _bizDate = new Date().toISOString().slice(0, 10);
+    const _summaryObj = {
+      business_date: _bizDate,
+      staff_name: _staffLabel,
+      gross_sales: Number(grossSales || 0),
+      net_sales: Number(netSales || 0),
+      tax_collected: Number(taxCollected || 0),
+      gratuity_total: Number(gratuityTotal || 0),
+      service_fee_total: Number(serviceFeeTotal || 0),
+      paid_ins: Number(paidIns || 0),
+      paid_outs: Number(paidOuts || 0),
+      cash_collected: Number(cashCollected || 0),
+      credit_cards_collected: Number(creditCardsCollected || 0),
+      cc_tips_entered: Number(ccTipsEntered || 0),
+      cash_due_to_house: Number(cashDueToHouse || 0),
+      total_revenue: Number(totalRevenue || 0),
+      closed_checks: Array.isArray(closedMine) ? closedMine.length : 0,
+      guest_count: Number(guestCount || 0)
+    };
+    const _plainReport = [
+      "REHG CARBON SHIFT / Z-REPORT (" + _bizDate + ")",
+      "Staff: " + _staffLabel,
+      "Net Sales: " + fmt(netSales),
+      "Tax Collected: " + fmt(taxCollected),
+      "Gratuity: " + fmt(gratuityTotal),
+      "Service Fees: " + fmt(serviceFeeTotal),
+      "Paid Ins: " + fmt(paidIns),
+      "Paid Outs: " + fmt(paidOuts),
+      "Cash Collected: " + fmt(cashCollected),
+      "Credit Cards Collected: " + fmt(creditCardsCollected),
+      "CC Tips Entered: " + fmt(ccTipsEntered),
+      "Cash Due To The House: " + fmt(cashDueToHouse),
+      "Total Revenue: " + fmt(totalRevenue)
+    ].join("\n");
+    await sendCarbonReportEmail({
+      subject: "REHG Carbon Shift Report - " + _staffLabel + " (" + _bizDate + ")",
+      textBody: _plainReport,
+      htmlBody: typeof html === "string" ? html : "",
+      summary: _summaryObj
+    });
+  }
+  window.print();
     }
 
     const _step10OrigShiftReport = runStaffShiftCheckoutReport;
