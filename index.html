@@ -2144,6 +2144,22 @@ let venueTaxBuckets = (() => {
   }
 })();
 let customVenueCategories = [];
+
+function setVenueTaxRate(ratePct) {
+  const cleanRate = Math.max(0, Number(ratePct || 0));
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  const nextBuckets = [
+    { id: "VENUE_TAX", name: "Venue Tax (" + cleanRate + "%)", rate_pct: cleanRate, applies_to: "ALL_TAXABLE", is_non_taxable: false },
+    { id: "NON_TAXABLE", name: "Non Taxable", rate_pct: 0, applies_to: "NONE", is_non_taxable: true }
+  ];
+  venueTaxBuckets = nextBuckets;
+  localStorage.setItem("carbon_pos_tax_buckets_" + venueKey, JSON.stringify(nextBuckets));
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast("Venue tax rate updated to " + cleanRate + "%.", "success");
+  }
+  return nextBuckets;
+}
+window.setVenueTaxRate = setVenueTaxRate;
 let activeOwnerSubSkin = "ALL";
 
     // Role Governance Matrices
@@ -3968,7 +3984,14 @@ async function createQuickMenuButton(payload) {
     is_active: true
   };
 
-  const ins = await safeInsertWithColumnFallback("menu_items", rowPayload);
+  if (typeof rowPayload !== "undefined" && rowPayload && typeof rowPayload === "object") {
+  const _baseName = String(rowPayload.name || "ITEM").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 10) || "ITEM";
+  const _randSuffix = Math.floor(100 + Math.random() * 900);
+  const _generatedSku = "SKU_" + _baseName + "_" + _randSuffix;
+  if (!rowPayload.sku || !String(rowPayload.sku).trim()) rowPayload.sku = _generatedSku;
+  if (!rowPayload.sku_code || !String(rowPayload.sku_code).trim()) rowPayload.sku_code = rowPayload.sku;
+}
+const ins = await safeInsertWithColumnFallback("menu_items", rowPayload);
   if (ins && ins.error) {
     return showCarbonToast("Error creating menu button: " + ins.error.message, "error");
   }
@@ -3980,17 +4003,40 @@ async function createQuickMenuButton(payload) {
 
 async function deleteMenuItem(itemId) {
   if (!isCurrentUserMgmt()) {
-    return showCarbonToast("🔒 Manager / Owner permission required to delete menu items.", "error");
+    return showCarbonToast("Manager / Owner permission required to delete menu items.", "error");
   }
-  const target = menuItems.find(function(m) { return String(m.id) === String(itemId); });
-  const label = target ? target.name : itemId;
+  const cleanId = String(itemId || "").trim();
+  if (!cleanId) return;
+  const target = menuItems.find(function(m) { return String(m.id) === cleanId; });
+  const label = target && target.name ? target.name : cleanId;
   if (!confirm("Permanently delete '" + label + "' from the menu?")) return;
 
-  await rehydrateMenuAndModifiersLive();
-    if (typeof loadMenuSubgroups === "function") {
-      await loadMenuSubgroups();
+  try {
+    if (typeof db !== "undefined" && db && typeof db.from === "function") {
+      const { error } = await db.from("menu_items").delete().eq("id", cleanId);
+      if (error) {
+        return showCarbonToast("Error deleting menu item: " + (error.message || error), "error");
+      }
     }
-    showCarbonToast("🗑️ Deleted '" + label + "' from menu.", "ok");
+  } catch (err) {
+    return showCarbonToast("Error deleting menu item: " + ((err && err.message) || err), "error");
+  }
+
+  if (Array.isArray(menuItems)) {
+    menuItems = menuItems.filter(function(m) { return String(m.id) !== cleanId; });
+  }
+
+  await rehydrateMenuAndModifiersLive();
+  if (typeof loadMenuSubgroups === "function") {
+    await loadMenuSubgroups();
+  }
+  if (typeof renderAdminMenuList === "function") {
+    renderAdminMenuList();
+  }
+  if (typeof renderMenuGrid === "function") {
+    renderMenuGrid();
+  }
+  showCarbonToast("Deleted '" + label + "' from menu.", "ok");
 } 
     // === END OF PART 6 ===
     // =========================================================================
@@ -5398,7 +5444,10 @@ async function deleteMenuItem(itemId) {
 
     async function initiateCheckoutFlow() {
       const liveItems = getActiveTicketItems();
-      if (liveItems.length === 0) return showCarbonToast("Ring at least one item before closing check.", "warn");
+      const hasVoidedItems = (typeof ticket !== "undefined" && Array.isArray(ticket)) && ticket.some(function(i) { return Boolean(i && i.voided); });
+  if (liveItems.length === 0 && !hasVoidedItems) {
+    return showCarbonToast("Ring at least one item before closing check.", "warn");
+  }
       const totals = getTicketTotals();
 
       if (isOwnerSkinActive) {
@@ -11775,8 +11824,6 @@ async function printShiftCashOutThermalReport() {
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">' +
           '<div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Active Venue Display Name</label><input id="inst-venue-name" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /></div>' +
-          '<div><label class="block text-[10px] font-bold uppercase text-amber-400 mb-1">Lockscreen & Header Logo URL</label><input id="inst-logo-url" type="text" placeholder="https://... or upload image →" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono" /></div>' +
-          '<div><label class="block text-[10px] font-bold uppercase text-amber-400 mb-1">Upload Logo File (.png/.jpg/.svg)</label><input id="inst-logo-file" type="file" accept="image/*" onchange="uploadInstallerLogoFile(event)" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-white file:font-bold" /></div>' +
           '<div><label class="block text-[10px] font-bold uppercase text-rose-400 mb-1">Daily Closed-Check Purge Time</label><div class="flex gap-1.5"><input id="inst-purge-time" type="time" value="05:00" class="no-touch-kb flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /><button type="button" onclick="runScheduledVenueEodPurge(true)" class="px-2.5 py-2 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 font-black">🧹 Purge Now</button></div></div>' +
           '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">Guardrails: Bar % / Food %</label><div class="grid grid-cols-2 gap-1.5"><input id="inst-bar-target" type="number" step="0.5" value="14" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /><input id="inst-food-target" type="number" step="0.5" value="22" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /></div></div>' +
           '<div><label class="block text-[10px] font-bold uppercase text-sky-400 mb-1">Bind This Screen Station</label><select id="inst-station-bind" onchange="setTerminalStationId(this.value);document.getElementById(\'terminal-station-select\').value=this.value;" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold"><option value="MAIN_BAR_WELL_1">Main Bar Well #1</option><option value="MAIN_BAR_WELL_2">Main Bar Well #2</option><option value="SERVICE_VIP_WELL">Service & VIP Well</option><option value="FLOOR_POS_1">Floor Dining POS #1</option><option value="PATIO_BAR">Patio Express Bar</option><option value="KITCHEN_KDS_DISPLAY">🍳 Kitchen KDS Screen (BOH)</option><option value="SERVICE_BAR_KDS_DISPLAY">🍸 Service Bar KDS Screen</option></select></div>' +
@@ -11829,7 +11876,6 @@ async function printShiftCashOutThermalReport() {
       }
       const setVal = function(id, v) { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
       setVal("inst-venue-name", (venueRecord && venueRecord.name) || VENUE_CODE);
-      setVal("inst-logo-url", (venueRecord && (venueRecord.logo_url || venueRecord.screensaver_url)) || "");
       setVal("inst-purge-time", String((venueRecord && venueRecord.eod_purge_time) || localStorage.getItem("carbon_eod_purge_" + VENUE_CODE) || "05:00").slice(0, 5));
       setVal("inst-bar-target", Number((venueRecord && venueRecord.target_pour_cost_pct) || 14));
       setVal("inst-food-target", Number((venueRecord && venueRecord.target_food_cost_pct) || 22));
@@ -11899,7 +11945,6 @@ async function printShiftCashOutThermalReport() {
       reader.onload = function(e) {
         const dataUrl = e && e.target ? String(e.target.result || "") : "";
         if (!dataUrl) return;
-        const inp = document.getElementById("inst-logo-url");
         if (inp) inp.value = dataUrl;
         if (!venueRecord) venueRecord = {};
         venueRecord.logo_url = dataUrl;
@@ -11914,7 +11959,6 @@ async function printShiftCashOutThermalReport() {
         return showCarbonToast("🔒 Installer (1985) or Owner PIN required.", "error");
       }
       const vName = String((document.getElementById("inst-venue-name") || {}).value || "").trim() || VENUE_CODE;
-      const logoUrl = String((document.getElementById("inst-logo-url") || {}).value || "").trim();
       const purgeHm = String((document.getElementById("inst-purge-time") || {}).value || "05:00").slice(0, 5);
       const barTgt = parseFloat((document.getElementById("inst-bar-target") || {}).value || "14") || 14;
       const foodTgt = parseFloat((document.getElementById("inst-food-target") || {}).value || "22") || 22;
