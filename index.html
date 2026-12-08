@@ -2315,20 +2315,36 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
     }
 
     async function safeUpdateWithColumnFallback(tableName, matchCol, matchVal, payloadObj) {
-      let attemptPayload = Object.assign({}, payloadObj);
-      for (let tries = 0; tries < 8; tries++) {
-        const res = await db.from(tableName).update(attemptPayload).eq(matchCol, matchVal);
-        if (!res.error) return res;
-        const msg = String(res.error.message || "");
-        const colMatch = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column "([^"]+)" of relation/i);
-        if (colMatch && colMatch[1] && Object.prototype.hasOwnProperty.call(attemptPayload, colMatch[1])) {
-          delete attemptPayload[colMatch[1]];
-          continue;
-        }
-        return res;
-      }
-      return await db.from(tableName).update(attemptPayload).eq(matchCol, matchVal);
+  if (tableName === "orders" && matchCol === "id") {
+    const idStr = String(matchVal || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idStr)) {
+      return { data: null, error: null, skippedNonUuidId: true };
     }
+  }
+  let attemptPayload = Object.assign({}, payloadObj);
+  for (let tries = 0; tries < 10; tries++) {
+    const res = await db.from(tableName).update(attemptPayload).eq(matchCol, matchVal);
+    if (!res.error) return res;
+    const msg = String(res.error.message || "");
+    const colMatch = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column "([^"]+)" of relation/i);
+    if (colMatch && colMatch[1] && Object.prototype.hasOwnProperty.call(attemptPayload, colMatch[1])) {
+      delete attemptPayload[colMatch[1]];
+      continue;
+    }
+    if (tableName === "orders") {
+      let strippedAny = false;
+      ["ztape_sealed", "eod_purged", "purged_at"].forEach((k) => {
+        if (Object.prototype.hasOwnProperty.call(attemptPayload, k)) {
+          delete attemptPayload[k];
+          strippedAny = true;
+        }
+      });
+      if (strippedAny) continue;
+    }
+    return res;
+  }
+  return await db.from(tableName).update(attemptPayload).eq(matchCol, matchVal);
+}
 
     const DEFAULT_FLOOR_SECTIONS = [
       {
