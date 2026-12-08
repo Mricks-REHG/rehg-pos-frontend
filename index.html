@@ -7348,10 +7348,24 @@ function setCarbonReportEmailConfig(cfg) {
 
 async function sendCarbonReportEmail(payload) {
   const data = payload && typeof payload === "object" ? payload : {};
-  const cfg = getCarbonReportEmailConfig();
-  const recipients = Array.isArray(data.recipients) && data.recipients.length ? data.recipients : cfg.recipients;
+  const cfg = typeof getCarbonReportEmailConfig === "function"
+    ? getCarbonReportEmailConfig()
+    : { recipients: [], sender: "", webhookUrl: "" };
+  const recipients = Array.isArray(data.recipients) && data.recipients.length
+    ? data.recipients
+    : (Array.isArray(cfg.recipients) ? cfg.recipients : []);
   const sender = String(data.sender || cfg.sender || "").trim();
-  const webhookUrl = String(data.webhookUrl || cfg.webhookUrl || "").trim();
+  const rawWebhook = String(data.webhookUrl || cfg.webhookUrl || "").trim();
+  const isValidHttpUrl = (u) => {
+    if (!/^https?:\/\//i.test(u)) return false;
+    try {
+      const parsed = new URL(u);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch (e) {
+      return false;
+    }
+  };
+  const webhookUrl = isValidHttpUrl(rawWebhook) ? rawWebhook : "";
   const subject = String(data.subject || "REHG Carbon Shift / Z-Report").trim();
   const textBody = String(data.textBody || "").trim();
   const htmlBody = String(data.htmlBody || "").trim();
@@ -7381,7 +7395,7 @@ async function sendCarbonReportEmail(payload) {
       if (typeof showCarbonToast === "function") {
         showCarbonToast(
           res.ok
-            ? "Shift report emailed to " + recipients.length + " recipient(s)."
+            ? "Shift report dispatched to " + recipients.length + " recipient(s)."
             : "Report webhook returned HTTP " + res.status + ".",
           res.ok ? "success" : "warn"
         );
@@ -7389,9 +7403,11 @@ async function sendCarbonReportEmail(payload) {
       return { ok: res.ok, status: res.status, recipients };
     } catch (err) {
       if (typeof showCarbonToast === "function") {
-        showCarbonToast("Report email dispatch failed; opening mail client fallback.", "warn");
+        showCarbonToast("Report webhook failed; opening mail client fallback.", "warn");
       }
     }
+  } else if (typeof showCarbonToast === "function") {
+    showCarbonToast("No report email webhook configured; opening mail client for " + recipients.length + " recipient(s).", "warn");
   }
 
   const mailtoUrl = "mailto:" + encodeURIComponent(recipients.join(","))
@@ -7400,7 +7416,7 @@ async function sendCarbonReportEmail(payload) {
   if (typeof window.open === "function") {
     window.open(mailtoUrl, "_blank", "noopener,noreferrer");
   }
-  return { ok: true, fallback: "mailto", recipients };
+  return { ok: false, fallback: "mailto", reason: webhookUrl ? "webhook_failed" : "no_webhook", recipients };
 }
 
 window.getCarbonReportEmailConfig = getCarbonReportEmailConfig;
