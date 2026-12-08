@@ -7346,6 +7346,129 @@ window.getCarbonReportEmailConfig = getCarbonReportEmailConfig;
 window.setCarbonReportEmailConfig = setCarbonReportEmailConfig;
 window.sendCarbonReportEmail = sendCarbonReportEmail;
 
+function canEditCarbonReportMatrix() {
+  if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) return true;
+  if (typeof currentUser !== "undefined" && currentUser && typeof getNormalizedRole === "function") {
+    const r = String(getNormalizedRole(currentUser) || "").toUpperCase();
+    if (r === "OWNER" || r === "INSTALLER") return true;
+  }
+  return false;
+}
+
+function getCarbonReportMatrixConfig() {
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  const raw = localStorage.getItem("carbon_report_matrix_" + venueKey) || localStorage.getItem("carbon_report_matrix") || "";
+  const defaults = {
+    customItems: [],
+    customCategories: [],
+    matrixRows: [
+      { key: "total_revenue", label: "Total Revenue", section: "SUMMARY", enabled: true },
+      { key: "gross_sales", label: "Gross Sales", section: "SALES", enabled: true },
+      { key: "net_sales", label: "Net Sales", section: "SALES", enabled: true },
+      { key: "tax_collected", label: "Tax Collected", section: "SALES", enabled: true },
+      { key: "gratuity_total", label: "Gratuity", section: "SALES", enabled: true },
+      { key: "service_fee_total", label: "Service Fees", section: "SALES", enabled: true },
+      { key: "closed_checks", label: "Closed Checks", section: "ACTIVITY", enabled: true },
+      { key: "guest_count", label: "Guest Count", section: "ACTIVITY", enabled: true },
+      { key: "comps_total", label: "Comps", section: "AUDITS", enabled: true },
+      { key: "voids_total", label: "Voids", section: "AUDITS", enabled: true },
+      { key: "no_sales_count", label: "No Sales", section: "AUDITS", enabled: true },
+      { key: "paid_ins", label: "Paid Ins", section: "CASH", enabled: true },
+      { key: "paid_outs", label: "Paid Outs", section: "CASH", enabled: true },
+      { key: "cash_collected", label: "Cash Collected", section: "TENDERS", enabled: true },
+      { key: "credit_cards_collected", label: "Credit Cards Collected", section: "TENDERS", enabled: true },
+      { key: "cc_tips_entered", label: "Credit Card Tips Entered", section: "TENDERS", enabled: true },
+      { key: "cash_due_to_house", label: "Cash Due To The House", section: "TENDERS", enabled: true }
+    ]
+  };
+  if (!raw) return defaults;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
+      customCategories: Array.isArray(parsed.customCategories) ? parsed.customCategories : [],
+      matrixRows: Array.isArray(parsed.matrixRows) && parsed.matrixRows.length ? parsed.matrixRows : defaults.matrixRows
+    };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function saveCarbonReportMatrixConfig(nextCfg) {
+  if (!canEditCarbonReportMatrix()) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("Only Installer or Owner can modify Z-report items, categories, or matrix.", "warn");
+    }
+    return getCarbonReportMatrixConfig();
+  }
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  const cur = getCarbonReportMatrixConfig();
+  const merged = {
+    customItems: Array.isArray(nextCfg && nextCfg.customItems) ? nextCfg.customItems : cur.customItems,
+    customCategories: Array.isArray(nextCfg && nextCfg.customCategories) ? nextCfg.customCategories : cur.customCategories,
+    matrixRows: Array.isArray(nextCfg && nextCfg.matrixRows) && nextCfg.matrixRows.length ? nextCfg.matrixRows : cur.matrixRows
+  };
+  localStorage.setItem("carbon_report_matrix_" + venueKey, JSON.stringify(merged));
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast("Z-report matrix & items saved.", "success");
+  }
+  return merged;
+}
+
+function addCarbonZReportItem(item) {
+  const cfg = getCarbonReportMatrixConfig();
+  const entry = {
+    id: "item_" + Date.now(),
+    label: String((item && item.label) || "Custom Item").trim(),
+    section: String((item && item.section) || "CUSTOM").trim().toUpperCase(),
+    amount: Number((item && item.amount) || 0),
+    enabled: item && item.enabled !== undefined ? Boolean(item.enabled) : true
+  };
+  cfg.customItems.push(entry);
+  return saveCarbonReportMatrixConfig(cfg);
+}
+
+function addCarbonZReportCategory(cat) {
+  const cfg = getCarbonReportMatrixConfig();
+  const token = String((cat && (cat.matchToken || cat.category || cat.name)) || "").trim().toUpperCase();
+  const label = String((cat && (cat.label || cat.name || cat.matchToken)) || "Custom Category").trim();
+  const entry = {
+    id: "cat_" + Date.now(),
+    label,
+    matchToken: token,
+    section: String((cat && cat.section) || "CATEGORIES").trim().toUpperCase(),
+    enabled: cat && cat.enabled !== undefined ? Boolean(cat.enabled) : true
+  };
+  cfg.customCategories.push(entry);
+  return saveCarbonReportMatrixConfig(cfg);
+}
+
+function upsertCarbonReportMatrixRow(row) {
+  const cfg = getCarbonReportMatrixConfig();
+  const key = String((row && row.key) || ("custom_" + Date.now())).trim();
+  const existingIdx = cfg.matrixRows.findIndex((r) => r.key === key);
+  const cleanRow = {
+    key,
+    label: String((row && row.label) || key).trim(),
+    section: String((row && row.section) || "CUSTOM").trim().toUpperCase(),
+    value: row && row.value !== undefined ? Number(row.value) : undefined,
+    enabled: row && row.enabled !== undefined ? Boolean(row.enabled) : true
+  };
+  if (existingIdx >= 0) {
+    cfg.matrixRows[existingIdx] = Object.assign({}, cfg.matrixRows[existingIdx], cleanRow);
+  } else {
+    cfg.matrixRows.push(cleanRow);
+  }
+  return saveCarbonReportMatrixConfig(cfg);
+}
+
+window.canEditCarbonReportMatrix = canEditCarbonReportMatrix;
+window.getCarbonReportMatrixConfig = getCarbonReportMatrixConfig;
+window.saveCarbonReportMatrixConfig = saveCarbonReportMatrixConfig;
+window.addCarbonZReportItem = addCarbonZReportItem;
+window.addCarbonZReportCategory = addCarbonZReportCategory;
+window.upsertCarbonReportMatrixRow = upsertCarbonReportMatrixRow;
+
 
 window.openCashExpenseModal = openCashExpenseModal;
 window.closeCashExpenseModal = closeCashExpenseModal;
@@ -10731,6 +10854,67 @@ async function printShiftCashOutThermalReport() {
 
       const totalRevenue = Number((netSales + taxCollected + gratuityTotal + serviceFeesTotal + paidIns).toFixed(2));
       const cashDueToHouse = Number((cashCollected + paidIns - paidOuts).toFixed(2));
+
+  const _matrixCfg = getCarbonReportMatrixConfig();
+  const _customCatTotals = {};
+  (_matrixCfg.customCategories || []).forEach(function(c) {
+    if (c && c.enabled !== false) _customCatTotals[c.id] = 0;
+  });
+  if (Array.isArray(closedMine) && (_matrixCfg.customCategories || []).length) {
+    closedMine.forEach(function(o) {
+      const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
+      items.forEach(function(it) {
+        const amt = Number(it.price || 0) * Number(it.qty || 1);
+        const hay = (String(it.category || "") + " " + String(it.name || "")).toUpperCase();
+        (_matrixCfg.customCategories || []).forEach(function(c) {
+          if (c && c.enabled !== false && c.matchToken && hay.indexOf(String(c.matchToken).toUpperCase()) !== -1) {
+            _customCatTotals[c.id] = (_customCatTotals[c.id] || 0) + amt;
+          }
+        });
+      });
+    });
+  }
+  const _metricMap = {
+    total_revenue: totalRevenue,
+    gross_sales: grossSales,
+    net_sales: netSales,
+    tax_collected: taxCollected,
+    gratuity_total: gratuityTotal,
+    service_fee_total: serviceFeeTotal,
+    closed_checks: Array.isArray(closedMine) ? closedMine.length : 0,
+    guest_count: guestCount,
+    comps_total: compsTotal,
+    voids_total: voidsTotal,
+    no_sales_count: noSalesCount,
+    paid_ins: paidIns,
+    paid_outs: paidOuts,
+    cash_collected: cashCollected,
+    credit_cards_collected: creditCardsCollected,
+    cc_tips_entered: ccTipsEntered,
+    cash_due_to_house: cashDueToHouse
+  };
+  const _matrixRowsHtml = (_matrixCfg.matrixRows || [])
+    .filter(function(r) { return r && r.enabled !== false; })
+    .map(function(r) {
+      const val = r.value !== undefined ? Number(r.value) : _metricMap[r.key];
+      const formatted = r.key === "closed_checks" || r.key === "guest_count" || r.key === "no_sales_count"
+        ? String(val !== undefined ? val : 0)
+        : fmt(val !== undefined ? val : 0);
+      return '<div class="zt-row"><span>' + escHtml(r.label) + ':</span><span>' + formatted + '</span></div>';
+    })
+    .join("");
+  const _customItemsHtml = (_matrixCfg.customItems || [])
+    .filter(function(i) { return i && i.enabled !== false; })
+    .map(function(i) {
+      return '<div class="zt-row"><span>' + escHtml(i.label) + ':</span><span>' + fmt(Number(i.amount || 0)) + '</span></div>';
+    })
+    .join("");
+  const _customCatsHtml = (_matrixCfg.customCategories || [])
+    .filter(function(c) { return c && c.enabled !== false; })
+    .map(function(c) {
+      return '<div class="zt-row"><span>' + escHtml(c.label) + ':</span><span>' + fmt(Number(_customCatTotals[c.id] || 0)) + '</span></div>';
+    })
+    .join("");
 
       const root = document.getElementById("thermal-ztape-print-root");
       if (!root) return;
