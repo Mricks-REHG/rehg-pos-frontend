@@ -2588,34 +2588,46 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
     }, 1000);
 
   async function dispatchWebhookIfConfigured(payloadObj) {
-  const isHttpUrl = (val) => typeof val === "string" && /^https?:\/\//i.test(val.trim());
-  const hooks = [];
-  if (venueAlertSettings) {
-    const primaryHook = (venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url || "").trim();
-    if (isHttpUrl(primaryHook)) {
-      hooks.push(primaryHook);
-    }
-    const relayUrl = (venueAlertSettings.gas_relay_url || "").trim();
-    if (isHttpUrl(relayUrl) && !hooks.includes(relayUrl)) {
-      hooks.push(relayUrl);
-    }
-  }
-  if (!hooks.length) return false;
-  let okAny = false;
-  for (const h of hooks) {
+  const isHttpUrl = (val) => {
+    if (typeof val !== "string") return false;
+    const s = val.trim();
+    if (!/^https?:\/\//i.test(s)) return false;
     try {
-      await fetch(h, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadObj)
-      });
-      okAny = true;
+      const u = new URL(s);
+      return u.protocol === "https:" || u.protocol === "http:";
     } catch (e) {
-      console.warn("Relay dispatch warning:", e);
+      return false;
+    }
+  };
+  const hooks = [];
+  if (typeof venueAlertSettings !== "undefined" && venueAlertSettings) {
+    const candidates = [
+      venueAlertSettings.sms_webhook_url,
+      venueAlertSettings.webhook_url,
+      venueAlertSettings.gas_relay_url,
+      venueAlertSettings.report_webhook_url
+    ];
+    candidates.forEach((rawUrl) => {
+      const clean = String(rawUrl || "").trim();
+      if (isHttpUrl(clean) && !hooks.includes(clean)) {
+        hooks.push(clean);
+      }
+    });
+  }
+  const results = [];
+  for (const url of hooks) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payloadObj || {})
+      });
+      results.push({ url, ok: res.ok, status: res.status });
+    } catch (err) {
+      results.push({ url, ok: false, error: String((err && err.message) || err) });
     }
   }
-  return okAny;
+  return results;
 }
 
     async function initCarbonOS() {
@@ -7346,6 +7358,24 @@ window.getCarbonReportEmailConfig = getCarbonReportEmailConfig;
 window.setCarbonReportEmailConfig = setCarbonReportEmailConfig;
 window.sendCarbonReportEmail = sendCarbonReportEmail;
 
+function sanitizeCarbonOrderPatch(patchObj) {
+  const allowedKeys = new Set([
+    "status", "payment_method", "subtotal", "gross_subtotal", "total_retail",
+    "discount_amount", "tax", "tax_amount", "cc_tip", "tip_amount",
+    "auto_grat", "service_fee", "total_amount", "guest_count_stated",
+    "guest_count", "split_payments", "items", "closed_at", "updated_at", "notes"
+  ]);
+  const clean = {};
+  if (!patchObj || typeof patchObj !== "object") return clean;
+  Object.keys(patchObj).forEach((k) => {
+    if (!allowedKeys.has(k)) return;
+    const v = patchObj[k];
+    if (v !== undefined) clean[k] = v;
+  });
+  return clean;
+}
+window.sanitizeCarbonOrderPatch = sanitizeCarbonOrderPatch;
+
 function canEditCarbonReportMatrix() {
   if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) return true;
   if (typeof currentUser !== "undefined" && currentUser && typeof getNormalizedRole === "function") {
@@ -9544,6 +9574,29 @@ function hydrateVenueScreenSaver() {
           console.warn("Edge function pos-alert-dispatch note:", fnErr);
         }
         await dispatchWebhookIfConfigured(pulsePayload);
+  if (typeof sendCarbonReportEmail === "function") {
+    const _zRecipients = Array.isArray(recipientsList) ? recipientsList : [];
+    const _zText = [
+      "REHG CARBON NIGHTLY Z-TAPE (" + String(s.business_date || "") + ")",
+      "Closed By: " + String((sealer && sealer.full_name) || "Staff"),
+      "Gross Sales: " + fmt(s.gross_sales),
+      "Net Sales: " + fmt(s.net_sales),
+      "Tax Collected: " + fmt(s.tax_collected),
+      "Auto-Grat: " + fmt(s.auto_grat_total),
+      "CC Tips: " + fmt(s.cc_tips_total),
+      "Cash Due: " + fmt(s.expected_cash_due),
+      "Prime Cost %: " + Number(s.prime_cost_pct || 0).toFixed(1) + "%",
+      "Open Tabs: " + Number(s.open_tabs_count || 0),
+      "No Sales: " + Number(s.no_sale_count || 0),
+      notesVal.trim() ? ("Notes: " + notesVal.trim()) : ""
+    ].filter(Boolean).join("\n");
+    await sendCarbonReportEmail({
+      recipients: _zRecipients,
+      subject: "REHG Carbon Nightly Z-Tape - " + String(s.business_date || ""),
+      textBody: _zText,
+      summary: Object.assign({}, pulsePayload, eodRow)
+    });
+  }
 
         shiftNoSaleCount = 0;
         localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, "0");
