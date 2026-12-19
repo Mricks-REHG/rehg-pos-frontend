@@ -750,3 +750,628 @@ function freezeScreenLock() {
       if (String(terminalStationId || "").toUpperCase().indexOf("KDS") !== -1) {
         switchTab("kds");
       }
+   const tier = getNormalizedRole(user);
+      const tierUpper = tier.toUpperCase();
+      document.getElementById("staff-name-display").textContent = user.full_name;
+      document.getElementById("staff-role-display").textContent = tier + (user.custom_title ? " • " + user.custom_title : "");
+
+      ["tab-terminal", "tab-kds", "tab-loader", "tab-engines", "mode-ownerskin"].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      });
+            if (projected > cap) {
+          const isOwnerNow = currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER";
+          if (!isOwnerNow) {
+            const ovPin = prompt(
+              "🛑 MONTHLY ALLOWANCE EXCEEDED (" + acct.client_name + ")\n" +
+              "Remaining Cap: " + fmt(Math.max(0, cap - spent)) + " | Check Total: " + fmt(totals.total) + "\n\n" +
+              "Enter Owner 4-Digit PIN (or Master 2424) to override monthly cap:"
+            );
+            if (ovPin === null) return;
+            const okOwner = String(ovPin).trim() === "2424" || staffList.some(function(s) {
+              return String(s.pin_code) === String(ovPin).trim() && getNormalizedRole(s).toUpperCase() === "OWNER";
+            });
+            if (!okOwner) return showCarbonToast("🔒 Charge blocked: Exceeds monthly House Account cap.", "error");
+          }
+        }
+
+      const res = await safeInsertWithColumnFallback("timeclock_shifts", {
+        venue_id: VENUE_ID,
+        staff_id: currentUser.id,
+        staff_name: currentUser.full_name,
+        role_tier: getNormalizedRole(currentUser),
+        staff_role: getNormalizedRole(currentUser),
+        pin_code: String(currentUser.pin_code || ""),
+        station_id: terminalStationId,
+        hourly_rate: Number(currentUser.hourly_rate || 0),
+        clock_in: new Date().toISOString(),
+        status: "ACTIVE"
+      });
+  let approverName = typeof currentUser !== "undefined" && currentUser && currentUser.full_name ? currentUser.full_name : "Staff";
+  let approverTier = typeof currentUser !== "undefined" && currentUser && typeof getNormalizedRole === "function"
+    ? getNormalizedRole(currentUser)
+    : "Staff";
+    if (mgr) {
+      approverName = mgr.full_name;
+      approverTier = typeof getNormalizedRole === "function" ? getNormalizedRole(mgr) : (mgr.role_tier || "Manager");
+    }
+  }
+                            function canEditCarbonReportMatrix() {
+  if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) return true;
+  if (typeof currentUser !== "undefined" && currentUser && typeof getNormalizedRole === "function") {
+    const r = String(getNormalizedRole(currentUser) || "").toUpperCase();
+    if (r === "OWNER" || r === "INSTALLER") return true;
+  }
+  return false;
+}
+    const _slice1OrigIsMgmt = isCurrentUserMgmt;
+    isCurrentUserMgmt = function() {
+      if (isInstallerSessionActive) return true;
+      if (!currentUser) return false;
+      return getNormalizedRole(currentUser).toUpperCase() === "INSTALLER" || _slice1OrigIsMgmt();
+    };
+                                canViewKdsTab = function() {
+      const stU = String(terminalStationId || "").toUpperCase();
+      if (stU.indexOf("KDS") !== -1) return true;
+      if (isInstallerSessionActive) return true;
+      if (currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER") return true;
+      return false;
+    };
+  async function createAndSwitchClientVenue() {
+      if (!isInstallerSessionActive && !(currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER")) return;
+      const rawSlug = String((document.getElementById("inst-new-slug") || {}).value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_");
+      const rawName = String((document.getElementById("inst-new-name") || {}).value || "").trim();
+      if (!rawSlug || !rawName) return showCarbonToast("Enter both New Client Slug and Display Name.", "warn");
+
+      const existingRes = await db.from("venues").select("*").eq("slug", rawSlug).maybeSingle();
+      let vRow = existingRes && existingRes.data ? existingRes.data : null;
+      if (!vRow) {
+        const ins = await safeInsertWithColumnFallback("venues", {
+          name: rawName,
+          slug: rawSlug,
+          daily_special_text: "Welcome to " + rawName,
+          eod_purge_time: "05:00",
+          floor_layout: DEFAULT_FLOOR_SECTIONS,
+          is_active: true
+        });
+        if (ins && ins.error) return showCarbonToast("Venue create error: " + ins.error.message, "error");
+        vRow = ins && ins.data ? ins.data : null;
+      }
+      if (vRow && vRow.id) {
+        localStorage.setItem("carbon_pos_venue_uuid_" + rawSlug, vRow.id);
+        await db.from("venue_entitlements").upsert({ venue_id: vRow.id, ingestion_source: "CARBON_POS_LIVE" }, { onConflict: "venue_id" });
+      }
+      localStorage.setItem("carbon_pos_venue_code", rawSlug);
+      window.location.search = "?v=" + encodeURIComponent(rawSlug);
+    }
+ async function saveInstallerVenueStudio() {
+      if (!isInstallerSessionActive && !(currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER")) {
+        return showCarbonToast("🔒 Installer (1985) or Owner PIN required.", "error");
+      }
+      const vName = String((document.getElementById("inst-venue-name") || {}).value || "").trim() || VENUE_CODE;
+      const purgeHm = String((document.getElementById("inst-purge-time") || {}).value || "05:00").slice(0, 5);
+      const barTgt = parseFloat((document.getElementById("inst-bar-target") || {}).value || "14") || 14;
+      const foodTgt = parseFloat((document.getElementById("inst-food-target") || {}).value || "22") || 22;
+      const rawFloor = String((document.getElementById("inst-floor-lines") || {}).value || "").trim();
+
+      const parsedFloor = rawFloor.split(/\r?\n/).map(function(line) {
+        const parts = line.split("|");
+        if (parts.length < 2) return null;
+        const zone = parts[0].trim();
+        const seats = parts.slice(1).join("|").split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+        return (zone && seats.length) ? { zone: zone, seats: seats } : null;
+      }).filter(Boolean);
+
+      const nextLayout = parsedFloor.length ? parsedFloor : DEFAULT_FLOOR_SECTIONS;
+      localStorage.setItem("carbon_eod_purge_" + VENUE_CODE, purgeHm);
+
+      await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+        name: vName,
+        logo_url: logoUrl,
+        screensaver_url: logoUrl,
+        eod_purge_time: purgeHm,
+        target_pour_cost_pct: barTgt,
+        target_food_cost_pct: foodTgt,
+        floor_layout: nextLayout,
+        updated_at: new Date().toISOString()
+      });
+       function canRunSlice1Wipe() {
+      if (isInstallerSessionActive) return true;
+      if (currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER") return true;
+      if (reportsUnlockedApprover && getNormalizedRole(reportsUnlockedApprover).toUpperCase() === "OWNER") return true;
+      return false;
+    }
+  const _cp2OrigSetStation = setTerminalStationId;
+    setTerminalStationId = function(val) {
+      if (currentUser && !isCurrentUserMgmt() && !isInstallerSessionActive) {
+        const sel = document.getElementById("terminal-station-select");
+        if (sel) sel.value = terminalStationId;
+        pendingStationTargetVal = val;
+        openExecutivePinModal(
+          "CHANGE_STATION",
+          "Terminal Station Lock",
+          "🔒 Manager / Installer PIN Required",
+          "Frontline staff cannot switch terminal well or KDS display bindings. Enter Manager, Owner, or Installer PIN."
+        );
+        return;
+      }
+      _cp2OrigSetStation(val);
+      syncKdsTabVisibility();
+      if (String(val || "").toUpperCase().indexOf("KDS") !== -1 && currentUser) {
+        switchTab("kds");
+      }
+    };
+       async function promptNewMenuSubgroup(catSelectId, subSelectId) {
+      if (!isCurrentUserMgmt()) return showCarbonToast("🔒 Manager / Owner / Installer required.", "error");
+      const raw = prompt("Enter new Menu Sub-Group name (e.g. APPS, DESSERTS, HOOKAH, MOCKTAILS):");
+      if (!raw || !raw.trim()) return;
+      const clean = raw.trim().toUpperCase();
+      const catEl = document.getElementById(catSelectId);
+      const parentDept = (catEl && (catEl.value === "FOOD" || catEl.value === "KITCHEN")) ? "KITCHEN" : (catEl && catEl.value === "NA_BEV" ? "NA_BEV" : "BAR");
+      await createMenuSubgroup(clean, parentDept);
+      syncSubCatOptionsForForm("add-item-cat", "add-item-subcat", clean);
+      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat", clean);
+      renderSubCategoryPills();
+    }
+    const _cp2OrigRenderGrid = renderMenuGrid;
+    renderMenuGrid = function() {
+      _cp2OrigRenderGrid();
+      const grid = document.getElementById("menu-grid");
+      if (!grid || activeMenuCategory === "FLOOR_MAP") return;
+      if (isCurrentUserMgmt() || isInstallerSessionActive) {
+        const addTile = document.createElement("button");
+        addTile.type = "button";
+        addTile.onclick = function() {
+          switchTab("loader");
+          const inp = document.getElementById("add-item-name");
+          if (inp) { inp.scrollIntoView({ behavior: "smooth", block: "center" }); inp.focus(); }
+        };
+        addTile.className = "p-4 rounded-xl bg-emerald-950/25 hover:bg-emerald-900/30 border border-dashed border-emerald-500/50 text-left transition flex flex-col justify-between";
+        addTile.innerHTML = '<div><div class="text-[10px] font-black uppercase text-emerald-400">MANAGER / INSTALLER</div>' +
+          '<div class="text-sm font-black text-white mt-1">➕ Add Menu Button</div></div>' +
+          '<div class="mt-3 text-[11px] font-bold text-slate-400">Open Quick-Add & Sub-Groups →</div>';
+        grid.appendChild(addTile);
+      }
+    };
+      if (currentUser && isCurrentUserMgmt()) {
+        const goUpgrade = confirm(
+          "🔒 INTERNAL TEAM COMM HUB & SHIFT PUSH (UPGRADE)\n\n" +
+          "Real-time terminal-to-MOD messaging, Barback well paging, KDS alerts & clocked-in phone push notifications are not active on this venue plan.\n\n" +
+          "Open the Carbon Upgrade Checkout page now?"
+        );
+        if (goUpgrade) {
+          window.open(formatStripeUrlWithRef(EXTENSION_STRIPE_LINKS.PORTAL), "_blank");
+        }
+        return;
+      }
+      showCarbonToast("🔒 Team Communication Hub is an upgrade and is not enabled for this venue.", "warn");
+    }
+                             if (isCurrentUserMgmt()) {
+        document.getElementById("tab-loader").classList.remove("hidden");
+        document.getElementById("tab-engines").classList.remove("hidden");
+      }
+      if (tierUpper === "OWNER") {
+        document.getElementById("mode-ownerskin").classList.remove("hidden");
+      }
+
+      if (!fastResume) {
+        if (tierUpper === "SERVER" || tierUpper.indexOf("BOTTLE") !== -1) {
+          setServiceMode("TABLE_SERVICE");
+          badge.textContent = "TABLE SERVICE UI";
+        } else {
+          setServiceMode("FAST_BAR");
+          badge.textContent = tierUpper === "OWNER" ? "OWNER FULL-BOAT ACCESS" : "CARBON SPEED TERMINAL";
+        }
+      }
+                             async function saveVenueAlertSettings() {
+      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager required.", "error");
+      const webhookVal = document.getElementById("alert-webhook").value.trim();
+      const gasRelayVal = (document.getElementById("alert-gas-relay") || {}).value || "";
+      const modPhonesVal = document.getElementById("alert-mod-phone").value.trim();
+      const ownerPhoneVal = document.getElementById("alert-phones").value.trim();
+      const emailsVal = document.getElementById("alert-emails").value.trim();
+      const payload = {
+        venue_id: VENUE_ID,
+        hourly_pulse_enabled: document.getElementById("alert-pulse-enabled").checked,
+        active_window_start: document.getElementById("alert-win-start").value + ":00",
+        active_window_end: document.getElementById("alert-win-end").value + ":00",
+        single_override_limit: parseFloat(document.getElementById("alert-single-limit").value || "50") || 50,
+        shift_override_ceiling: parseFloat(document.getElementById("alert-shift-ceiling").value || "250") || 250,
+        alert_channel: document.getElementById("alert-channel").value,
+        mod_phone: modPhonesVal,
+        mod_phone_numbers: modPhonesVal,
+        barback_phone: document.getElementById("alert-barback-phone").value.trim(),
+        owner_phone: ownerPhoneVal,
+        recipient_phones: ownerPhoneVal,
+        recipient_emails: emailsVal,
+        z_report_emails: emailsVal,
+        sms_webhook_url: webhookVal,
+        webhook_url: webhookVal,
+        gas_relay_url: gasRelayVal.trim(),
+        payment_gateway_mode: document.getElementById("cfg-payment-gateway-mode").value,
+        stripe_publishable_key: document.getElementById("cfg-stripe-pub-key").value.trim(),
+        custom_bank_gateway_url: document.getElementById("cfg-custom-bank-url").value.trim(),
+        custom_merchant_terminal_id: document.getElementById("cfg-custom-terminal-id").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await db.from("venue_alert_settings").upsert(payload, { onConflict: "venue_id" }).select().maybeSingle();
+      if (error) {
+        await safeUpdateWithColumnFallback("venue_alert_settings", "venue_id", VENUE_ID, payload);
+      } else if (data) {
+        venueAlertSettings = data;
+      }
+      venueAlertSettings = Object.assign({}, venueAlertSettings || {}, payload);
+      syncZReportRecipientsFromSettings();
+      showCarbonToast("✅ Shift SMS phones, GAS Relay, Z-Report Emails & Gateway saved!", "ok");
+    }
+                            
+      if (activeClosedChecksTab === "VAULT") {
+        const authed = Boolean(
+          (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) ||
+          reportsUnlockedApprover ||
+          (currentUser && isUserReportsAuthorized(currentUser))
+        );
+        if (!authed) {
+          openExecutivePinModal(
+            "CHARGEBACK_VAULT",
+            "Chargeback & Check Vault",
+            "🔒 Executive PIN Required",
+            "Enter a Manager, Admin, Owner, or Installer PIN to view historical checks & chargebacks."
+          );
+          return;
+        }
+        loadHistoricalChargebackVault();
+      } else {
+        filterAndRenderClosedChecks();
+      }
+    }
+                  
+    const _cp2OrigConfirmGate = confirmReportsPinGate;
+    confirmReportsPinGate = function() {
+      const target = pendingExecGateTarget;
+      const pinVal = String((document.getElementById("reports-gate-pin-input") || {}).value || "").trim();
+      if (target === "STAFF_SHIFT_CASHOUT" || target === "CHANGE_STATION") {
+        const okExec = pinVal === "2424" || pinVal === "1985" || staffList.some(function(s) {
+          return String(s.pin_code) === pinVal && s.is_active !== false && s.active !== false && isUserReportsAuthorized(s);
+        });
+        if (!okExec) {
+          document.getElementById("reports-gate-pin-error").classList.remove("hidden");
+          return showCarbonToast("🔒 Manager, Owner, or Installer PIN required.", "error");
+        }
+           // =========================================================================
+    // ON-SCREEN CARBON TOUCH POP-UP KEYBOARD CONTROLLER & OS BOOTSTRAP
+    // =========================================================================
+    let activeTouchInputEl = null;
+    let touchShiftUpper = false;
+
+    function updateTouchKbButtonLabel() {
+      const btn = document.getElementById("touch-kb-toggle");
+      if (!btn) return;
+      btn.textContent = touchKeyboardEnabled ? "⌨️ Touch KB: ON" : "⌨️ Touch KB: OFF";
+      btn.className = touchKeyboardEnabled
+        ? "px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-emerald-300 border border-emerald-500/40 hover:border-emerald-400 transition"
+        : "px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-slate-500 border border-slate-700 transition";
+    }
+
+    function toggleTouchKeyboardMode() {
+      touchKeyboardEnabled = !touchKeyboardEnabled;
+      localStorage.setItem("carbon_touch_kb", touchKeyboardEnabled ? "ON" : "OFF");
+      updateTouchKbButtonLabel();
+      if (!touchKeyboardEnabled) closeTouchKeyboard();
+    }
+
+    function renderTouchKeyboardKeys(isNumericOnly) {
+      const wrap = document.getElementById("touch-kb-keys");
+      if (!wrap) return;
+
+      if (isNumericOnly) {
+        const numRows = [["7", "8", "9"], ["4", "5", "6"], ["1", "2", "3"], [".", "0", "⌫"]];
+        wrap.innerHTML = '<div class="max-w-xs mx-auto grid grid-cols-3 gap-1.5">' +
+          numRows.flat().map(function(k) {
+            return '<button type="button" onmousedown="event.preventDefault();tapTouchKey(\'' + k + '\')" class="touch-key py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-base font-black text-white">' + k + '</button>';
+          }).join("") +
+          '<button type="button" onmousedown="event.preventDefault();tapTouchKey(\'CLR\')" class="col-span-3 touch-key py-2 rounded-xl bg-rose-950/60 border border-rose-700/50 text-xs font-bold text-rose-300 uppercase">Clear Field</button>' +
+        '</div>';
+        return;
+      }
+
+      const rows = [
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", ":", "@"],
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l", ","],
+        ["⇧", "z", "x", "c", "v", "b", "n", "m", "-", "/", "⌫"]
+      ];
+
+      wrap.innerHTML = rows.map(function(row) {
+        return '<div class="flex justify-center gap-1 sm:gap-1.5">' +
+          row.map(function(k) {
+            const disp = (k.length === 1 && /[a-z]/.test(k) && touchShiftUpper) ? k.toUpperCase() : k;
+            const wide = (k === "⇧" || k === "⌫") ? "px-3.5 bg-slate-800" : "flex-1 max-w-[64px] bg-slate-900";
+            return '<button type="button" onmousedown="event.preventDefault();tapTouchKey(\'' + disp.replace(/'/g, "\\'") + '\')" class="touch-key py-2.5 rounded-lg hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-bold text-white ' + wide + '">' + disp + '</button>';
+          }).join("") +
+        '</div>';
+      }).join("") +
+      '<div class="flex justify-center gap-1.5 pt-0.5">' +
+        '<button type="button" onmousedown="event.preventDefault();tapTouchKey(\'CLR\')" class="touch-key px-4 py-2 rounded-lg bg-rose-950/60 border border-rose-700/50 text-xs font-bold text-rose-300">CLR</button>' +
+        '<button type="button" onmousedown="event.preventDefault();tapTouchKey(\'SPACE\')" class="touch-key flex-1 max-w-md py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300">SPACE</button>' +
+        '<button type="button" onmousedown="event.preventDefault();tapTouchKey(\'ENTER\')" class="touch-key px-5 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-black uppercase">Enter ↵</button>' +
+      '</div>';
+    }
+
+    function tapTouchKey(key) {
+      if (!activeTouchInputEl) return;
+      if (key === "⇧") {
+        touchShiftUpper = !touchShiftUpper;
+        renderTouchKeyboardKeys(false);
+        return;
+      }
+      let cur = String(activeTouchInputEl.value || "");
+      if (key === "⌫") cur = cur.slice(0, -1);
+      else if (key === "CLR") cur = "";
+      else if (key === "SPACE") cur += " ";
+      else if (key === "ENTER") {
+        if (activeTouchInputEl.tagName === "TEXTAREA") cur += "\n";
+        else { closeTouchKeyboard(); return; }
+      } else {
+        const maxL = activeTouchInputEl.maxLength;
+        if (maxL > 0 && cur.length >= maxL) return;
+        cur += key;
+      }
+      activeTouchInputEl.value = cur;
+      document.getElementById("touch-kb-mirror").value = activeTouchInputEl.type === "password" ? "•".repeat(cur.length) : cur;
+      activeTouchInputEl.dispatchEvent(new Event("input", { bubbles: true }));
+      activeTouchInputEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function closeTouchKeyboard() {
+      activeTouchInputEl = null;
+      document.getElementById("carbon-touch-keyboard").classList.add("hidden");
+    }
+
+    document.addEventListener("focusin", function(e) {
+      if (!touchKeyboardEnabled) return;
+      const t = e.target;
+      if (!t || (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA")) return;
+      if (t.readOnly || t.disabled || t.classList.contains("no-touch-kb")) return;
+      if (t.type === "file" || t.type === "checkbox" || t.type === "radio" || t.type === "hidden" || t.type === "time" || t.type === "date") return;
+      if (t.id === "touch-kb-mirror") return;
+
+      activeTouchInputEl = t;
+      const isNum = t.type === "number" || t.id === "add-staff-pin" || t.id === "edit-staff-pin" || t.id === "override-pin-input" || t.id === "reports-gate-pin-input" || t.id === "no-sale-pin" || t.id === "cc-manual-cvv";
+      document.getElementById("touch-kb-field-label").textContent = t.placeholder || t.id || "Input";
+      const cur = String(t.value || "");
+      document.getElementById("touch-kb-mirror").value = t.type === "password" ? "•".repeat(cur.length) : cur;
+      renderTouchKeyboardKeys(isNum);
+      document.getElementById("carbon-touch-keyboard").classList.remove("hidden");
+    });
+ <!-- DELIVERY STREAM, PAGING CONTROLS, IDLE TIMER, TRUE LOCK VS. LOG OUT & DB STATUS -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="openDeliveryStreamModal()" id="delivery-stream-btn" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-orange-500/15 text-orange-300 border border-orange-500/40 hover:bg-orange-500/25 transition">
+        🛵 Delivery Stream <span id="delivery-live-badge" class="ml-1 px-1.5 py-0.5 rounded bg-orange-500 text-slate-950 text-[10px] font-black">0</span>
+      </button>
+      <button onclick="openBarbackPageModal()" id="page-barback-btn" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-300 border border-sky-500/40 hover:bg-sky-500/25 transition">
+        🧊 Page Barback / Supplies
+      </button>
+      <button onclick="openModPageModal()" id="page-mod-btn" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition">
+        📟 Page MOD
+      </button>
+      <button onclick="toggleTouchKeyboardMode()" id="touch-kb-toggle" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-emerald-300 border border-emerald-500/40 hover:border-emerald-400 transition" title="Toggle On-Screen Touch Pop-Up Keyboard">
+        ⌨️ Touch KB: ON
+      </button>
+
+      <div id="active-staff-pill" class="hidden items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg">
+        <div class="text-right">
+          <div id="staff-name-display" class="text-xs font-bold text-white">--</div>
+          <div class="flex items-center justify-end gap-1.5">
+            <span id="staff-role-display" class="text-[10px] font-semibold text-emerald-400 uppercase">--</span>
+            <span id="idle-countdown-badge" class="text-[9px] font-mono text-slate-400">2:00</span>
+          </div>
+        </div>
+        <button onclick="freezeScreenLock()" class="ml-1.5 px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 text-[11px] font-bold" title="Freeze screen behind PIN while keeping unsent check items intact">
+          🔒 Lock
+        </button>
+        <button onclick="fullLogoutTerminal()" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 border border-rose-500/30 text-[11px] font-bold" title="Full register session exit">
+          🚪 Log Out
+        </button>
+      </div>
+
+      <div id="db-status-badge" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 border border-slate-700 text-slate-400">
+        ⏳ CONNECTING...
+      </div>
+    </div>
+  </header>
+            <!-- MODAL 8: ON-SCREEN CARBON TOUCH POP-UP QWERTY + NUMERIC KEYBOARD -->
+  <div id="carbon-touch-keyboard" class="hidden fixed inset-x-0 bottom-0 z-[120] bg-slate-950/98 border-t-2 border-emerald-500/60 p-3 shadow-[0_-20px_50px_rgba(0,0,0,0.9)] select-none">
+    <div class="max-w-4xl mx-auto space-y-2">
+      <div class="flex items-center justify-between gap-3 pb-1">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black text-[10px] uppercase">Carbon Touch Keyboard</span>
+          <span id="touch-kb-field-label" class="text-slate-400 font-mono text-[11px] truncate max-w-xs">Input</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="touch-kb-mirror" type="text" readonly class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1 text-xs font-mono text-white w-56 sm:w-72" />
+          <button onclick="closeTouchKeyboard()" class="px-3.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black text-xs uppercase">Done ✕</button>
+        </div>
+      </div>
+      <div id="touch-kb-keys" class="space-y-1.5"></div>
+    </div>
+  </div>
+             function syncSlice1ScopeUi() {
+      const scopeText = VENUE_CODE + " • " + VENUE_ID;
+      const lockScope = document.getElementById("lockscreen-venue-scope");
+      const cutVenue = document.getElementById("slice1-active-venue-id");
+      const lockBadge = document.getElementById("lockscreen-installer-badge");
+      const hdrBadge = document.getElementById("ui-mode-badge");
+      const modeBadge = document.getElementById("slice1-mode-badge");
+
+      if (lockScope) lockScope.textContent = scopeText;
+      if (cutVenue) cutVenue.textContent = scopeText;
+
+      const trainingFlag = Boolean(isInstallerSessionActive || (venueRecord && venueRecord.is_training));
+      if (lockBadge) lockBadge.classList.toggle("hidden", !isInstallerSessionActive);
+
+      if (isInstallerSessionActive && hdrBadge) {
+        hdrBadge.textContent = "INSTALLER MODE • " + VENUE_CODE;
+        hdrBadge.className = "ml-2 px-2.5 py-0.5 text-[10px] font-black uppercase rounded bg-amber-500/20 text-amber-300 border border-amber-500/60";
+      }
+      if (modeBadge) {
+        modeBadge.textContent = trainingFlag ? "INSTALLER / TRAINING MODE" : "LIVE MODE";
+        modeBadge.className = trainingFlag
+          ? "px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[10px] font-black uppercase"
+          : "px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase";
+      }
+    }
+           // --- CHECKPOINT 2 & 3 FINAL RELEASE: ROLE LOCKS, INSTALLER STUDIO (1985), INTERNAL COMM HUB, 2D VIP FLOOR PLAN & Z-TAPE RELAY ---
+    let pendingStationTargetVal = "";
+    let vipReservationsList = [];
+    let floorViewRenderMode = "AUTO";
+    let ringSyncDebounceTimer = null;
+
+    // 1. Fix 1985 Installer privilege leak & reset #ui-mode-badge cleanly on lockscreen
+    const _cp3OrigSyncSlice1Ui = syncSlice1ScopeUi;
+    syncSlice1ScopeUi = function() {
+      _cp3OrigSyncSlice1Ui();
+      const hdrBadge = document.getElementById("ui-mode-badge");
+      if (!isInstallerSessionActive && !currentUser && hdrBadge) {
+        hdrBadge.textContent = isScreenFrozenLock ? "FROZEN LOCK" : "LOCKED TERMINAL";
+        hdrBadge.className = "ml-2 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30";
+      }
+      syncInstallerStudioVisibility();
+    };
+
+    const _cp2OrigVerifyPin = verifyPin;
+    verifyPin = async function(pin) {
+      const cleanPin = String(pin || "").trim();
+      if (cleanPin !== "1985") {
+        isInstallerSessionActive = false;
+        activeTrainingSessionId = "";
+        syncSlice1ScopeUi();
+      }
+     
+
+    const _cp2OrigFullLogout = fullLogoutTerminal;
+    fullLogoutTerminal = function(skipConfirm) {
+      isInstallerSessionActive = false;
+      activeTrainingSessionId = "";
+      _cp2OrigFullLogout(skipConfirm);
+      syncSlice1ScopeUi();
+      applyDynamicVenueLogo();
+    };
+   
+
+    const _slice1OrigVerifyPin = verifyPin;
+    verifyPin = async function(pin) {
+      const cleanPin = String(pin || "").trim();
+      if (cleanPin === "1985") {
+        enteredPin = "";
+        updatePinDots();
+        isInstallerSessionActive = true;
+        activeTrainingSessionId = "TRN-" + VENUE_CODE + "-" + Date.now();
+        gatePendingUser = {
+          id: null,
+          full_name: "Installer (1985)",
+          role: "Installer",
+          role_tier: "Installer",
+          pin_code: "1985",
+          hourly_rate: 0
+        };
+        gatePendingShift = {
+          id: "INSTALLER-SHIFT",
+          clock_in: new Date().toISOString(),
+          status: "ACTIVE",
+          cc_tips: 0
+        };
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+          is_training: true,
+          training_session_id: activeTrainingSessionId,
+          updated_at: new Date().toISOString()
+        });
+
+      if (cleanPin === "2424") {
+        isInstallerSessionActive = false;
+        activeTrainingSessionId = "";
+      }
+      return await _slice1OrigVerifyPin(cleanPin);
+    };
+         function getSelectedWipeScopes() {
+      return [
+        "wipe-scope-orders",
+        "wipe-scope-shifts",
+        "wipe-scope-menu",
+        "wipe-scope-staff",
+        "wipe-scope-inv-audit",
+        "wipe-scope-chat"
+      ].map(function(id) {
+        const el = document.getElementById(id);
+        return (el && el.checked) ? el.value : null;
+      }).filter(Boolean);
+    }
+        
+
+    async function executeSelectedWipeAndReset() {
+      const scopes = getSelectedWipeScopes();
+      const goLive = Boolean((document.getElementById("wipe-switch-live-mode") || {}).checked);
+      await runSlice1WipeScopes(scopes, goLive);
+    }
+ async function runSlice1WipeScopes(scopes, switchToLive) {
+      if (!canRunSlice1Wipe()) {
+        return showCarbonToast("🔒 Wipe & Reset requires Installer PIN 1985 or Owner PIN.", "error");
+      }
+      if (!VENUE_ID) {
+        return showCarbonToast("Active venue_id scope missing.", "error");
+      }
+      const confirmEl = document.getElementById("wipe-reset-confirm-input");
+      const typed = String((confirmEl && confirmEl.value) || "").trim().toUpperCase();
+      if (typed !== "RESET") {
+        return showCarbonToast("Type RESET in the confirmation box first.", "warn");
+      }
+      if (!scopes || !scopes.length) {
+        return showCarbonToast("Select at least one data scope to wipe.", "warn");
+      }
+
+      const wipeTableForActiveVenue = async function(tbl) {
+        try {
+          const { error } = await db.from(tbl).delete().eq("venue_id", VENUE_ID);
+          if (error) console.warn("Wipe warning (" + tbl + "):", error.message);
+        } catch (_) {}
+      };
+        const allScopes = ["ORDERS_CHECKS", "SHIFTS", "MENU_MODS", "STAFF_SCHEDULES", "INV_REDBOOK_AUDIT", "MOD_CHAT_ALERTS"];
+      await runSlice1WipeScopes(allScopes, true);
+    }
+        <button type="button" onclick="executeSelectedWipeAndReset()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black uppercase">
+          🗑️ Wipe Selected Scopes
+        </button>
+           async function executeFullTrainingWipeAndGoLive() {
+      const confirmEl = document.getElementById("wipe-reset-confirm-input");
+      if (confirmEl && !String(confirmEl.value || "").trim()) {
+        confirmEl.value = "RESET";
+      }
+      <button type="button" onclick="executeFullTrainingWipeAndGoLive()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition">
+          🚀 Full Training Wipe & Go Live
+        </button>
+      </div>
+                <!-- DAILY SPECIAL, STATION WELL SELECTOR & 86 TICKER BAR -->
+  <div class="bg-gradient-to-r from-slate-900 via-emerald-950/30 to-slate-900 border-b border-slate-800 px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div class="flex items-center gap-3">
+      <span class="px-2 py-0.5 rounded bg-rehg-gold text-slate-950 font-black text-[10px] uppercase">Daily Special</span>
+      <span id="daily-special-banner" class="text-slate-200 font-medium">Loading venue special...</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-4">
+      <div class="flex items-center gap-1.5">
+        <span class="text-sky-400 font-bold uppercase text-[10px]">Terminal Well / Station:</span>
+        <select id="terminal-station-select" onchange="setTerminalStationId(this.value)" class="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-bold text-white">
+          <option value="MAIN_BAR_WELL_1">Main Bar Well #1</option>
+          <option value="MAIN_BAR_WELL_2">Main Bar Well #2</option>
+          <option value="SERVICE_VIP_WELL">Service & VIP Well</option>
+          <option value="FLOOR_POS_1">Floor Dining POS #1</option>
+          <option value="PATIO_BAR">Patio Express Bar</option>
+          <option value="KITCHEN_KDS_DISPLAY">🍳 Kitchen KDS Screen (BOH)</option>
+          <option value="SERVICE_BAR_KDS_DISPLAY">🍸 Service Bar KDS Screen</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-rose-400 font-bold uppercase text-[10px]">86'd Board:</span>
+        <span id="eighty-six-ticker" class="text-slate-400">All items in stock</span>
+      </div>
+    </div>
+  </div>
