@@ -1137,3 +1137,50 @@ div class="grid grid-cols-2 gap-2 pt-1">
       await hydrateInstallerStudioFields();
       syncInstallerStudioVisibility();
     }
+
+    function scrubLegacySampleUiHooks() {
+      const vendorBtns = document.querySelectorAll('button[onclick*="loadSampleVendorInvoice"]');
+      vendorBtns.forEach(function(btn) {
+        btn.textContent = "⬇️ Blank Invoice Header CSV";
+        btn.setAttribute("onclick", "downloadBlankCsvHeaderTemplate()");
+      });
+    }
+   function downloadBlankCsvHeaderTemplate() {
+      const headerOnly = "sku,item_description,pack_size,cases_qty,case_price\n";
+      const blob = new Blob([headerOnly], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "carbon_vendor_invoice_headers.csv";
+      link.click();
+    }
+  <button onclick="downloadBlankCsvHeaderTemplate()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-bold">
+          ⬇️ Blank Invoice Header CSV
+        </button>
+  // 8. COLIN'S PIN 1985 INSTALLER STUDIO (Venue Profile, Logo, EOD Purge Time, Entitlements & Floor Layout)
+    function syncInstallerStudioVisibility() {
+      const canSeeInstaller = Boolean(isInstallerSessionActive);
+      const studio = document.getElementById("carbon-installer-studio-card");
+      if (studio) studio.classList.toggle("hidden", !canSeeInstaller);
+      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
+      if (wipePanel) wipePanel.classList.toggle("hidden", !canSeeInstaller);
+    }
+
+    const _c4OrigRenderCartridges = renderModularCartridgeDock;
+    renderModularCartridgeDock = function(rollup, closedCount) {
+      _c4OrigRenderCartridges(rollup, closedCount);
+      syncCrossSuiteAndStripeAnchors();
+      syncInstallerStudioVisibility();
+    };
+   async function hydrateInstallerStudioFields() {
+      const picker = document.getElementById("inst-venue-picker");
+      if (picker) {
+        try {
+          const { data: vRows } = await db.from("venues").select("id,name,slug").order("created_at", { ascending: false }).limit(100);
+          const list = vRows || [];
+          picker.innerHTML = list.map(function(v) {
+            const code = String(v.slug || v.name || v.id).toUpperCase();
+            const sel = String(v.id) === String(VENUE_ID) ? " selected" : "";
+            return '<option value="' + escHtml(code) + '" data-uuid="' + escHtml(v.id) + '"' + sel + '>' + escHtml(v.name || code) + " (" + escHtml(code) + ")</option>";
+          }).join("") || ('<option value="' + escHtml(VENUE_CODE) + '">' + escHtml(VENUE_CODE) + '</option>');
+        } catch (_) {}
+      }
