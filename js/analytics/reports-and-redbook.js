@@ -1,1 +1,1017 @@
+ // =========================================================================
+    // 3-LAYER EXECUTIVE REPORTING, HOURLY SALES VS. LABOR, MPLH & Z-TAPE ENGINE
+    // =========================================================================
+    function toLocalIsoDateStr(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return y + "-" + m + "-" + day;
+    }
 
+    function computeReportDateBounds(preset) {
+      const now = new Date();
+      let start = new Date(now);
+      let end = new Date(now);
+      let label = "Today (Live Shift)";
+
+      if (preset === "TODAY") {
+        if (now.getHours() < 5) start.setDate(start.getDate() - 1);
+        start.setHours(5, 0, 0, 0);
+        end = new Date(start.getTime() + 24 * 3600000 - 1);
+        label = "Today (Live Shift)";
+      } else if (preset === "YESTERDAY") {
+        if (now.getHours() < 5) start.setDate(start.getDate() - 2);
+        else start.setDate(start.getDate() - 1);
+        start.setHours(5, 0, 0, 0);
+        end = new Date(start.getTime() + 24 * 3600000 - 1);
+        label = "Yesterday";
+      } else if (preset === "WTD") {
+        const dayOfWeek = now.getDay();
+        const diffToMon = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
+        start.setDate(now.getDate() + diffToMon);
+        start.setHours(0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
+        label = "Week-to-Date";
+      } else if (preset === "MTD") {
+        start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
+        label = "Month-to-Date";
+      }
+      return { start: start, end: end, label: label };
+    }
+
+    function setReportDatePreset(preset) {
+      activeReportPreset = preset;
+      ["TODAY", "YESTERDAY", "WTD", "MTD", "CUSTOM"].forEach(function(p) {
+        const b = document.getElementById("rpt-preset-" + p);
+        if (!b) return;
+        if (p === preset) {
+          b.className = "px-3 py-1.5 rounded-xl font-black bg-emerald-500 text-slate-950 transition";
+        } else if (p === "CUSTOM") {
+          b.className = "px-3 py-1.5 rounded-xl font-bold bg-slate-900 text-amber-300 border border-amber-500/40 hover:border-amber-400 transition";
+        } else {
+          b.className = "px-3 py-1.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition";
+        }
+      });
+
+      const customWrap = document.getElementById("rpt-custom-date-wrap");
+      if (preset === "CUSTOM") {
+        customWrap.classList.remove("hidden");
+        customWrap.classList.add("flex");
+        const sInp = document.getElementById("rpt-date-start");
+        const eInp = document.getElementById("rpt-date-end");
+        const todayStr = toLocalIsoDateStr(new Date());
+        if (!sInp.value) sInp.value = todayStr;
+        if (!eInp.value) eInp.value = todayStr;
+        return;
+      }
+
+      customWrap.classList.add("hidden");
+      customWrap.classList.remove("flex");
+      const bounds = computeReportDateBounds(preset);
+      reportWindowStartIso = bounds.start.toISOString();
+      reportWindowEndIso = bounds.end.toISOString();
+      document.getElementById("rpt-window-badge").textContent = bounds.label;
+      document.getElementById("rpt-window-range-text").textContent =
+        "Active Window: " + bounds.start.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) +
+        " → " + bounds.end.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      refreshCarbonReports();
+    }
+
+    function applyCustomReportDates() {
+      const sVal = document.getElementById("rpt-date-start").value;
+      const eVal = document.getElementById("rpt-date-end").value;
+      if (!sVal || !eVal) return showCarbonToast("Select both Custom Start and End dates.", "warn");
+      const start = new Date(sVal + "T00:00:00");
+      const end = new Date(eVal + "T23:59:59.999");
+      if (end < start) return showCarbonToast("End date must be on or after Start date.", "error");
+      reportWindowStartIso = start.toISOString();
+      reportWindowEndIso = end.toISOString();
+      document.getElementById("rpt-window-badge").textContent = "Custom Window";
+      document.getElementById("rpt-window-range-text").textContent = "Active Window: " + sVal + " → " + eVal;
+      refreshCarbonReports();
+    }
+
+    function switchReportSubTab(subTab) {
+      activeReportSubTab = subTab;
+      ["ztape", "pmix", "payroll", "hourly", "audit"].forEach(function(k) {
+        const pane = document.getElementById("rpt-pane-" + k);
+        const btn = document.getElementById("rpt-subtab-" + k);
+        if (pane) pane.classList.toggle("hidden", k !== subTab);
+        if (btn) {
+          btn.className = k === subTab
+            ? "px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-500 text-slate-950 transition"
+            : (k === "hourly"
+                ? "px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-sky-300 border border-sky-500/40 hover:border-sky-400 transition"
+                : "px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition");
+        }
+      });
+    }
+
+    function parseLineUpchargesFromMods(line) {
+      if (line.upcharge_total !== undefined && Number(line.upcharge_total) > 0) {
+        return Number(line.upcharge_total);
+      }
+      let extra = 0;
+      (Array.isArray(line.mods) ? line.mods : []).forEach(function(m) {
+        const match = String(m || "").match(/\+\$(\d+(?:\.\d+)?)/);
+        if (match) extra += parseFloat(match[1]) || 0;
+      });
+      return extra;
+    }
+
+    function recalcExpectedDrawerCash() {
+      const startBank = Math.max(0, parseFloat((document.getElementById("zt-starting-bank") || {}).value || "0") || 0);
+      const allCashSales = latestReportSnapshot ? Number(latestReportSnapshot.total_physical_cash_in || 0) : 0;
+      const expected = startBank + allCashSales;
+      const el = document.getElementById("zt-expected-cash-due");
+      if (el) el.textContent = fmt(expected);
+      if (latestReportSnapshot) {
+        latestReportSnapshot.starting_drawer_cash = startBank;
+        latestReportSnapshot.expected_cash_due = expected;
+      }
+    }
+
+    function computeHourlySalesAndLaborBreakdown(closedOrders, shifts, startMs, endMs) {
+      const bucketMap = {};
+      function getBucketKey(ms) {
+        const d = new Date(ms);
+        d.setMinutes(0, 0, 0);
+        return d.getTime();
+      }
+
+      closedOrders.forEach(function(o) {
+        if (!o.created_at) return;
+        const ms = new Date(o.created_at).getTime();
+        const bKey = getBucketKey(ms);
+        if (!bucketMap[bKey]) bucketMap[bKey] = { hourMs: bKey, checks: 0, grossSales: 0, netSales: 0, activeStaffSet: {}, laborCost: 0 };
+        const net = Number(o.subtotal !== undefined ? o.subtotal : (o.total_retail || 0));
+        const disc = Number(o.discount_amount || 0);
+        const gross = Number(o.gross_subtotal !== undefined && Number(o.gross_subtotal) > 0 ? o.gross_subtotal : (net + disc));
+        bucketMap[bKey].checks += 1;
+        bucketMap[bKey].grossSales += gross;
+        bucketMap[bKey].netSales += net;
+      });
+
+      const cappedEnd = Math.min(endMs, Date.now());
+      shifts.forEach(function(sh) {
+        if (!sh.clock_in) return;
+        const inMs = Math.max(startMs, new Date(sh.clock_in).getTime());
+        const outMs = Math.min(cappedEnd, sh.clock_out ? new Date(sh.clock_out).getTime() : Date.now());
+        if (outMs <= inMs) return;
+        const rate = Number(sh.hourly_rate || 0);
+        const sId = sh.staff_id || sh.staff_name || "STAFF";
+
+        let cursor = getBucketKey(inMs);
+        let guard = 0;
+        while (cursor < outMs && guard < 240) {
+          guard += 1;
+          const nextHour = cursor + 3600000;
+          const overlapMs = Math.max(0, Math.min(outMs, nextHour) - Math.max(inMs, cursor));
+          if (overlapMs > 0) {
+            if (!bucketMap[cursor]) bucketMap[cursor] = { hourMs: cursor, checks: 0, grossSales: 0, netSales: 0, activeStaffSet: {}, laborCost: 0 };
+            bucketMap[cursor].activeStaffSet[sId] = true;
+            bucketMap[cursor].laborCost += (overlapMs / 3600000) * rate;
+          }
+          cursor = nextHour;
+        }
+      });
+
+      return Object.values(bucketMap)
+        .sort(function(a, b) { return a.hourMs - b.hourMs; })
+        .map(function(b) {
+          const d = new Date(b.hourMs);
+          const lbl = d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+          const staffCount = Object.keys(b.activeStaffSet).length;
+          const lPct = b.netSales > 0 ? ((b.laborCost / b.netSales) * 100) : (b.laborCost > 0 ? 100 : 0);
+          return {
+            label: lbl,
+            checks: b.checks,
+            grossSales: Number(b.grossSales.toFixed(2)),
+            netSales: Number(b.netSales.toFixed(2)),
+            staffCount: staffCount,
+            laborCost: Number(b.laborCost.toFixed(2)),
+            laborPct: Number(lPct.toFixed(1))
+          };
+        });
+    }
+
+    async function refreshCarbonReports() {
+      if (!reportWindowStartIso || !reportWindowEndIso) {
+        const b = computeReportDateBounds("TODAY");
+        reportWindowStartIso = b.start.toISOString();
+        reportWindowEndIso = b.end.toISOString();
+      }
+      const winStartMs = new Date(reportWindowStartIso).getTime();
+      const winEndMs = new Date(reportWindowEndIso).getTime();
+
+      try {
+        const [allOrdRows, allShiftRows, allAuditRows, allPrepRows, allDepRows, entRes, eodArchive, rbRows] = await Promise.all([
+          fetchScopedOrFallback("orders", "created_at", false, 1000),
+          fetchScopedOrFallback("timeclock_shifts", "clock_in", false, 500),
+          fetchScopedOrFallback("governance_audits", "created_at", false, 500),
+          fetchScopedOrFallback("prep_tickets", "created_at", false, 500),
+          fetchScopedOrFallback("inventory_depletion_log", "created_at", false, 1000),
+          db.from("venue_entitlements").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
+          fetchScopedOrFallback("eod_reports", "closed_at", false, 12),
+          fetchScopedOrFallback("mod_red_book_logs", "created_at", false, 15)
+        ]);
+
+        if (entRes && entRes.data) venueEntitlements = Object.assign(venueEntitlements, entRes.data);
+        redBookLogsList = rbRows || [];
+
+        const inWin = function(ts) {
+          if (!ts) return false;
+          const ms = new Date(ts).getTime();
+          return ms >= winStartMs && ms <= winEndMs;
+        };
+
+        const windowOrders = (allOrdRows || []).filter(function(o) { return inWin(o.created_at); });
+        const closedOrders = windowOrders.filter(function(o) { return (o.status || "CLOSED") === "CLOSED"; });
+        const voidedOrders = windowOrders.filter(function(o) { return o.status === "VOIDED"; });
+        const liveOpenOrders = (allOrdRows || []).filter(function(o) { return o.status === "OPEN"; });
+
+        const shifts = (allShiftRows || []).filter(function(sh) {
+          if (!sh.clock_in) return false;
+          const inMs = new Date(sh.clock_in).getTime();
+          const outMs = sh.clock_out ? new Date(sh.clock_out).getTime() : Date.now();
+          return inMs <= winEndMs && outMs >= winStartMs;
+        });
+        const audits = (allAuditRows || []).filter(function(a) { return inWin(a.created_at); });
+        const prepRows = (allPrepRows || []).filter(function(p) { return inWin(p.created_at); });
+        const depRows = (allDepRows || []).filter(function(d) { return inWin(d.created_at); });
+
+        let compsFromAudits = 0;
+        let voidsTotal = 0;
+        let noSaleAuditsCount = 0;
+        const culpritCounts = {};
+
+        audits.forEach(function(a) {
+          const t = String(a.action_type || a.audit_type || "").toUpperCase();
+          const amt = Number(a.amount_affected || 0);
+          if (t === "COMP_DISC" || t === "COMP_ITEM") compsFromAudits += amt;
+          else if (t === "VOID_TICKET" || t === "VOID_ITEM") voidsTotal += amt;
+          else if (t === "NO_SALE") noSaleAuditsCount += 1;
+          const actor = a.requested_by || a.staff_name || "Floor Staff";
+          culpritCounts[actor] = (culpritCounts[actor] || 0) + 1;
+        });
+
+        voidedOrders.forEach(function(vo) {
+          if (voidsTotal === 0) voidsTotal += Number(vo.subtotal || vo.total_retail || 0);
+        });
+
+        let netSales = 0;
+        let orderDiscountsSum = 0;
+        let taxCollected = 0;
+        let autoGratTotal = 0;
+        let ccTipsTotal = 0;
+        let cardTenderDirect = 0;
+        let cashTenderDirect = 0;
+        let splitTenderTotal = 0;
+        let splitCashPart = 0;
+        let splitCardPart = 0;
+        let houseAcctTender = 0;
+        let giftCardTender = 0;
+        let deliveryAppsTender = 0;
+
+        let dineInSales = 0;
+        let dineInChecks = 0;
+        let toGoSales = 0;
+        let toGoChecks = 0;
+        let totalModUpcharges = 0;
+        let paidModCount = 0;
+
+        let barSales = 0;
+        let theoBarCogs = 0;
+        let foodSales = 0;
+        let theoFoodCogs = 0;
+
+        let vipOrdersCount = 0;
+        let vipRevenue = 0;
+        let prepaidDepositsTotal = 0;
+        const vipTablesUsed = {};
+
+        const catMap = {};
+        const itemMap = {};
+        const staffSalesMap = {};
+
+        closedOrders.forEach(function(o) {
+          const sub = Number(o.subtotal !== undefined ? o.subtotal : (o.total_retail || 0));
+          const disc = Number(o.discount_amount || 0);
+          const tx = Number(o.tax || 0);
+          const grat = Number(o.auto_grat || 0);
+          const tip = Number(o.cc_tip !== undefined ? o.cc_tip : (o.tip_amount || 0));
+          const tot = Number(o.total_amount !== undefined ? o.total_amount : (sub + tx + grat));
+          const ordCogs = Number(o.total_cogs || 0);
+          const pm = String(o.payment_method || "CARD").toUpperCase();
+          const mode = String(o.order_mode || "DINE_IN").toUpperCase();
+
+          netSales += sub;
+          orderDiscountsSum += disc;
+          taxCollected += tx;
+          autoGratTotal += grat;
+          ccTipsTotal += tip;
+
+          if (pm === "CASH") {
+            cashTenderDirect += tot;
+          } else if (pm === "SPLIT") {
+            splitTenderTotal += tot;
+            const spArr = Array.isArray(o.split_payments) ? o.split_payments : [];
+            let csh = 0;
+            let crd = 0;
+            spArr.forEach(function(sp) {
+              if (String(sp.tender || "").toUpperCase() === "CASH") csh += Number(sp.amount || 0);
+              else crd += Number(sp.amount || 0);
+            });
+            if (csh === 0 && crd === 0) crd = tot;
+            splitCashPart += csh;
+            splitCardPart += crd;
+          } else if (pm === "HOUSE_ACCOUNT") {
+            houseAcctTender += tot;
+          } else if (pm === "GIFT_CARD") {
+            giftCardTender += tot;
+          } else if (pm === "DOORDASH" || pm === "UBEREATS" || pm === "OTHER_DELIVERY") {
+            deliveryAppsTender += tot;
+          } else {
+            cardTenderDirect += tot;
+          }
+
+          if (mode === "TO_GO" || pm === "DOORDASH" || pm === "UBEREATS" || pm === "OTHER_DELIVERY") {
+            toGoSales += sub;
+            toGoChecks += 1;
+          } else {
+            dineInSales += sub;
+            dineInChecks += 1;
+          }
+
+          const tabUpper = String(o.tab_name || o.table_code || "").toUpperCase();
+          const depAmt = Number(o.prepaid_deposit_amount || 0);
+          prepaidDepositsTotal += depAmt;
+          let hasVipItem = false;
+
+          (Array.isArray(o.items) ? o.items : []).forEach(function(ln) {
+            if (ln.voided) return;
+            const qty = Number(ln.qty || 1);
+            const unitPrice = Number(ln.price || 0);
+            const lineSales = unitPrice * qty;
+            const lineCogs = Number(ln.cogs || ln.wholesale_cogs || 0) * qty;
+            const lineUp = parseLineUpchargesFromMods(ln) * qty;
+            const isFood = isFoodMenuItem(ln);
+            const catName = String(ln.category || (isFood ? "FOOD" : "SPIRITS")).toUpperCase();
+
+            if (catName.indexOf("VIP") !== -1) hasVipItem = true;
+            if (lineUp > 0) {
+              totalModUpcharges += lineUp;
+              paidModCount += qty;
+            }
+
+            if (isFood) {
+              foodSales += lineSales;
+              theoFoodCogs += lineCogs;
+            } else {
+              barSales += lineSales;
+              theoBarCogs += lineCogs;
+            }
+
+            if (!catMap[catName]) {
+              catMap[catName] = { category: catName, units: 0, dineInUnits: 0, toGoUnits: 0, upcharges: 0, sales: 0, cogs: 0 };
+            }
+            catMap[catName].units += qty;
+            if (mode === "TO_GO") catMap[catName].toGoUnits += qty;
+            else catMap[catName].dineInUnits += qty;
+            catMap[catName].upcharges += lineUp;
+            catMap[catName].sales += lineSales;
+            catMap[catName].cogs += lineCogs;
+
+            const iKey = (ln.name || "Item") + "::" + catName;
+            if (!itemMap[iKey]) {
+              itemMap[iKey] = { name: ln.name || "Item", dept: isFood ? "FOOD" : "BAR", category: catName, units: 0, dineInUnits: 0, toGoUnits: 0, upcharges: 0, sales: 0, cogs: 0 };
+            }
+            itemMap[iKey].units += qty;
+            if (mode === "TO_GO") itemMap[iKey].toGoUnits += qty;
+            else itemMap[iKey].dineInUnits += qty;
+            itemMap[iKey].upcharges += lineUp;
+            itemMap[iKey].sales += lineSales;
+            itemMap[iKey].cogs += lineCogs;
+          });
+
+          if (tabUpper.indexOf("VIP") !== -1 || tabUpper.indexOf("BOOTH") !== -1 || hasVipItem || Boolean(o.feeder_booking_id) || depAmt > 0) {
+            vipOrdersCount += 1;
+            vipRevenue += sub;
+            if (tabUpper) vipTablesUsed[tabUpper] = true;
+          }
+
+          const sKey = o.staff_id || o.staff_name || "UNASSIGNED";
+          if (!staffSalesMap[sKey]) {
+            staffSalesMap[sKey] = {
+              key: sKey,
+              staff_id: o.staff_id || null,
+              name: o.staff_name || getStaffNameById(o.staff_id),
+              role: "FOH",
+              checks: 0,
+              netSales: 0,
+              cogs: 0,
+              hours: 0
+            };
+          }
+          staffSalesMap[sKey].checks += 1;
+          staffSalesMap[sKey].netSales += sub;
+          staffSalesMap[sKey].cogs += ordCogs;
+        });
+
+        const compsTotal = Math.max(orderDiscountsSum, compsFromAudits);
+        const grossSales = netSales + compsTotal;
+        const totalPhysicalCashIn = cashTenderDirect + splitCashPart;
+        const totalSettledReceipts = netSales + taxCollected + autoGratTotal + ccTipsTotal;
+
+        let totalRegHours = 0;
+        let totalOtHours = 0;
+        let laborCostTotal = 0;
+        let payrollCcTips = 0;
+        let payrollCashTips = 0;
+
+        const payrollRows = shifts.map(function(sh) {
+          const inMs = new Date(sh.clock_in).getTime();
+          const outMs = sh.clock_out ? new Date(sh.clock_out).getTime() : Date.now();
+          const rawHrs = Math.max(0, (outMs - inMs) / 3600000);
+          const hrs = sh.clock_out && Number(sh.hours_worked || 0) > 0 ? Number(sh.hours_worked) : rawHrs;
+          const regHrs = Math.min(8, hrs);
+          const otHrs = Math.max(0, hrs - 8);
+          const rate = Number(sh.hourly_rate || 0);
+          const wage = (regHrs * rate) + (otHrs * rate * 1.5);
+          const ccT = Number(sh.cc_tips || 0);
+          const cashT = Number(sh.cash_tips !== undefined ? sh.cash_tips : (sh.declared_cash_tips || 0));
+
+          totalRegHours += regHrs;
+          totalOtHours += otHrs;
+          laborCostTotal += wage;
+          payrollCcTips += ccT;
+          payrollCashTips += cashT;
+
+          const sKey = sh.staff_id || sh.staff_name || "UNASSIGNED";
+          if (!staffSalesMap[sKey]) {
+            staffSalesMap[sKey] = {
+              key: sKey,
+              staff_id: sh.staff_id || null,
+              name: sh.staff_name || "Staff",
+              role: sh.role_tier || sh.staff_role || "Staff",
+              checks: 0,
+              netSales: 0,
+              cogs: 0,
+              hours: 0
+            };
+          } else if (sh.role_tier || sh.staff_role) {
+            staffSalesMap[sKey].role = sh.role_tier || sh.staff_role;
+          }
+          staffSalesMap[sKey].hours += hrs;
+
+          return {
+            name: sh.staff_name || "Staff",
+            role: sh.role_tier || sh.staff_role || "Staff",
+            station: sh.station_id || terminalStationId,
+            active: !sh.clock_out,
+            regHrs: regHrs,
+            otHrs: otHrs,
+            rate: rate,
+            wage: wage,
+            ccTips: ccT,
+            cashTips: cashT,
+            totalPay: wage + ccT + cashT
+          };
+        });
+
+        staffList.forEach(function(st) {
+          if (st.id && staffSalesMap[st.id]) {
+            staffSalesMap[st.id].role = getNormalizedRole(st);
+            staffSalesMap[st.id].name = st.full_name;
+          }
+        });
+
+        const barCogsPct = barSales > 0 ? (theoBarCogs / barSales) * 100 : 0;
+        const foodCogsPct = foodSales > 0 ? (theoFoodCogs / foodSales) * 100 : 0;
+        const laborPct = netSales > 0 ? (laborCostTotal / netSales) * 100 : 0;
+        const totalTheoCogs = theoBarCogs + theoFoodCogs;
+        const primeCostDollars = totalTheoCogs + laborCostTotal;
+        const primeCostPct = netSales > 0 ? (primeCostDollars / netSales) * 100 : 0;
+
+        const mplhList = Object.values(staffSalesMap)
+          .filter(function(r) { return r.checks > 0 || r.hours > 0; })
+          .map(function(r) {
+            const netMargin = r.netSales - r.cogs;
+            const mplh = r.hours > 0 ? (netMargin / r.hours) : netMargin;
+            return Object.assign({}, r, { netMargin: netMargin, mplh: mplh });
+          })
+          .sort(function(a, b) { return b.mplh - a.mplh; });
+
+        const hourlyBreakdown = computeHourlySalesAndLaborBreakdown(closedOrders, shifts, winStartMs, winEndMs);
+
+        let barBumpMinsSum = 0;
+        let barBumpCount = 0;
+        let kitBumpMinsSum = 0;
+        let kitBumpCount = 0;
+
+        prepRows.forEach(function(p) {
+          if (!p.bumped_at || !p.created_at) return;
+          const mins = Math.max(0, (new Date(p.bumped_at).getTime() - new Date(p.created_at).getTime()) / 60000);
+          const st = String(p.kds_station || p.station || "").toUpperCase();
+          if (st === "KITCHEN") {
+            kitBumpMinsSum += mins;
+            kitBumpCount += 1;
+          } else {
+            barBumpMinsSum += mins;
+            barBumpCount += 1;
+          }
+        });
+
+        let liquorOzDepleted = 0;
+        let packagingUnitsDepleted = 0;
+        depRows.forEach(function(d) {
+          const t = String(d.inventory_type || d.unit_label || "").toUpperCase();
+          const q = Number(d.qty_depleted || d.quantity || 0);
+          if (t.indexOf("LIQUOR") !== -1 || String(d.unit_label || "").toLowerCase() === "oz") {
+            liquorOzDepleted += q;
+          } else if (t.indexOf("DRY") !== -1 || String(d.depletion_layer || "").indexOf("TOGO") !== -1) {
+            packagingUnitsDepleted += q;
+          }
+        });
+
+        const openTabsLiability = liveOpenOrders.reduce(function(s, o) {
+          return s + Number(o.total_amount || o.subtotal || o.total_retail || 0);
+        }, 0);
+
+        const startBankVal = Math.max(0, parseFloat((document.getElementById("zt-starting-bank") || {}).value || "0") || 0);
+        const expectedCashDue = startBankVal + totalPhysicalCashIn;
+        const bDateStr = toLocalIsoDateStr(new Date(reportWindowStartIso));
+        const matchingRedBooks = redBookLogsList.filter(function(rb) { return String(rb.business_date || "") === bDateStr; });
+
+        latestReportSnapshot = {
+          business_date: bDateStr,
+          window_start: reportWindowStartIso,
+          window_end: reportWindowEndIso,
+          gross_sales: Number(grossSales.toFixed(2)),
+          comps_total: Number(compsTotal.toFixed(2)),
+          voids_total: Number(voidsTotal.toFixed(2)),
+          net_sales: Number(netSales.toFixed(2)),
+          tax_collected: Number(taxCollected.toFixed(2)),
+          tax_buckets_summary: (typeof venueTaxBuckets !== "undefined" && Array.isArray(venueTaxBuckets) ? venueTaxBuckets : []).map(function(b) {
+      return {
+        label: b.label || b.name || "Tax",
+        rate: Number(b.rate || 0),
+        applies_to: b.applies_to || "ALL"
+      };
+    }),
+    revenue_centers_summary: {
+      gross_sales: Number(grossSales.toFixed(2)),
+      net_sales: Number(netSales.toFixed(2)),
+      tax_collected: Number(taxCollected.toFixed(2)),
+      custom_categories: (typeof customVenueCategories !== "undefined" && Array.isArray(customVenueCategories)) ? customVenueCategories : []
+    },
+          cc_tips_total: Number(ccTipsTotal.toFixed(2)),
+          auto_grat_total: Number(autoGratTotal.toFixed(2)),
+          total_settled_receipts: Number(totalSettledReceipts.toFixed(2)),
+          card_tender_total: Number(cardTenderDirect.toFixed(2)),
+          cash_tender_total: Number(cashTenderDirect.toFixed(2)),
+          split_tender_total: Number(splitTenderTotal.toFixed(2)),
+          split_cash_part: Number(splitCashPart.toFixed(2)),
+          split_card_part: Number(splitCardPart.toFixed(2)),
+          house_account_tender_total: Number(houseAcctTender.toFixed(2)),
+          gift_card_tender_total: Number(giftCardTender.toFixed(2)),
+          delivery_apps_tender_total: Number(deliveryAppsTender.toFixed(2)),
+          total_physical_cash_in: Number(totalPhysicalCashIn.toFixed(2)),
+          starting_drawer_cash: Number(startBankVal.toFixed(2)),
+          expected_cash_due: Number(expectedCashDue.toFixed(2)),
+          bar_sales: Number(barSales.toFixed(2)),
+          theo_bar_cogs: Number(theoBarCogs.toFixed(2)),
+          bar_cogs_pct: Number(barCogsPct.toFixed(2)),
+          food_sales: Number(foodSales.toFixed(2)),
+          theo_food_cogs: Number(theoFoodCogs.toFixed(2)),
+          food_cogs_pct: Number(foodCogsPct.toFixed(2)),
+          labor_cost_total: Number(laborCostTotal.toFixed(2)),
+          labor_pct: Number(laborPct.toFixed(2)),
+          prime_cost_pct: Number(primeCostPct.toFixed(2)),
+          closed_checks_count: closedOrders.length,
+          open_tabs_count: liveOpenOrders.length,
+          open_tabs_liability: Number(openTabsLiability.toFixed(2)),
+          no_sale_count: Math.max(noSaleAuditsCount, shiftNoSaleCount),
+          categories: Object.values(catMap).sort(function(a, b) { return b.sales - a.sales; }),
+          items: Object.values(itemMap).sort(function(a, b) { return b.sales - a.sales; }),
+          payroll: payrollRows,
+          hourly: hourlyBreakdown,
+          mplh: mplhList,
+          audits: audits,
+          red_book_entries: matchingRedBooks,
+          bar_kds_avg_mins: barBumpCount > 0 ? (barBumpMinsSum / barBumpCount) : 0,
+          bar_kds_bumped: barBumpCount,
+          kitchen_kds_avg_mins: kitBumpCount > 0 ? (kitBumpMinsSum / kitBumpCount) : 0,
+          kitchen_kds_bumped: kitBumpCount,
+          liquor_oz_depleted: liquorOzDepleted,
+          packaging_units_depleted: packagingUnitsDepleted,
+          culprit_counts: culpritCounts,
+          vip_orders_count: vipOrdersCount,
+          vip_revenue: vipRevenue,
+          vip_tables_count: Object.keys(vipTablesUsed).length,
+          prepaid_deposits_total: prepaidDepositsTotal
+        };
+
+        renderReportsDashboard(latestReportSnapshot, dineInSales, dineInChecks, toGoSales, toGoChecks, totalModUpcharges, paidModCount, totalRegHours, totalOtHours, payrollCcTips, payrollCashTips, eodArchive);
+      } catch (err) {
+        showCarbonToast("Reports telemetry error: " + (err.message || err), "error");
+      }
+    }
+    // === END OF PART 13 ===
+    function renderReportsDashboard(snap, dineInSales, dineInChecks, toGoSales, toGoChecks, totalModUpcharges, paidModCount, totalRegHours, totalOtHours, payrollCcTips, payrollCashTips, eodArchive) {
+      // LAYER 2 KPI STRIP
+      document.getElementById("rpt-kpi-bar-pct").textContent = snap.bar_cogs_pct.toFixed(1) + "%";
+      document.getElementById("rpt-kpi-bar-sub").textContent = fmt(snap.theo_bar_cogs) + " COGS on " + fmt(snap.bar_sales) + " Bar Sales";
+      const gBar = document.getElementById("rpt-guard-bar");
+      const barOk = snap.bar_cogs_pct <= 14.0;
+      gBar.textContent = barOk ? "✓ ≤ 14.0% Guardrail" : "⚠ +" + (snap.bar_cogs_pct - 14.0).toFixed(1) + "% Drift";
+      gBar.className = "px-2 py-0.5 rounded text-[10px] font-black " + (barOk ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/20 text-rose-300");
+
+      document.getElementById("rpt-kpi-food-pct").textContent = snap.food_cogs_pct.toFixed(1) + "%";
+      document.getElementById("rpt-kpi-food-sub").textContent = fmt(snap.theo_food_cogs) + " COGS on " + fmt(snap.food_sales) + " Food Sales";
+      const gFood = document.getElementById("rpt-guard-food");
+      const foodOk = snap.food_cogs_pct <= 22.0;
+      gFood.textContent = foodOk ? "✓ ≤ 22.0% Guardrail" : "⚠ +" + (snap.food_cogs_pct - 22.0).toFixed(1) + "% Drift";
+      gFood.className = "px-2 py-0.5 rounded text-[10px] font-black " + (foodOk ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/20 text-rose-300");
+
+      document.getElementById("rpt-kpi-labor-pct").textContent = snap.labor_pct.toFixed(1) + "%";
+      document.getElementById("rpt-kpi-labor-sub").textContent = fmt(snap.labor_cost_total) + " Wages on " + fmt(snap.net_sales) + " Net Sales";
+      document.getElementById("rpt-guard-labor").textContent = snap.payroll.length + " Shift(s)";
+
+      const primeEl = document.getElementById("rpt-kpi-prime-pct");
+      primeEl.textContent = snap.prime_cost_pct.toFixed(1) + "%";
+      primeEl.className = "text-2xl font-black " + (snap.prime_cost_pct <= 55.0 ? "text-emerald-400" : "text-rose-400");
+      document.getElementById("rpt-kpi-prime-sub").textContent = fmt(snap.theo_bar_cogs + snap.theo_food_cogs + snap.labor_cost_total) + " Prime on " + fmt(snap.net_sales) + " Net";
+
+      // MPLH LEADERBOARD
+      const mplhBody = document.getElementById("rpt-mplh-tbody");
+      mplhBody.innerHTML = snap.mplh.length
+        ? snap.mplh.map(function(r, idx) {
+            return '<tr class="hover:bg-slate-900/60">' +
+              '<td class="py-2 pr-3 font-black rehg-gold">#' + (idx + 1) + '</td>' +
+              '<td class="py-2 pr-3 font-bold text-white">' + escHtml(r.name) + '</td>' +
+              '<td class="py-2 pr-3 text-slate-400 uppercase text-[11px]">' + escHtml(r.role) + '</td>' +
+              '<td class="py-2 pr-3 text-right text-slate-300">' + r.checks + '</td>' +
+              '<td class="py-2 pr-3 text-right font-bold text-white">' + fmt(r.netSales) + '</td>' +
+              '<td class="py-2 pr-3 text-right text-amber-300">' + fmt(r.cogs) + '</td>' +
+              '<td class="py-2 pr-3 text-right font-bold text-sky-300">' + fmt(r.netMargin) + '</td>' +
+              '<td class="py-2 pr-3 text-right text-slate-300">' + r.hours.toFixed(2) + 'h</td>' +
+              '<td class="py-2 text-right font-black text-emerald-400">' + fmt(r.mplh) + '/hr</td>' +
+            '</tr>';
+          }).join("")
+        : '<tr><td colspan="9" class="py-4 text-center text-slate-500">0 shifts / closed checks in selected window.</td></tr>';
+
+      // SUB-TAB 1: Z-TAPE & DRAWER CLOSEOUT
+      const warnEl = document.getElementById("zt-open-tabs-warning");
+      warnEl.classList.toggle("hidden", snap.open_tabs_count === 0);
+      document.getElementById("zt-open-tabs-count").textContent = snap.open_tabs_count;
+      document.getElementById("zt-open-tabs-liability").textContent = fmt(snap.open_tabs_liability);
+
+      document.getElementById("zt-gross-sales").textContent = fmt(snap.gross_sales);
+      document.getElementById("zt-comps-total").textContent = fmt(snap.comps_total);
+      document.getElementById("zt-voids-total").textContent = fmt(snap.voids_total);
+      document.getElementById("zt-net-sales").textContent = fmt(snap.net_sales);
+      document.getElementById("zt-tax-collected").textContent = fmt(snap.tax_collected);
+      document.getElementById("zt-auto-grat").textContent = fmt(snap.auto_grat_total);
+      document.getElementById("zt-cc-tips").textContent = fmt(snap.cc_tips_total);
+      document.getElementById("zt-total-receipts").textContent = fmt(snap.total_settled_receipts);
+
+      document.getElementById("zt-card-tender").textContent = fmt(snap.card_tender_total);
+      document.getElementById("zt-cash-tender").textContent = fmt(snap.cash_tender_total);
+      document.getElementById("zt-split-tender").textContent = fmt(snap.split_tender_total);
+      document.getElementById("zt-split-cash-part").textContent = fmt(snap.split_cash_part);
+      document.getElementById("zt-split-card-part").textContent = fmt(snap.split_card_part);
+      if (document.getElementById("zt-house-acct-tender")) document.getElementById("zt-house-acct-tender").textContent = fmt(snap.house_account_tender_total);
+      if (document.getElementById("zt-gift-card-tender")) document.getElementById("zt-gift-card-tender").textContent = fmt(snap.gift_card_tender_total);
+      if (document.getElementById("zt-delivery-tender")) document.getElementById("zt-delivery-tender").textContent = fmt(snap.delivery_apps_tender_total);
+      document.getElementById("zt-closed-count").textContent = snap.closed_checks_count;
+      document.getElementById("zt-open-count").textContent = snap.open_tabs_count;
+      if (document.getElementById("zt-nosale-count")) document.getElementById("zt-nosale-count").textContent = snap.no_sale_count;
+      document.getElementById("zt-expected-cash-due").textContent = fmt(snap.expected_cash_due);
+      renderZReportEmailChips();
+
+      const archEl = document.getElementById("zt-sealed-archive-list");
+      archEl.innerHTML = (eodArchive && eodArchive.length)
+        ? eodArchive.map(function(z) {
+            const ts = z.closed_at || z.created_at;
+            const dt = ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) : (z.business_date || "");
+            const staffWho = z.closed_by_staff || z.closed_by || "MOD";
+            const netVal = z.net_sales !== undefined ? z.net_sales : z.gross_sales;
+            const expCash = z.expected_cash_due !== undefined ? fmt(z.expected_cash_due) : fmt(0);
+            const pPct = z.prime_cost_pct !== undefined ? Number(z.prime_cost_pct || 0).toFixed(1) + "%" : "--";
+            const rbCnt = z.payload_json && Array.isArray(z.payload_json.red_book_entries) ? z.payload_json.red_book_entries.length : 0;
+            return '<div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">' +
+              '<div><span class="font-black text-emerald-400">🔒 ' + escHtml(z.business_date || dt) + '</span> <span class="text-slate-400">• Sealed by ' + escHtml(staffWho) + ' (' + escHtml(dt) + ')</span>' +
+              (rbCnt > 0 ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">📕 Red Book Attached</span>' : '') + '</div>' +
+              '<div class="font-bold text-white">Net: ' + fmt(netVal) + ' • Cash Due: <span class="text-amber-300">' + expCash + '</span> • Prime: <span class="text-sky-300">' + pPct + '</span></div>' +
+            '</div>';
+          }).join("")
+        : '<div class="text-slate-500 py-2">0 sealed Z-Tapes recorded for this venue.</div>';
+
+      // SUB-TAB 2: PMIX
+      const dinePct = snap.net_sales > 0 ? ((dineInSales / snap.net_sales) * 100).toFixed(1) : "0.0";
+      const togoPct = snap.net_sales > 0 ? ((toGoSales / snap.net_sales) * 100).toFixed(1) : "0.0";
+      document.getElementById("pmix-dinein-sales").textContent = fmt(dineInSales);
+      document.getElementById("pmix-dinein-meta").textContent = dineInChecks + " check(s) (" + dinePct + "%)";
+      document.getElementById("pmix-togo-sales").textContent = fmt(toGoSales);
+      document.getElementById("pmix-togo-meta").textContent = toGoChecks + " check(s) (" + togoPct + "%)";
+      document.getElementById("pmix-upcharges-sales").textContent = fmt(totalModUpcharges);
+      document.getElementById("pmix-upcharges-meta").textContent = paidModCount + " paid modifier line(s)";
+
+      document.getElementById("pmix-category-tbody").innerHTML = snap.categories.length
+        ? snap.categories.map(function(c) {
+            const mPct = c.sales > 0 ? (((c.sales - c.cogs) / c.sales) * 100).toFixed(1) : "0.0";
+            return '<tr>' +
+              '<td class="p-3 font-black text-white">' + escHtml(c.category) + '</td>' +
+              '<td class="p-3 text-right font-bold text-slate-200">' + c.units + '</td>' +
+              '<td class="p-3 text-right text-slate-400">' + c.dineInUnits + ' / ' + c.toGoUnits + '</td>' +
+              '<td class="p-3 text-right text-sky-300">' + fmt(c.upcharges) + '</td>' +
+              '<td class="p-3 text-right font-bold text-white">' + fmt(c.sales) + '</td>' +
+              '<td class="p-3 text-right text-amber-300">' + fmt(c.cogs) + '</td>' +
+              '<td class="p-3 text-right font-black text-emerald-400">' + mPct + '%</td>' +
+            '</tr>';
+          }).join("")
+        : '<tr><td colspan="7" class="p-4 text-center text-slate-500">0 items sold in selected window.</td></tr>';
+
+      document.getElementById("pmix-items-tbody").innerHTML = snap.items.length
+        ? snap.items.map(function(it) {
+            const mPct = it.sales > 0 ? (((it.sales - it.cogs) / it.sales) * 100).toFixed(1) : "0.0";
+            return '<tr>' +
+              '<td class="p-3 font-bold text-white">' + escHtml(it.name) + '</td>' +
+              '<td class="p-3 text-slate-400 text-[11px]">' + escHtml(it.dept + " • " + it.category) + '</td>' +
+              '<td class="p-3 text-right font-bold text-slate-200">' + it.units + '</td>' +
+              '<td class="p-3 text-right text-slate-400">' + it.dineInUnits + ' / ' + it.toGoUnits + '</td>' +
+              '<td class="p-3 text-right text-sky-300">' + fmt(it.upcharges) + '</td>' +
+              '<td class="p-3 text-right font-bold text-white">' + fmt(it.sales) + '</td>' +
+              '<td class="p-3 text-right text-amber-300">' + fmt(it.cogs) + '</td>' +
+              '<td class="p-3 text-right font-black text-emerald-400">' + mPct + '%</td>' +
+            '</tr>';
+          }).join("")
+        : '<tr><td colspan="8" class="p-4 text-center text-slate-500">0 items sold in selected window.</td></tr>';
+
+      // SUB-TAB 3: PAYROLL
+      document.getElementById("pay-summary-hours").textContent = totalRegHours.toFixed(2) + " / " + totalOtHours.toFixed(2) + " hrs";
+      document.getElementById("pay-summary-wages").textContent = fmt(snap.labor_cost_total);
+      document.getElementById("pay-summary-cctips").textContent = fmt(payrollCcTips);
+      document.getElementById("pay-summary-cashtips").textContent = fmt(payrollCashTips);
+
+      document.getElementById("pay-shifts-tbody").innerHTML = snap.payroll.length
+        ? snap.payroll.map(function(p) {
+            return '<tr>' +
+              '<td class="p-3 font-bold text-white">' + escHtml(p.name) + '</td>' +
+              '<td class="p-3 text-slate-400 text-[11px]">' + escHtml(p.role + " • " + p.station) + '</td>' +
+              '<td class="p-3">' + (p.active ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black">● LIVE SHIFT</span>' : '<span class="px-2 py-0.5 rounded bg-slate-900 text-slate-400 text-[10px] font-bold">CLOSED</span>') + '</td>' +
+              '<td class="p-3 text-right text-slate-200">' + p.regHrs.toFixed(2) + '</td>' +
+              '<td class="p-3 text-right text-amber-300">' + p.otHrs.toFixed(2) + '</td>' +
+              '<td class="p-3 text-right text-slate-400">' + fmt(p.rate) + '</td>' +
+              '<td class="p-3 text-right font-bold text-sky-300">' + fmt(p.wage) + '</td>' +
+              '<td class="p-3 text-right font-bold text-emerald-400">' + fmt(p.ccTips) + '</td>' +
+              '<td class="p-3 text-right text-amber-300">' + fmt(p.cashTips) + '</td>' +
+              '<td class="p-3 text-right font-black text-white">' + fmt(p.totalPay) + '</td>' +
+            '</tr>';
+          }).join("")
+        : '<tr><td colspan="10" class="p-4 text-center text-slate-500">0 timeclock shifts recorded in selected window.</td></tr>';
+
+      // SUB-TAB 4: HOURLY NET SALES, GROSS SALES & LIVE LABOR BREAKDOWN
+      const hrBody = document.getElementById("rpt-hourly-tbody");
+      if (hrBody) {
+        hrBody.innerHTML = snap.hourly.length
+          ? snap.hourly.map(function(h) {
+              const highLabor = h.laborPct > 30;
+              return '<tr>' +
+                '<td class="p-3 font-bold text-white">' + escHtml(h.label) + '</td>' +
+                '<td class="p-3 text-right text-slate-300">' + h.checks + '</td>' +
+                '<td class="p-3 text-right font-bold text-slate-200">' + fmt(h.grossSales) + '</td>' +
+                '<td class="p-3 text-right font-black text-emerald-400">' + fmt(h.netSales) + '</td>' +
+                '<td class="p-3 text-right text-slate-300">' + h.staffCount + '</td>' +
+                '<td class="p-3 text-right font-bold text-sky-300">' + fmt(h.laborCost) + '</td>' +
+                '<td class="p-3 text-right font-black ' + (highLabor ? "text-rose-400" : "text-emerald-300") + '">' + h.laborPct.toFixed(1) + '%</td>' +
+              '</tr>';
+            }).join("")
+          : '<tr><td colspan="7" class="p-4 text-center text-slate-500">0 active service hours recorded in selected window.</td></tr>';
+      }
+
+      // SUB-TAB 5: AUDIT, NO-SALE & KDS SPEED
+      document.getElementById("audit-bar-kds-avg").textContent = snap.bar_kds_avg_mins.toFixed(1) + "m";
+      document.getElementById("audit-bar-kds-sub").textContent = snap.bar_kds_bumped + " bumped Service Bar check(s)";
+      document.getElementById("audit-kitchen-kds-avg").textContent = snap.kitchen_kds_avg_mins.toFixed(1) + "m";
+      document.getElementById("audit-kitchen-kds-sub").textContent = snap.kitchen_kds_bumped + " bumped Kitchen check(s)";
+      const totalAuditDollars = snap.audits.reduce(function(s, a) { return s + Number(a.amount_affected || 0); }, 0);
+      document.getElementById("audit-override-total").textContent = snap.audits.length + " (" + fmt(totalAuditDollars) + ")";
+      if (document.getElementById("audit-nosale-total")) document.getElementById("audit-nosale-total").textContent = String(snap.no_sale_count);
+
+      document.getElementById("audit-events-tbody").innerHTML = snap.audits.length
+        ? snap.audits.map(function(a) {
+            const ts = a.created_at ? new Date(a.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+            return '<tr>' +
+              '<td class="p-3 text-slate-400 whitespace-nowrap">' + escHtml(ts) + '</td>' +
+              '<td class="p-3 font-black text-rose-400">' + escHtml(a.action_type || a.audit_type || "OVERRIDE") + '</td>' +
+              '<td class="p-3 text-white">' + escHtml(a.requested_by || a.staff_name || "--") + '</td>' +
+              '<td class="p-3 text-emerald-300 font-bold">' + escHtml(a.approved_by || a.approver_name || "--") + '</td>' +
+              '<td class="p-3 text-slate-300">' + escHtml(a.summary || a.reason || "--") + '</td>' +
+              '<td class="p-3 text-right font-black text-amber-300">' + fmt(a.amount_affected || 0) + '</td>' +
+            '</tr>';
+          }).join("")
+        : '<tr><td colspan="6" class="p-4 text-center text-slate-500">0 governance audits recorded in selected window.</td></tr>';
+
+      renderReportsExtensionCartridges(snap);
+    }
+
+    function renderReportsExtensionCartridges(snap) {
+      const grid = document.getElementById("rpt-extension-cartridges-grid");
+      if (!grid) return;
+
+      const topCulprit = Object.keys(snap.culprit_counts || {}).sort(function(a, b) {
+        return snap.culprit_counts[b] - snap.culprit_counts[a];
+      })[0] || "Station #1";
+
+      const foodLeakDollars = Math.max(0, snap.theo_food_cogs - (snap.food_sales * 0.22));
+      const barLeakDollars = Math.max(0, snap.theo_bar_cogs - (snap.bar_sales * 0.14));
+
+      const cards = [
+        {
+          unlocked: isCartridgeUnlocked("LOSS"),
+          badge: "🔴 CARBON | LOSS",
+          accent: "text-rose-400",
+          border: "border-rose-500/40",
+          ssoUrl: "https://loss.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          domain: "loss.rehgexec.com",
+          stripeUrl: EXTENSION_STRIPE_LINKS.LOSS,
+          bodyHtml: isCartridgeUnlocked("LOSS")
+            ? '<div class="text-xs text-slate-200 space-y-1.5">' +
+                '<div>Overrides + No-Sales: <strong class="text-rose-400">' + snap.audits.length + ' (' + fmt(snap.comps_total + snap.voids_total) + ') • ' + snap.no_sale_count + ' Drawer Pops</strong></div>' +
+                '<div>Packaging Units Depleted: <strong>' + snap.packaging_units_depleted + ' units</strong></div>' +
+                '<div class="text-[11px] text-emerald-300">Top Override Origin: ' + escHtml(topCulprit) + '</div>' +
+              '</div>'
+            : '<div class="text-xs text-slate-300 space-y-1.5">' +
+                '<div><strong>' + snap.audits.length + '</strong> override(s), <strong>' + snap.no_sale_count + '</strong> No-Sale pop(s) & <strong>' + snap.packaging_units_depleted + '</strong> pkg units logged.</div>' +
+                '<div class="rounded-lg bg-slate-950 border border-rose-500/30 px-2.5 py-1.5 flex items-center justify-between text-[11px]">' +
+                  '<span class="text-rose-300 font-bold">Top Anomaly Station:</span>' +
+                  '<span class="blur-sm select-none font-mono text-white">' + escHtml(topCulprit) + ' • WELL_1</span>' +
+                '</div>' +
+              '</div>'
+        },
+        {
+          unlocked: isCartridgeUnlocked("KITCHEN"),
+          badge: "🟢 CARBON | KITCHEN",
+          accent: "text-emerald-400",
+          border: "border-emerald-500/40",
+          ssoUrl: "https://kitchen.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          domain: "kitchen.rehgexec.com",
+          stripeUrl: EXTENSION_STRIPE_LINKS.KITCHEN,
+          bodyHtml: isCartridgeUnlocked("KITCHEN")
+            ? '<div class="text-xs text-slate-200 space-y-1.5">' +
+                '<div>Live Food COGS: <strong class="text-emerald-300">' + snap.food_cogs_pct.toFixed(1) + '%</strong> (vs. 22.0% Target)</div>' +
+                '<div>Variance vs. Guardrail: <strong>' + fmt(foodLeakDollars) + '</strong></div>' +
+              '</div>'
+            : '<div class="text-xs text-slate-300 space-y-1.5">' +
+                '<div>Food COGS running at <strong>' + snap.food_cogs_pct.toFixed(1) + '%</strong> vs. 22% guardrail.</div>' +
+                '<div class="rounded-lg bg-slate-950 border border-emerald-500/30 px-2.5 py-1.5 text-[11px] text-amber-300 font-bold">Est. Yield Drift Leak: ' + fmt(foodLeakDollars) + '</div>' +
+              '</div>'
+        },
+        {
+          unlocked: isCartridgeUnlocked("BAR"),
+          badge: "🟡 CARBON | BAR",
+          accent: "text-amber-400",
+          border: "border-amber-500/40",
+          ssoUrl: "https://bar.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          domain: "bar.rehgexec.com",
+          stripeUrl: EXTENSION_STRIPE_LINKS.BAR,
+          bodyHtml: isCartridgeUnlocked("BAR")
+            ? '<div class="text-xs text-slate-200 space-y-1.5">' +
+                '<div>Theoretical Depletion: <strong class="text-amber-300">' + snap.liquor_oz_depleted.toFixed(1) + ' oz</strong></div>' +
+                '<div>Pour Cost: <strong>' + snap.bar_cogs_pct.toFixed(1) + '%</strong> (Drift: ' + fmt(barLeakDollars) + ')</div>' +
+              '</div>'
+            : '<div class="text-xs text-slate-300 space-y-1.5">' +
+                '<div><strong>' + snap.liquor_oz_depleted.toFixed(1) + ' oz</strong> depleted in <code class="text-amber-300">inventory_depletion_log</code> (' + snap.bar_cogs_pct.toFixed(1) + '% vs. 14% target).</div>' +
+                '<div class="rounded-lg bg-slate-950 border border-amber-500/30 px-2.5 py-1.5 text-[11px] text-amber-200 font-bold">Pour Target Variance: ' + fmt(barLeakDollars) + '</div>' +
+              '</div>'
+        },
+        {
+          unlocked: isCartridgeUnlocked("FEEDER"),
+          badge: "🔵 CARBON | FEEDER",
+          accent: "text-sky-400",
+          border: "border-sky-500/40",
+          ssoUrl: "https://feeder.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          domain: "feeder.rehgexec.com",
+          stripeUrl: EXTENSION_STRIPE_LINKS.FEEDER,
+          bodyHtml: isCartridgeUnlocked("FEEDER")
+            ? '<div class="text-xs text-slate-200 space-y-1.5">' +
+                '<div>VIP Booths / Checks: <strong class="text-sky-300">' + snap.vip_tables_count + ' table(s) / ' + snap.vip_orders_count + ' check(s)</strong></div>' +
+                '<div>VIP Sales: <strong>' + fmt(snap.vip_revenue) + '</strong> • Prepaid Deposits: <strong class="text-emerald-300">' + fmt(snap.prepaid_deposits_total) + '</strong></div>' +
+              '</div>'
+            : '<div class="text-xs text-slate-300 space-y-1.5">' +
+                '<div>VIP / Booth Activity: <strong>' + snap.vip_orders_count + ' check(s)</strong> (' + fmt(snap.vip_revenue) + ') • Deposits: <strong>' + fmt(snap.prepaid_deposits_total) + '</strong>.</div>' +
+                '<div class="rounded-lg bg-slate-950 border border-sky-500/30 px-2.5 py-1.5 text-[11px] text-sky-200 font-bold">Unlock Prepaid VIP Booth Deposits & SMS Feeder</div>' +
+              '</div>'
+        }
+      ];
+
+      grid.innerHTML = cards.map(function(c) {
+        const cta = c.unlocked
+          ? '<a href="' + c.ssoUrl + '" target="_blank" rel="noopener" class="block text-center py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase transition">↗ Launch ' + c.domain + '</a>'
+          : '<a href="' + c.stripeUrl + '" target="_blank" rel="noopener" class="block text-center py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase transition">🔓 Unlock Live Cartridge</a>';
+        return '<div class="titanium-panel rounded-2xl p-4 border ' + c.border + ' flex flex-col justify-between gap-3">' +
+          '<div class="space-y-2">' +
+            '<div class="flex items-center justify-between gap-1">' +
+              '<span class="text-xs font-black uppercase ' + c.accent + '">' + c.badge + '</span>' +
+              '<span class="px-2 py-0.5 rounded text-[9px] font-black uppercase ' + (c.unlocked ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-900 border border-slate-700 text-slate-400") + '">' + (c.unlocked ? "● SSO ACTIVE" : "LOCKED") + '</span>' +
+            '</div>' +
+            c.bodyHtml +
+          '</div>' +
+          cta +
+        '</div>';
+      }).join("");
+    }
+     <!-- DATE RANGE PRESETS + CUSTOM START/END -->
+      <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="setReportDatePreset('TODAY')" id="rpt-preset-TODAY" class="px-3 py-1.5 rounded-xl font-black bg-emerald-500 text-slate-950 transition">Today (Live Shift)</button>
+          <button onclick="setReportDatePreset('YESTERDAY')" id="rpt-preset-YESTERDAY" class="px-3 py-1.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">Yesterday</button>
+          <button onclick="setReportDatePreset('WTD')" id="rpt-preset-WTD" class="px-3 py-1.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">Week-to-Date</button>
+          <button onclick="setReportDatePreset('MTD')" id="rpt-preset-MTD" class="px-3 py-1.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">Month-to-Date</button>
+          <button onclick="setReportDatePreset('CUSTOM')" id="rpt-preset-CUSTOM" class="px-3 py-1.5 rounded-xl font-bold bg-slate-900 text-amber-300 border border-amber-500/40 hover:border-amber-400 transition">Custom Start/End</button>
+        </div>
+
+        <div id="rpt-custom-date-wrap" class="hidden flex-wrap items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5">
+          <span class="text-[10px] font-bold uppercase text-slate-400">Start:</span>
+          <input id="rpt-date-start" type="date" class="no-touch-kb bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold text-xs" />
+          <span class="text-[10px] font-bold uppercase text-slate-400">End:</span>
+          <input id="rpt-date-end" type="date" class="no-touch-kb bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold text-xs" />
+          <button onclick="applyCustomReportDates()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black text-xs">Apply</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LAYER 2: CARBON SIGNATURE KPI STRIP + STAFF MPLH LEADERBOARD -->
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="titanium-panel rounded-2xl p-4 border border-amber-500/30 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-amber-400">Theo Bar COGS %</span>
+            <span id="rpt-guard-bar" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-black">Target ≤ 14.0%</span>
+          </div>
+          <div id="rpt-kpi-bar-pct" class="text-2xl font-black text-white">0.0%</div>
+          <div id="rpt-kpi-bar-sub" class="text-[11px] text-slate-400 font-semibold">$0.00 COGS on $0.00 Bar Sales</div>
+        </div>
+
+        <div class="titanium-panel rounded-2xl p-4 border border-emerald-500/30 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">Theo Food COGS %</span>
+            <span id="rpt-guard-food" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-black">Target ≤ 22.0%</span>
+          </div>
+          <div id="rpt-kpi-food-pct" class="text-2xl font-black text-white">0.0%</div>
+          <div id="rpt-kpi-food-sub" class="text-[11px] text-slate-400 font-semibold">$0.00 COGS on $0.00 Food Sales</div>
+        </div>
+
+        <div class="titanium-panel rounded-2xl p-4 border border-sky-500/30 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-sky-400">Live Labor % of Net</span>
+            <span id="rpt-guard-labor" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-bold">0 Shifts</span>
+          </div>
+          <div id="rpt-kpi-labor-pct" class="text-2xl font-black text-white">0.0%</div>
+          <div id="rpt-kpi-labor-sub" class="text-[11px] text-slate-400 font-semibold">$0.00 Wages on $0.00 Net Sales</div>
+        </div>
+
+        <div class="titanium-panel rounded-2xl p-4 border border-rehg-gold/50 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider rehg-gold">Real-Time Prime Cost %</span>
+            <span id="rpt-guard-prime" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-black">COGS + Labor</span>
+          </div>
+          <div id="rpt-kpi-prime-pct" class="text-2xl font-black text-emerald-400">0.0%</div>
+          <div id="rpt-kpi-prime-sub" class="text-[11px] text-slate-400 font-semibold">$0.00 Prime on $0.00 Net Sales</div>
+        </div>
+      </div>
+
+      <!-- STAFF MARGIN-PER-LABOR-HOUR (MPLH) LEADERBOARD -->
+      <div class="titanium-panel rounded-2xl p-5 border border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <span class="text-[10px] font-black uppercase tracking-wider rehg-gold">Carbon Signature Productivity Metric</span>
+            <h3 class="text-sm font-black uppercase text-white">🏆 Staff Margin-Per-Labor-Hour (MPLH) Leaderboard</h3>
+          </div>
+          <span class="text-[11px] text-slate-400">Ranked by <strong class="text-emerald-400">(Net Sales − Theo COGS) ÷ Paid Clock Hours</strong></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                <th class="py-2 pr-3">Rank</th>
+                <th class="py-2 pr-3">Staff Member</th>
+                <th class="py-2 pr-3">Role</th>
+                <th class="py-2 pr-3 text-right">Closed Checks</th>
+                <th class="py-2 pr-3 text-right">Net Sales</th>
+                <th class="py-2 pr-3 text-right">Theo COGS</th>
+                <th class="py-2 pr-3 text-right">Net Margin $</th>
+                <th class="py-2 pr-3 text-right">Labor Hrs</th>
+                <th class="py-2 text-right text-emerald-400">MPLH ($/Hr)</th>
+              </tr>
+            </thead>
+            <tbody id="rpt-mplh-tbody" class="divide-y divide-slate-900">
+              <tr><td colspan="9" class="py-4 text-center text-slate-500">0 shifts / closed checks in selected window.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
