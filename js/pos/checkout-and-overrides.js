@@ -761,3 +761,79 @@
       pendingVoidLineIdx = idx;
       requestManagerOverride("VOID_ITEM");
     }
+ async function closeAndPushCheck(paymentMeta) {
+      const liveItems = getActiveTicketItems();
+      if (liveItems.length === 0) return;
+      const meta = paymentMeta || { gateway: getActiveGatewayMode(), entry_mode: activePaymentMethod, auth_ref: "POS-" + Date.now() };
+      const tabName = document.getElementById("active-tab-name").value.trim() || document.getElementById("ticket-tab-name").value.trim() || "Bar Walk-In";
+      const totals = getTicketTotals();
+      const modelBGuests = computeSilentModelBGuests(liveItems);
+      const ccTipVal = activePaymentMethod !== "CASH"
+        ? Math.max(0, parseFloat(document.getElementById("ticket-cc-tip").value || "0"))
+        : 0;
+
+      let splitPayments = [];
+      if (activePaymentMethod === "SPLIT") {
+        const cashPart = Math.min(totals.total, Math.max(0, parseFloat(document.getElementById("split-cash-amt").value || "0")));
+        const cardPart = Math.max(0, Number((totals.total - cashPart).toFixed(2)));
+        splitPayments = [{ tender: "CASH", amount: Number(cashPart.toFixed(2)) }, { tender: "CARD", amount: cardPart }];
+      }
+
+      const itemsSnapshot = JSON.parse(JSON.stringify(ticket));
+      let orderId = activeOpenTabId;
+
+      const commonOrderFields = {
+        tab_name: tabName,
+        table_code: activeTableCode || tabName,
+        station_name: terminalStationId,
+        order_mode: activeOrderMode,
+        order_source: activeOrderSource,
+        payment_method: activePaymentMethod,
+        payment_gateway: meta.gateway,
+        card_entry_mode: meta.entry_mode,
+        processor_ref: meta.auth_ref,
+        house_account_id: meta.house_account_id || null,
+        split_payments: splitPayments,
+        cc_tip: ccTipVal,
+        tip_amount: ccTipVal,
+        auto_grat: totals.autoGrat,
+        auto_grat_pct: activeAutoGratPct,
+        guest_count_stated: guestCountStated,
+        guest_count_calculated: modelBGuests,
+        status: "CLOSED",
+        items: itemsSnapshot,
+        gross_subtotal: totals.grossSubtotal,
+        discount_amount: totals.discountAmt,
+        discount_pct: totals.discountPct,
+        subtotal: totals.subtotal,
+        tax: totals.tax,
+        total_amount: totals.total,
+        total_retail: totals.subtotal,
+        total_cogs: totals.totalCogs
+      };
+
+      if (activeOpenTabId) {
+        await routeItemsToPrep(orderId, tabName, itemsSnapshot, activeOrderSource);
+        const { error } = await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, commonOrderFields);
+        if (error) return showCarbonToast("Error closing held tab: " + error.message, "error");
+      } else {
+        const ins = await safeInsertWithColumnFallback("orders", Object.assign({
+          venue_id: VENUE_ID,
+          staff_id: currentUser ? currentUser.id : null,
+          staff_name: currentUser ? currentUser.full_name : "Staff",
+          service_mode: isOwnerSkinActive ? "OWNER_SKIN" : serviceMode,
+          is_owner_skin: isOwnerSkinActive
+        }, commonOrderFields));
+        if (ins && ins.error) return showCarbonToast("Error closing check: " + ins.error.message, "error");
+        orderId = ins && ins.data ? ins.data.id : ("ORD-" + Date.now());
+        await routeItemsToPrep(orderId, tabName, itemsSnapshot, activeOrderSource);
+      }
+
+      await runSilentMicroDepletion(orderId, itemsSnapshot, activeOrderMode, guestCountStated, modelBGuests);
+await emitCarbonSuiteSyncEvent("ORDER_CLOSED_RING", {
+    order_id: orderId || null,
+    tab_name: tabName,
+    total: totals && totals.total ? totals.total : 0,
+    subtotal: totals && totals.subtotal ? totals.subtotal : 0,
+    tax: totals && totals.tax ? totals.tax : 0
+  });
