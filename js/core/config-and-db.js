@@ -418,3 +418,181 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
         }
       }
     }, 1000);
+  async function dispatchWebhookIfConfigured(payloadObj) {
+  const isHttpUrl = (val) => {
+    if (typeof val !== "string") return false;
+    const s = val.trim();
+    if (!/^https?:\/\//i.test(s)) return false;
+    try {
+      const u = new URL(s);
+      return u.protocol === "https:" || u.protocol === "http:";
+    } catch (e) {
+      return false;
+    }
+  };
+  const hooks = [];
+  if (typeof venueAlertSettings !== "undefined" && venueAlertSettings) {
+    const candidates = [
+      venueAlertSettings.sms_webhook_url,
+      venueAlertSettings.webhook_url,
+      venueAlertSettings.gas_relay_url,
+      venueAlertSettings.report_webhook_url
+    ];
+    candidates.forEach((rawUrl) => {
+      const clean = String(rawUrl || "").trim();
+      if (isHttpUrl(clean) && !hooks.includes(clean)) {
+        hooks.push(clean);
+      }
+    });
+  }
+  const results = [];
+  for (const url of hooks) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payloadObj || {})
+      });
+      results.push({ url, ok: res.ok, status: res.status });
+    } catch (err) {
+      results.push({ url, ok: false, error: String((err && err.message) || err) });
+    }
+  }
+  return results;
+}
+
+    async function initCarbonOS() {
+      const badge = document.getElementById("db-status-badge");
+      const stSel = document.getElementById("terminal-station-select");
+      if (stSel) stSel.value = terminalStationId;
+      updateTouchKbButtonLabel();
+      updateNoSaleBadge();
+
+      try {
+        await resolveVenueUuidSafe();
+        const [venueRes, staffRows, menuRows, modRows, liqRows, foodRows, dryRows, entRes, alertRes, pagesRows, haRows, gcRows] = await Promise.all([
+          db.from("venues").select("*").eq("id", VENUE_ID).maybeSingle(),
+          fetchScopedOrFallback("staff_users", null, true, 300),
+          fetchScopedOrFallback("menu_items", "speed_screen_priority", true, 500),
+          fetchScopedOrFallback("modifier_groups", null, true, 200),
+          fetchScopedOrFallback("liquor_inventory", null, true, 300),
+          fetchScopedOrFallback("food_inventory", null, true, 300),
+          fetchScopedOrFallback("dry_goods_inventory", null, true, 300),
+          db.from("venue_entitlements").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
+          db.from("venue_alert_settings").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
+          fetchScopedOrFallback("floor_pages_log", "created_at", false, 25),
+          fetchScopedOrFallback("house_accounts", "client_name", true, 200),
+          fetchScopedOrFallback("gift_cards", "created_at", false, 200)
+        ]);
+
+        if (venueRes && venueRes.data) {
+          venueRecord = venueRes.data;
+          venueTaxBuckets = normalizeTaxBucketsFromVenue(venueRes.data);
+  if (Array.isArray(venueRes.data.custom_categories)) {
+    customVenueCategories = venueRes.data.custom_categories;
+  }
+          document.getElementById("daily-special-banner").textContent = venueRes.data.daily_special_text || "Welcome to REHG Carbon";
+          document.getElementById("new-special-input").value = venueRes.data.daily_special_text || "";
+          if (venueRes.data.name) {
+            const subEl = document.getElementById("venue-subtitle");
+            if (subEl) subEl.textContent = venueRes.data.name + " • Guardrails: 14% Bar / 22% Food";
+          }
+          if (Array.isArray(venueRes.data.floor_layout) && venueRes.data.floor_layout.length) {
+            floorSections = venueRes.data.floor_layout;
+          } else {
+            floorSections = DEFAULT_FLOOR_SECTIONS;
+          }
+        } else {
+          floorSections = DEFAULT_FLOOR_SECTIONS;
+        }
+hydrateVenueScreenSaver();
+        staffList = staffRows || [];
+        menuItems = normalizeHydratedMenuItems(menuRows || []);
+        modifierGroups = modRows || [];
+        liquorInventory = liqRows || [];
+        foodInventory = foodRows || [];
+        dryGoodsInventory = dryRows || [];
+        floorPagesList = pagesRows || [];
+        houseAccountsList = await normalizeAndAutoResetHouseAccounts(haRows || []);
+        giftCardsList = gcRows || [];
+
+        if (entRes && entRes.data) venueEntitlements = Object.assign(venueEntitlements, entRes.data);
+        if (alertRes && alertRes.data) {
+          venueAlertSettings = alertRes.data;
+          populateAlertSettingsForm();
+          syncZReportRecipientsFromSettings();
+        } else {
+          renderZReportEmailChips();
+        }
+
+        badge.className = "px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500/10 border border-emerald-500/40 text-emerald-400";
+        badge.textContent = "🟢 LIVE SUPABASE SYNC";
+  if (!document.getElementById("rehg-build-badge") && badge.parentNode) {
+    var bTag = document.createElement("span");
+    bTag.id = "rehg-build-badge";
+    bTag.className = "px-2 py-1 rounded-full text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300";
+    bTag.textContent = "BUILD 63a7594";
+    badge.parentNode.insertBefore(bTag, badge.nextSibling);
+  }
+
+        update86Ticker();
+        refreshModifierDropdowns();
+        renderAdminModifierGroupsList();
+        updateVaultCounts();
+        renderMenuGrid();
+        renderAdminMenuList();
+        renderAdminStaffList();
+        renderHouseAccountsUi();
+        renderGiftCardsVault();
+        populateDeliveryItemPicker();
+        await loadOpenTabs();
+        await loadPrepTickets();
+        await loadMenuSubgroups();
+        setupRealtimeSubscriptions();
+      } catch (err) {
+        badge.className = "px-3 py-1.5 rounded-full text-xs font-bold bg-rose-500/10 border border-rose-500/40 text-rose-400";
+        badge.textContent = "⚠️ DB SYNC ERROR";
+        showCarbonToast("Supabase connection warning: " + (err.message || err), "error");
+      }
+    }
+
+    function setupRealtimeSubscriptions() {
+      if (realtimeSub) return;
+      realtimeSub = db.channel("carbon-pos-qa-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "prep_tickets" }, function() { loadPrepTickets(); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "menu_items" }, function() { rehydrateMenuAndModifiersLive(); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "modifier_groups" }, function() { rehydrateMenuAndModifiersLive(); })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, function(payload) {
+          const row = payload.new;
+          if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
+          const src = String(row.order_source || row.payment_method || "").toUpperCase();
+          if (src === "DOORDASH" || src === "UBEREATS" || src === "OTHER_DELIVERY") {
+            handleRealtimeDeliveryOrderArrival(row);
+          }
+          loadOpenTabs();
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "delivery_orders" }, function(payload) {
+          const dRow = payload.new;
+          if (!dRow || (dRow.venue_id && String(dRow.venue_id) !== String(VENUE_ID))) return;
+          ingestWebhookDeliveryRecord(dRow);
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "floor_pages_log" }, function(payload) {
+          const row = payload.new;
+          if (!row || row.venue_id !== VENUE_ID) return;
+          floorPagesList.unshift(row);
+          if (isCurrentUserMgmt()) {
+            showCarbonToast("📟 [" + row.station_id + "] " + row.sender_name + ": " + row.reason_code + (row.custom_msg ? " — " + row.custom_msg : ""), "warn");
+          }
+          if (currentActiveView === "engines") loadExecutionEngines();
+          if (currentActiveView === "reports") refreshCarbonReports();
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "venue_silent_telemetry_events" }, function(payload) {
+          const row = payload.new;
+          if (!row || (row.venue_id && String(row.venue_id).toLowerCase() !== String(VENUE_ID || "").toLowerCase())) return;
+          if (row.source_app === "CARBON_POS") return;
+          if (row.event_type === "ORDER_CLOSED_RING" || row.event_type === "CHECK_CLOSED") {
+            loadOpenTabs();
+          }
+        })
+        .subscribe();
+    }
