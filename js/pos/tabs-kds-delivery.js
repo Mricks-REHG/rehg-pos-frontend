@@ -1029,3 +1029,370 @@ async function deleteMenuItem(itemId) {
       if (error) showCarbonToast("Bump error: " + error.message, "error");
       await loadPrepTickets();
     }
+      <button onclick="initiateCheckoutFlow()" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition">
+  💳 PAY / CASH OUT CHECK
+</button>
+    <button onclick="closeCcCheckoutModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+    function closeCcCheckoutModal() {
+      document.getElementById("cc-checkout-modal").classList.add("hidden");
+    }
+ <div class="grid grid-cols-2 gap-2 text-xs">
+        <button id="cc-tab-emv" onclick="switchCcEntryMode('EMV_READER')" class="py-2.5 rounded-xl font-black bg-sky-500 text-slate-950">📡 EMV Tap / Chip / Swipe</button>
+        <button id="cc-tab-manual" onclick="switchCcEntryMode('MANUAL_KEYED')" class="py-2.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700">⌨️ Manual Card Entry</button>
+      </div>
+     const gw = getActiveGatewayMode();
+      document.getElementById("cc-modal-gateway-badge").textContent = "GATEWAY: " + gw;
+      document.getElementById("cc-modal-charge-total").textContent = fmt(cardPortion + ccTipVal);
+      switchCcEntryMode("EMV_READER");
+      document.getElementById("cc-checkout-modal").classList.remove("hidden");
+    }
+
+
+
+    function switchCcEntryMode(mode) {
+      activeCcEntryMode = mode;
+      const emvPane = document.getElementById("cc-pane-emv");
+      const manPane = document.getElementById("cc-pane-manual");
+      document.getElementById("cc-tab-emv").className = mode === "EMV_READER"
+        ? "py-2.5 rounded-xl font-black bg-sky-500 text-slate-950"
+        : "py-2.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700";
+      document.getElementById("cc-tab-manual").className = mode === "MANUAL_KEYED"
+        ? "py-2.5 rounded-xl font-black bg-amber-500 text-slate-950"
+        : "py-2.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700";
+      emvPane.classList.toggle("hidden", mode !== "EMV_READER");
+      manPane.classList.toggle("hidden", mode !== "MANUAL_KEYED");
+    }
+    async function authorizeCardSettlement(entryMode) {
+      const gw = getActiveGatewayMode();
+      let last4 = "EMV";
+      if (entryMode === "MANUAL_KEYED") {
+        const rawNum = document.getElementById("cc-manual-num").value.replace(/\D/g, "");
+        const exp = document.getElementById("cc-manual-exp").value.trim();
+        const cvv = document.getElementById("cc-manual-cvv").value.trim();
+        if (rawNum.length < 13 || !exp || cvv.length < 3) {
+          return showCarbonToast("Enter valid Card #, MM/YY Expiration, and CVV.", "error");
+        }
+        last4 = rawNum.slice(-4);
+      }
+       <button onclick="authorizeCardSettlement('EMV_TAP_CHIP')" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase shadow-lg shadow-emerald-500/20">
+          ✓ Authorize EMV Tap / Chip Capture
+        </button>
+        <button onclick="authorizeCardSettlement('MANUAL_KEYED')" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">
+          ✓ Charge Manually Keyed Card
+        </button>
+       // =========================================================================
+    // "NO SALE" DRAWER POP -> SILENT SYNC TO GOVERNANCE_AUDITS (CARBON | LOSS)
+    // =========================================================================
+    function openNoSaleModal() {
+      document.getElementById("no-sale-pin").value = "";
+      document.getElementById("no-sale-modal").classList.remove("hidden");
+    }
+
+    async function confirmNoSaleDrawerPop() {
+      const reason = document.getElementById("no-sale-reason").value;
+      const pinVal = document.getElementById("no-sale-pin").value.trim();
+      let approverName = currentUser ? currentUser.full_name : "Staff";
+      let approverTier = currentUser ? getNormalizedRole(currentUser) : "Staff";
+
+      if (pinVal) {
+        const mgr = pinVal === "2424"
+          ? { full_name: "Michael Ricks (Master Override)", role_tier: "Owner" }
+          : staffList.find(function(s) { return String(s.pin_code) === pinVal; });
+        if (mgr) {
+          approverName = mgr.full_name;
+          approverTier = getNormalizedRole(mgr);
+        }
+      }
+
+      shiftNoSaleCount += 1;
+      localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, String(shiftNoSaleCount));
+      updateNoSaleBadge();
+      document.getElementById("no-sale-modal").classList.add("hidden");
+
+      const staffWho = currentUser ? currentUser.full_name : "Terminal";
+      await safeInsertWithColumnFallback("governance_audits", {
+        venue_id: VENUE_ID,
+        audit_type: "NO_SALE",
+        action_type: "NO_SALE",
+        severity: "WARNING",
+        staff_name: staffWho,
+        approver_name: approverName,
+        requested_by: staffWho,
+        approved_by: approverName,
+        approver_tier: approverTier,
+        reason: reason,
+        amount_affected: 0,
+        summary: "NO_SALE Drawer Pop #" + shiftNoSaleCount + " at " + terminalStationId + " by " + staffWho + " (Auth: " + approverName + ") — " + reason
+      });
+
+      await loadTimeclockAndAudits();
+      showCarbonToast("🔓 Cash Drawer Popped (No-Sale #" + shiftNoSaleCount + " synced to CARBON | LOSS)!", "warn");
+    } </div>
+      <button onclick="confirmNoSaleDrawerPop()" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-black text-xs uppercase">🔓 Pop Drawer & Log to Governance Audits</button>
+    </div>
+        function setCompDiscountMode(mode) {
+      activeCompInputMode = mode === "AMT" ? "AMT" : "PCT";
+      const btnPct = document.getElementById("comp-mode-pct");
+      const btnAmt = document.getElementById("comp-mode-amt");
+      const presets = document.getElementById("comp-pct-presets");
+      const inp = document.getElementById("override-comp-amount");
+      if (btnPct) {
+        btnPct.className = activeCompInputMode === "PCT"
+          ? "px-2.5 py-1 rounded bg-amber-500 text-slate-950"
+          : "px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300";
+      }
+      if (btnAmt) {
+        btnAmt.className = activeCompInputMode === "AMT"
+          ? "px-2.5 py-1 rounded bg-amber-500 text-slate-950"
+          : "px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300";
+      }
+      if (presets) presets.classList.toggle("hidden", activeCompInputMode !== "PCT");
+      if (inp) {
+        inp.value = "";
+        inp.placeholder = activeCompInputMode === "PCT"
+          ? "Enter % (e.g. 20) — Blank = 100% Comp"
+          : "Enter Dollar Discount ($ — Blank = Full Comp)";
+      }
+    }
+
+    function applyQuickCompPreset(pct) {
+      setCompDiscountMode("PCT");
+      const inp = document.getElementById("override-comp-amount");
+      if (inp) inp.value = String(pct);
+    }
+
+    function requestManagerOverride(action) {
+      pendingOverrideAction = action;
+      let labelText = action;
+      if (action === "VOID_ITEM" && pendingVoidLineIdx !== null && ticket[pendingVoidLineIdx]) {
+        labelText = "VOID SENT ITEM: " + ticket[pendingVoidLineIdx].name;
+      } else if (action === "REOPEN_CHECK") {
+        labelText = "REOPEN CLOSED CHECK";
+      }
+      document.getElementById("override-action-label").textContent = labelText;
+      document.getElementById("override-pin-input").value = "";
+      document.getElementById("override-comp-amount").value = "";
+      document.getElementById("override-comp-wrap").classList.toggle("hidden", action !== "COMP_DISC");
+      document.getElementById("override-transfer-wrap").classList.toggle("hidden", action !== "TRANSFER_CHECK");
+      if (action === "COMP_DISC") setCompDiscountMode("PCT");
+
+      if (action === "TRANSFER_CHECK") {
+        const sel = document.getElementById("override-transfer-select");
+        sel.innerHTML = staffList.length
+          ? staffList.map(function(s) {
+              return '<option value="' + s.id + '">' + escHtml(s.full_name) + ' (' + escHtml(getNormalizedRole(s)) + ')</option>';
+            }).join("")
+          : '<option value="">No staff provisioned in staff_users</option>';
+      }
+      document.getElementById("override-modal").classList.remove("hidden");
+    }
+
+    function closeOverrideModal() {
+      document.getElementById("override-modal").classList.add("hidden");
+      pendingOverrideAction = null;
+      pendingVoidLineIdx = null;
+      pendingReopenOrderId = null;
+    }
+
+    async function confirmManagerOverride(isBio) {
+      const reason = document.getElementById("override-reason-select").value;
+      const pinVal = document.getElementById("override-pin-input").value.trim();
+      let approver = isBio
+        ? staffList.find(function(s) {
+            return s.biometric_enabled && OVERRIDE_TIERS.some(function(t) { return t.toUpperCase() === getNormalizedRole(s).toUpperCase(); });
+          })
+        : staffList.find(function(s) {
+            return String(s.pin_code) === String(pinVal) &&
+              OVERRIDE_TIERS.some(function(t) { return t.toUpperCase() === getNormalizedRole(s).toUpperCase(); });
+          });
+
+      if (!approver && pinVal === "2424") {
+        approver = { id: null, full_name: "Michael Ricks (Master Override)", role: "Owner", role_tier: "Owner" };
+      }
+
+      if (!approver) {
+        showCarbonToast("❌ Invalid Manager / Admin / Owner PIN.", "error");
+        return;
+      }
+      const approverName = approver.full_name;
+      const approverTier = getNormalizedRole(approver);
+
+      const liveLines = getActiveTicketItems();
+      const fullSub = liveLines.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
+      const rawCompStr = String(document.getElementById("override-comp-amount").value || "").trim();
+      const rawCompVal = parseFloat(rawCompStr);
+      let compPctApplied = 0;
+      let affectedAmt = fullSub;
+
+      if (pendingOverrideAction === "COMP_DISC") {
+        if (!rawCompStr || isNaN(rawCompVal) || rawCompVal <= 0) {
+          compPctApplied = 100;
+          affectedAmt = fullSub;
+        } else if (activeCompInputMode === "PCT") {
+          compPctApplied = Math.min(100, Math.max(0, rawCompVal));
+          affectedAmt = Number((fullSub * (compPctApplied / 100)).toFixed(2));
+        } else {
+          compPctApplied = 0;
+          affectedAmt = Math.min(fullSub, Number(rawCompVal.toFixed(2)));
+        }
+      } else if (pendingOverrideAction === "VOID_ITEM" && pendingVoidLineIdx !== null && ticket[pendingVoidLineIdx]) {
+        const vLine = ticket[pendingVoidLineIdx];
+        affectedAmt = Number((Number(vLine.price || 0) * Number(vLine.qty || 1)).toFixed(2));
+      } else if (pendingOverrideAction === "REOPEN_CHECK") {
+        const targetClosed = recentClosedChecksList.find(function(c) { return String(c.id) === String(pendingReopenOrderId); });
+        affectedAmt = targetClosed ? Number(targetClosed.total_amount || targetClosed.subtotal || 0) : 0;
+      }
+
+      const snapshot = JSON.parse(JSON.stringify(ticket));
+      const singleLimit = Number((venueAlertSettings && venueAlertSettings.single_override_limit) || 50);
+      const isTripwireBreach = affectedAmt >= singleLimit && pendingOverrideAction !== "REOPEN_CHECK" && pendingOverrideAction !== "TRANSFER_CHECK";
+
+      const staffActor = currentUser ? currentUser.full_name : "Staff";
+      const { error: audErr } = await safeInsertWithColumnFallback("governance_audits", {
+        venue_id: VENUE_ID,
+        audit_type: pendingOverrideAction,
+        action_type: pendingOverrideAction,
+        severity: isTripwireBreach ? "CRITICAL" : "WARNING",
+        staff_name: staffActor,
+        approver_name: approverName,
+        requested_by: staffActor,
+        approved_by: approverName,
+        approver_tier: approverTier,
+        reason: reason,
+        amount_affected: affectedAmt,
+        ticket_snapshot: snapshot,
+        summary: pendingOverrideAction + " (" + fmt(affectedAmt) + ") at " + terminalStationId + " by " + staffActor + " • Approved by " + approverName + " — " + reason
+      });
+      if (audErr) showCarbonToast("Audit log warning: " + audErr.message, "warn");
+
+      if (isTripwireBreach) {
+        const alertMsg = pendingOverrideAction + " BREACH (" + fmt(affectedAmt) + " >= " + fmt(singleLimit) + ") on " + terminalStationId + " (" + staffActor + ")";
+        flashOriginatingRedAlert(alertMsg);
+        await logAndDispatchFloorPage({
+          page_type: "RED_ALERT_TRIPWIRE",
+          target_role: "MOD",
+          reason_code: "ENGINE RED TRIPWIRE BREACH",
+          custom_msg: alertMsg,
+          severity: "CRITICAL",
+          owner_feed_visible: true
+        });
+      }
+
+      if (pendingOverrideAction === "VOID_TICKET") {
+        if (activeOpenTabId) {
+          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, { status: "VOIDED" });
+          activeOpenTabId = null;
+          await loadOpenTabs();
+        }
+        activeDiscountAmt = 0;
+        activeDiscountPct = 0;
+        ticket = [];
+        renderTicket();
+      } else if (pendingOverrideAction === "VOID_ITEM" && pendingVoidLineIdx !== null && ticket[pendingVoidLineIdx]) {
+        const voidedLine = ticket[pendingVoidLineIdx];
+        voidedLine.voided = true;
+        voidedLine.void_reason = reason;
+        const kdsTarget = isFoodMenuItem(voidedLine) ? "KITCHEN" : "SERVICE_BAR";
+        const tabLbl = document.getElementById("active-tab-name").value.trim() || document.getElementById("ticket-tab-name").value.trim() || "Open Check";
+
+        await safeInsertWithColumnFallback("prep_tickets", {
+          venue_id: VENUE_ID,
+          order_id: String(activeOpenTabId || ("VOID-" + Date.now())),
+          tab_name: "❌ VOID ITEM — " + tabLbl,
+          table_or_tab: tabLbl,
+          order_mode: activeOrderMode,
+          station: kdsTarget,
+          kds_station: kdsTarget,
+          server_name: staffActor,
+          item_name: "🚫 DO NOT MAKE / VOIDED: " + voidedLine.name,
+          qty: Number(voidedLine.qty || 1),
+          items: [{ name: "🚫 VOIDED: " + voidedLine.name, qty: Number(voidedLine.qty || 1), mods: [reason], void_notice: true }],
+          status: "PENDING"
+        });
+
+        renderTicket();
+        if (activeOpenTabId) {
+          const nextTotals = getTicketTotals();
+          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, {
+            items: ticket,
+            gross_subtotal: nextTotals.grossSubtotal,
+            discount_amount: nextTotals.discountAmt,
+            discount_pct: nextTotals.discountPct,
+            subtotal: nextTotals.subtotal,
+            tax: nextTotals.tax,
+            auto_grat: nextTotals.autoGrat,
+            total_amount: nextTotals.total,
+            total_retail: nextTotals.subtotal,
+            total_cogs: nextTotals.totalCogs
+          });
+          await loadOpenTabs();
+        }
+        await loadPrepTickets();
+      } else if (pendingOverrideAction === "COMP_DISC" && liveLines.length) {
+        activeDiscountPct = compPctApplied;
+        activeDiscountAmt = affectedAmt;
+        renderTicket();
+        if (activeOpenTabId) {
+          const nextTotals = getTicketTotals();
+          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, {
+            gross_subtotal: nextTotals.grossSubtotal,
+            discount_amount: nextTotals.discountAmt,
+            discount_pct: nextTotals.discountPct,
+            subtotal: nextTotals.subtotal,
+            tax: nextTotals.tax,
+            auto_grat: nextTotals.autoGrat,
+            total_amount: nextTotals.total,
+            total_retail: nextTotals.subtotal
+          });
+          await loadOpenTabs();
+        }
+      } else if (pendingOverrideAction === "REOPEN_CHECK" && pendingReopenOrderId) {
+        await safeUpdateWithColumnFallback("orders", "id", pendingReopenOrderId, { status: "OPEN" });
+        await loadOpenTabs();
+        recallOpenTab(pendingReopenOrderId);
+        showCarbonToast("🔓 Closed check reopened to OPEN status for adjustment!", "ok");
+      } else if (pendingOverrideAction === "TRANSFER_CHECK") {
+        const targetId = document.getElementById("override-transfer-select").value;
+        const targetStaff = staffList.find(function(s) { return String(s.id) === String(targetId); });
+        if (activeOpenTabId && targetStaff) {
+          const nextTransfers = Number((openTabsList.find(function(t) { return t.id === activeOpenTabId; }) || {}).transfer_count || 0) + 1;
+          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, {
+            staff_id: targetStaff.id,
+            staff_name: targetStaff.full_name,
+            transfer_count: nextTransfers
+          });
+          await loadOpenTabs();
+        }
+        if (targetStaff) {
+          showCarbonToast("🔄 Check transferred to " + targetStaff.full_name, "ok");
+        }
+      }
+
+      closeOverrideModal();
+      await loadTimeclockAndAudits();
+      showCarbonToast("🛡️ Override approved & logged under " + approverName, "ok");
+    }
+         <!-- MANAGER OVERRIDE & SPLIT CHECK CONTROLS -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" onclick="openSplitCheckModal()" class="py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/50 text-[11px] font-black text-purple-300">✂️ Split Check</button>
+            <button onclick="requestManagerOverride('COMP_DISC')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-amber-300">🔒 Comp / Disc %</button>
+            <button onclick="requestManagerOverride('VOID_TICKET')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-rose-300">🔒 Void Check</button>
+            <button onclick="requestManagerOverride('TRANSFER_CHECK')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-sky-300">🔒 Transfer</button>
+          </div>
+          function requestReopenClosedCheck(orderId) {
+      pendingReopenOrderId = orderId;
+      document.getElementById("closed-checks-modal").classList.add("hidden");
+      requestManagerOverride("REOPEN_CHECK");
+    }
+    <div>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Manager / Admin / Owner PIN</label>
+        <div class="flex gap-2">
+          <input id="override-pin-input" type="password" maxlength="4" placeholder="4-Digit Executive PIN" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-bold" />
+          <button onclick="confirmManagerOverride(true)" class="px-3 py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-xs font-bold">🪪 Bio</button>
+        </div>
+      </div>
+      <button onclick="confirmManagerOverride(false)" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-black text-xs uppercase">Approve & Log Override</button>
+    </div>
+  </div>
+
