@@ -50,3 +50,576 @@
       </div>
     </div>
   </section>
+ async function clockOutStaff() {
+      if (!currentUser) return showCarbonToast("Log in first.", "warn");
+      if (await checkStaffOpenChecksBlocker(currentUser, "Clocking Out")) return;
+
+      if (!activeShiftRecord || !activeShiftRecord.id || activeShiftRecord.id === "OWNER-AUTO") {
+        activeShiftRecord = await fetchActiveShiftForUser(currentUser);
+      }
+      if (!activeShiftRecord || !activeShiftRecord.id) {
+        return showCarbonToast("No active clock-in shift found for " + currentUser.full_name + ".", "warn");
+      }
+
+      const startMs = activeShiftRecord.clock_in ? new Date(activeShiftRecord.clock_in).getTime() : Date.now();
+      const cash_tips = Math.max(0, parseFloat(document.getElementById("declare-cash-tips").value || "0"));
+      const cc_tips = Number(activeShiftRecord.cc_tips || 0);
+      const hrs = Math.max(0, (Date.now() - (isNaN(startMs) ? Date.now() : startMs)) / 3600000);
+      const { error } = await safeUpdateWithColumnFallback("timeclock_shifts", "id", activeShiftRecord.id, {
+        clock_out: new Date().toISOString(),
+        hours_worked: Number(hrs.toFixed(2)),
+        cash_tips: cash_tips,
+        declared_cash_tips: cash_tips,
+        cc_tips: cc_tips,
+        status: "COMPLETED"
+      });
+      if (error) return showCarbonToast("Clock-out error: " + error.message, "error");
+      document.getElementById("declare-cash-tips").value = "";
+      activeShiftRecord = null;
+      await loadTimeclockAndAudits();
+      showCarbonToast("✅ Shift closed! Cash Tips: " + fmt(cash_tips) + " | Auto-Claimed CC Tips: " + fmt(cc_tips), "ok");
+      fullLogoutTerminal(true);
+    }
+
+    // =========================================================================
+    // LIVE MOD CELL PHONE SMS PAGING (MOD SELECT + GOVERNANCE AUDIT + GAS RELAY + NATIVE SMS:)
+    // =========================================================================
+    function getAvailableModTargets() {
+      const mgrStaff = staffList.filter(function(s) {
+        if (s.is_active === false || s.active === false) return false;
+        const r = getNormalizedRole(s).toUpperCase();
+        return (r === "MANAGER" || r === "MOD" || r === "ADMIN" || r === "OWNER") && s.phone;
+      });
+      const configuredPhones = String(
+        (venueAlertSettings && (venueAlertSettings.mod_phone_numbers || venueAlertSettings.mod_phone || venueAlertSettings.owner_phone)) || ""
+      ).split(",").map(function(p) { return p.trim(); }).filter(Boolean);
+
+      const allPhones = [];
+      mgrStaff.forEach(function(m) {
+        const clean = String(m.phone || "").trim();
+        if (clean && !allPhones.includes(clean)) allPhones.push(clean);
+      });
+      configuredPhones.forEach(function(p) {
+        if (!allPhones.includes(p)) allPhones.push(p);
+      });
+
+      return { mgrStaff: mgrStaff, allPhones: allPhones };
+    }
+
+    function openModPageModal() {
+      document.getElementById("page-mod-note").value = "";
+      const sel = document.getElementById("page-mod-target-select");
+      const info = getAvailableModTargets();
+      if (sel) {
+        let html = '<option value="ALL_MODS" data-phones="' + escHtml(info.allPhones.join(",")) + '">📲 All Active MODs / Configured Cells (' + (info.allPhones.length || 0) + ')</option>';
+        info.mgrStaff.forEach(function(m) {
+          html += '<option value="' + escHtml(m.full_name) + '" data-phones="' + escHtml(m.phone) + '">' +
+            escHtml(m.full_name) + " (" + escHtml(getNormalizedRole(m)) + " • " + escHtml(m.phone) + ")</option>";
+        });
+        sel.innerHTML = html;
+      }
+      syncModNativeSmsHref();
+      document.getElementById("page-mod-modal").classList.remove("hidden");
+    }
+
+    function syncModNativeSmsHref() {
+      const link = document.getElementById("page-mod-native-sms-link");
+      const sel = document.getElementById("page-mod-target-select");
+      if (!link || !sel) return;
+      const opt = sel.options[sel.selectedIndex];
+      const phonesRaw = opt ? (opt.getAttribute("data-phones") || "") : "";
+      const reason = (document.getElementById("page-mod-reason") || {}).value || "MOD Needed";
+      const note = ((document.getElementById("page-mod-note") || {}).value || "").trim();
+      const sender = currentUser ? currentUser.full_name : "POS Terminal";
+      const bodyTxt = "[REHG CARBON • " + terminalStationId + "] " + sender + ": " + reason + (note ? " — " + note : "");
+      const cleanList = phonesRaw.split(",").map(function(x) { return x.replace(/[^\d+]/g, ""); }).filter(Boolean);
+      const isApple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent || "");
+      const sep = isApple ? "&body=" : "?body=";
+      link.href = cleanList.length
+        ? ("sms:" + cleanList[0] + sep + encodeURIComponent(bodyTxt))
+        : ("sms:?body=" + encodeURIComponent(bodyTxt));
+    }
+
+    function openBarbackPageModal() {
+      document.getElementById("barback-custom-text").value = "";
+      document.getElementById("page-barback-modal").classList.remove("hidden");
+    }
+
+    async function logAndDispatchFloorPage(opts) {
+      const sender = currentUser ? currentUser.full_name : "BOH / Floor Terminal";
+      const senderRole = currentUser ? getNormalizedRole(currentUser) : "KDS";
+      const modPhone = opts.override_phones || (venueAlertSettings && (venueAlertSettings.mod_phone_numbers || venueAlertSettings.mod_phone || venueAlertSettings.recipient_phones)) || "";
+      const barbackPhone = (venueAlertSettings && venueAlertSettings.barback_phone) || "";
+      const targetPhone = opts.target_role === "BARBACK_AND_MOD"
+        ? [barbackPhone, modPhone].filter(Boolean).join(", ")
+        : modPhone;
+
+      const smsPayload = {
+        event: "CARBON_FLOOR_SMS_PAGE",
+        venue_id: VENUE_ID,
+        venue_code: VENUE_CODE,
+        station_id: opts.station_id || terminalStationId,
+        sender_name: sender,
+        target_role: opts.target_role || "MOD",
+        target_phone: targetPhone,
+        phone_numbers: String(targetPhone).split(",").map(function(x) { return x.trim(); }).filter(Boolean),
+        reason_code: opts.reason_code,
+        custom_msg: opts.custom_msg || "",
+        timestamp: new Date().toISOString()
+      };
+
+      const sentWebhook = await dispatchWebhookIfConfigured(smsPayload);
+      try {
+        await db.functions.invoke("pos-alert-dispatch", { body: smsPayload });
+      } catch (_) {}
+
+      const row = {
+        venue_id: VENUE_ID,
+        page_type: opts.page_type || "MOD_PAGE",
+        station_id: opts.station_id || terminalStationId,
+        sender_name: sender,
+        sender_role: senderRole,
+        target_role: opts.target_role || "MOD",
+        reason_code: opts.reason_code,
+        custom_msg: opts.custom_msg || "",
+        target_phone: targetPhone || "UNASSIGNED_IN_SETTINGS",
+        sms_status: sentWebhook ? "SENT_RELAY" : (targetPhone ? "LOGGED_SMS_READY" : "IN_APP_ALERT"),
+        severity: opts.severity || "HIGH",
+        owner_feed_visible: Boolean(opts.owner_feed_visible)
+      };
+
+      const ins = await safeInsertWithColumnFallback("floor_pages_log", row);
+      if (ins && ins.data) floorPagesList.unshift(ins.data);
+
+      await safeInsertWithColumnFallback("governance_audits", {
+        venue_id: VENUE_ID,
+        audit_type: "MOD_SMS_PAGE",
+        action_type: "MOD_SMS_PAGE",
+        severity: opts.severity || "HIGH",
+        staff_name: sender,
+        approver_name: opts.target_role || "MOD",
+        requested_by: sender,
+        approved_by: opts.target_role || "MOD",
+        reason: opts.reason_code,
+        amount_affected: 0,
+        summary: "📟 Page [" + (opts.station_id || terminalStationId) + "] " + sender + " -> " + (opts.target_role || "MOD") + ": " + opts.reason_code + (opts.custom_msg ? " (" + opts.custom_msg + ")" : "")
+      });
+    }
+
+    async function dispatchModPage(fromNativeLink) {
+      const sel = document.getElementById("page-mod-target-select");
+      const opt = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex] : null;
+      const targetWho = sel ? sel.value : "MOD";
+      const phones = opt ? (opt.getAttribute("data-phones") || "") : "";
+      const reason = document.getElementById("page-mod-reason").value;
+      const note = document.getElementById("page-mod-note").value.trim();
+      document.getElementById("page-mod-modal").classList.add("hidden");
+
+      await logAndDispatchFloorPage({
+        page_type: "MOD_PAGE",
+        station_id: terminalStationId,
+        target_role: targetWho,
+        override_phones: phones,
+        reason_code: reason,
+        custom_msg: note,
+        severity: reason === "VIP Priority" ? "CRITICAL" : "HIGH",
+        owner_feed_visible: true
+      });
+      showCarbonToast("📟 MOD Paged (" + reason + ")" + (fromNativeLink ? " + Native SMS Opened!" : " via Relay & Audit Log!"), "ok");
+    }
+
+    async function pageManagerToKitchen() {
+      await logAndDispatchFloorPage({
+        page_type: "KITCHEN_KDS_PAGE",
+        station_id: "KITCHEN_KDS_BOH",
+        target_role: "MOD",
+        reason_code: "MOD NEEDED IN KITCHEN IMMEDIATELY",
+        custom_msg: "Dispatched from BOH Kitchen KDS Header",
+        severity: "CRITICAL",
+        owner_feed_visible: true
+      });
+      showCarbonToast("📟 Urgent SMS & Floor Page sent to Shift MOD from Kitchen KDS!", "ok");
+    }
+
+    async function dispatchBarbackSms(presetReason) {
+      document.getElementById("page-barback-modal").classList.add("hidden");
+      await logAndDispatchFloorPage({
+        page_type: "BARBACK_SUPPLY_SMS",
+        station_id: terminalStationId,
+        target_role: "BARBACK_AND_MOD",
+        reason_code: presetReason,
+        custom_msg: "Well: " + terminalStationId,
+        severity: "HIGH",
+        owner_feed_visible: false
+      });
+      showCarbonToast("🧊 Dispatched '" + presetReason + "' [" + terminalStationId + "] to Barback + MOD SMS!", "ok");
+    }
+
+    async function dispatchBarbackCustom() {
+      const txt = document.getElementById("barback-custom-text").value.trim();
+      if (!txt) return showCarbonToast("Type what your bar well needs first.", "warn");
+      document.getElementById("barback-custom-text").value = "";
+      document.getElementById("page-barback-modal").classList.add("hidden");
+      await logAndDispatchFloorPage({
+        page_type: "BARBACK_SUPPLY_SMS",
+        station_id: terminalStationId,
+        target_role: "BARBACK_AND_MOD",
+        reason_code: "WELL SUPPLY REQUEST",
+        custom_msg: txt + " (Well: " + terminalStationId + ")",
+        severity: "HIGH",
+        owner_feed_visible: false
+      });
+      showCarbonToast("🧊 Sent '" + txt + "' [" + terminalStationId + "] to Barback + MOD SMS!", "ok");
+    }
+
+    async function runStaffShiftCheckoutReport() {
+      if (!currentUser) return showCarbonToast("Log in first.", "warn");
+      if (await checkStaffOpenChecksBlocker(currentUser, "Running Shift Report")) return;
+      const sh = await fetchActiveShiftForUser(currentUser) || activeShiftRecord;
+      const sinceIso = (sh && sh.clock_in) ? sh.clock_in : computeReportDateBounds("TODAY").start.toISOString();
+      const allOrders = await fetchScopedOrFallback("orders", "created_at", false, 300);
+      const normName = String(currentUser.full_name || "").trim().toLowerCase();
+      const sinceMs = new Date(sinceIso).getTime();
+      const mine = (allOrders || []).filter(function(o) {
+        if (String(o.status || "").toUpperCase() !== "CLOSED") return false;
+        const createdMs = o.created_at ? new Date(o.created_at).getTime() : Date.now();
+        if (createdMs < sinceMs) return false;
+        return (currentUser.id && o.staff_id === currentUser.id) || String(o.staff_name || "").trim().toLowerCase() === normName;
+      });
+      const net = mine.reduce(function(s, o) { return s + Number(o.subtotal || o.total_retail || 0); }, 0);
+      const cashCollected = mine.filter(function(o) { return String(o.payment_method || "").toUpperCase() === "CASH"; })
+        .reduce(function(s, o) { return s + Number(o.total_amount || 0); }, 0);
+      const tips = mine.reduce(function(s, o) { return s + Number(o.cc_tip || o.tip_amount || 0) + Number(o.auto_grat || 0); }, 0);
+      alert(
+        "🧾 SHIFT CHECKOUT REPORT — " + currentUser.full_name + "\n\n" +
+        "Open Checks Remaining: 0 ✓\n" +
+        "Closed Checks: " + mine.length + "\n" +
+        "Net Sales Rung: " + fmt(net) + "\n" +
+        "Cash Collected Due House: " + fmt(cashCollected) + "\n" +
+        "Auto-Claimed CC + Grat Tips: " + fmt(tips)
+      );
+    }
+// --- CHUNK 3: TERMINAL SHIFT CASH-OUT, OPEN-CHECK BLOCKER & LIVE MOD CHAT ---
+    let modChatFeedRows = [];
+    let modChatChannelSub = null;
+
+    async function triggerTerminalShiftCashOut() {
+      if (!currentUser) return showCarbonToast("Log in first.", "warn");
+      if (await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out")) return;
+      await runStaffShiftCheckoutReport();
+    }
+
+    const _c3OrigCheckOpenBlocker = checkStaffOpenChecksBlocker;
+    checkStaffOpenChecksBlocker = async function(user, actionLabel) {
+      if (!user) return false;
+      const roleU = getNormalizedRole(user).trim().toUpperCase();
+      const isBlockedRole = roleU === "SERVER" || roleU === "BARTENDER" || roleU === "BOTTLE GIRL" || roleU === "BOTTLE_GIRL";
+      if (!isBlockedRole) return await _c3OrigCheckOpenBlocker(user, actionLabel);
+
+      const openRows = await fetchScopedOrFallback("orders", "created_at", false, 300);
+      const userIdStr = user.id != null ? String(user.id).trim().toLowerCase() : "";
+      const userNameStr = String(user.full_name || "").trim().toLowerCase();
+
+      const matchingOpen = (openRows || []).filter(function(o) {
+        if (String(o.status || "").trim().toUpperCase() !== "OPEN") return false;
+        const orderStaffId = o.staff_id != null ? String(o.staff_id).trim().toLowerCase() : "";
+        const orderStaffName = String(o.staff_name || "").trim().toLowerCase();
+        const matchById = Boolean(userIdStr && orderStaffId && orderStaffId === userIdStr);
+        const matchByName = Boolean(userNameStr && orderStaffName && orderStaffName === userNameStr);
+        return matchById || matchByName;
+      });
+
+      if (!matchingOpen.length) return false;
+
+      const descEl = document.getElementById("open-checks-blocker-desc");
+      const listEl = document.getElementById("open-checks-blocker-list");
+      if (descEl) {
+        descEl.textContent = (user.full_name || "Staff") + " (" + getNormalizedRole(user) + ") has " +
+          matchingOpen.length + " OPEN check(s). Close or transfer all open checks before " + (actionLabel || "clocking out") + ":";
+      }
+      if (listEl) {
+        listEl.innerHTML = matchingOpen.map(function(o) {
+          const amt = Number(o.total_amount || o.subtotal || o.total_retail || 0);
+          const chkTag = Number(o.check_number || 0) >= 1001 ? ("CHECK #" + Number(o.check_number) + " • ") : "";
+          const tabLbl = o.tab_name || o.table_code || "Open Check";
+          return '<div class="rounded-xl bg-slate-950 border border-rose-500/40 px-3 py-2 flex items-center justify-between">' +
+            '<span class="font-black text-white">📌 ' + escHtml(chkTag + tabLbl) + '</span>' +
+            '<span class="font-black text-amber-300">' + fmt(amt) + '</span>' +
+          '</div>';
+        }).join("");
+      }
+      document.getElementById("open-checks-blocker-modal").classList.remove("hidden");
+      return true;
+    };
+
+    function applyModQuickChip(chipText) {
+      const inp = document.getElementById("page-mod-note");
+      if (inp) {
+        inp.value = chipText;
+        syncModNativeSmsHref();
+      }
+    }
+
+    function isModLeadershipUser() {
+      if (!currentUser) return false;
+      const r = getNormalizedRole(currentUser).trim().toUpperCase();
+      return r === "MOD" || r === "MANAGER" || r === "ADMIN" || r === "OWNER" || r === "INSTALLER";
+    }
+
+    async function loadLiveModChatFeed() {
+      modChatFeedRows = await fetchScopedOrFallback("mod_chat_messages", "created_at", false, 40);
+      renderLiveModChatFeed();
+    }
+
+    function renderLiveModChatFeed() {
+      const box = document.getElementById("mod-chat-thread-list");
+      if (!box) return;
+      if (!modChatFeedRows.length) {
+        box.innerHTML = '<div class="text-slate-500 text-center py-2">No live MOD chat messages yet for ' + escHtml(VENUE_CODE) + '.</div>';
+        return;
+      }
+      box.innerHTML = modChatFeedRows.slice().reverse().map(function(m) {
+        const tm = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+        const crit = String(m.alert_level || "").toUpperCase() === "CRITICAL";
+        return '<div class="rounded-lg border p-2.5 space-y-1 ' +
+          (crit ? "border-rose-500/60 bg-rose-950/30" : "border-slate-800 bg-slate-900/80") + '">' +
+          '<div class="flex items-center justify-between gap-2 text-[10px]">' +
+            '<span class="font-black text-amber-300">' + escHtml(m.sender_name || "Staff") +
+              ' <em class="text-slate-400">(' + escHtml(m.station_id || terminalStationId) + ')</em></span>' +
+            '<span class="text-slate-400">' + escHtml(m.quick_action || m.alert_level || "") + (tm ? " • " + tm : "") + '</span>' +
+          '</div>' +
+          '<div class="text-xs text-white">' + escHtml(m.message_text || "") + '</div>' +
+        '</div>';
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function ensureModChatRealtime() {
+      if (modChatChannelSub) return;
+      modChatChannelSub = db.channel("carbon-mod-chat-live-" + VENUE_ID)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "mod_chat_messages" }, function(payload) {
+          const row = payload.new;
+          if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
+          if (!modChatFeedRows.some(function(x) { return x.id && x.id === row.id; })) {
+            modChatFeedRows.unshift(row);
+          }
+          renderLiveModChatFeed();
+          if (isModLeadershipUser()) {
+            showCarbonToast("💬 MOD Chat [" + (row.station_id || "") + "] " + (row.sender_name || "Staff") + ": " + (row.message_text || ""), "warn");
+          }
+        })
+        .subscribe();
+    }
+
+    const _c3OrigOpenModModal = openModPageModal;
+    openModPageModal = async function() {
+      _c3OrigOpenModModal();
+      ensureModChatRealtime();
+      await loadLiveModChatFeed();
+    };
+
+    const _c3OrigDispatchMod = dispatchModPage;
+    dispatchModPage = async function(fromNativeLink) {
+      const sel = document.getElementById("page-mod-target-select");
+      const targetWho = sel ? sel.value : "ALL_MOD_MGMT";
+      const reason = (document.getElementById("page-mod-reason") || {}).value || "MOD Alert";
+      const note = ((document.getElementById("page-mod-note") || {}).value || "").trim();
+      const sender = currentUser ? currentUser.full_name : "POS Terminal";
+      const senderRole = currentUser ? getNormalizedRole(currentUser) : "Staff";
+      const msgText = note || reason;
+
+      await safeInsertWithColumnFallback("mod_chat_messages", {
+        venue_id: VENUE_ID,
+        sender_name: sender,
+        sender_role: senderRole,
+        station_id: terminalStationId,
+        recipient_scope: targetWho === "ALL_MOD_MGMT" ? "ALL_MOD_MGMT" : "DIRECT_MOD",
+        target_recipient: targetWho,
+        quick_action: reason,
+        message_text: msgText,
+        alert_level: reason === "VIP Priority" ? "CRITICAL" : "HIGH"
+      });
+
+      await loadLiveModChatFeed();
+      return await _c3OrigDispatchMod(fromNativeLink);
+    };
+openModPageModal = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      _c3OrigOpenModModal();
+      ensureModChatRealtime();
+      await loadLiveModChatFeed();
+    };
+    let venueChatAllowedRoles = [];
+    let venueChatAppLoginEnabled = true;
+
+    function isUserAllowedInInternalChat(user) {
+      if (!venueChatAppLoginEnabled) return false;
+      if (!user) return false;
+      const roleU = getNormalizedRole(user).toUpperCase();
+      if (roleU === "OWNER" || roleU === "ADMIN" || roleU === "MANAGER" || roleU === "MOD") return true;
+      if (!Array.isArray(venueChatAllowedRoles) || venueChatAllowedRoles.length === 0) return true;
+      return venueChatAllowedRoles.map(function(r) { return String(r).toUpperCase(); }).includes(roleU);
+    }
+
+    function normalizeChatRowText(row) {
+      return String((row && (row.message_text || row.message_body || row.custom_msg || row.reason_code)) || "").trim();
+    }
+
+    loadLiveModChatFeed = async function() {
+      const raw = await fetchScopedOrFallback("mod_chat_messages", "created_at", false, 50);
+      modChatFeedRows = (raw || []).map(function(r) {
+        return Object.assign({}, r, { message_text: normalizeChatRowText(r) });
+      });
+      renderLiveModChatFeed();
+    };
+
+    renderLiveModChatFeed = function() {
+      const box = document.getElementById("mod-chat-thread-list");
+      if (!box) return;
+      if (!isUserAllowedInInternalChat(currentUser)) {
+        box.innerHTML = '<div class="text-amber-300 text-center py-2 font-bold">🔒 Internal Chat is not enabled for your role/app login on this venue.</div>';
+        return;
+      }
+      if (!modChatFeedRows.length) {
+        box.innerHTML = '<div class="text-slate-500 text-center py-2">No live internal messages yet for ' + escHtml(VENUE_CODE) + '.</div>';
+        return;
+      }
+      box.innerHTML = modChatFeedRows.slice().reverse().map(function(m) {
+        const tm = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+        const isBot = String(m.sender_role || "").toUpperCase() === "CHAT_BOT";
+        const crit = String(m.alert_level || "").toUpperCase() === "CRITICAL";
+        return '<div class="rounded-lg border p-2.5 space-y-1 ' +
+          (crit ? "border-rose-500/60 bg-rose-950/30" : (isBot ? "border-sky-500/40 bg-sky-950/25" : "border-slate-800 bg-slate-900/80")) + '">' +
+          '<div class="flex items-center justify-between gap-2 text-[10px]">' +
+            '<span class="font-black ' + (isBot ? "text-sky-300" : "text-amber-300") + '">' + escHtml(m.sender_name || "Staff") +
+              ' <em class="text-slate-400">(' + escHtml(m.station_id || terminalStationId) + ')</em></span>' +
+            '<span class="text-slate-400">' + escHtml(m.quick_action || m.alert_level || "") + (tm ? " • " + tm : "") + '</span>' +
+          '</div>' +
+          '<div class="text-xs text-white">' + escHtml(normalizeChatRowText(m)) + '</div>' +
+        '</div>';
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    };
+
+    async function postChatBotReply(promptText) {
+      const lower = String(promptText || "").toLowerCase();
+      let reply = "🤖 Carbon Chat Bot: Message routed to active shift team (" + terminalStationId + ").";
+      if (lower.indexOf("86") !== -1) {
+        const list86 = (menuItems || []).filter(function(i) { return i.is_86d; }).map(function(i) { return i.name; });
+        reply = "🤖 Carbon Chat Bot • Current 86'd Items: " + (list86.length ? list86.join(", ") : "None");
+      } else if (lower.indexOf("open") !== -1 || lower.indexOf("tab") !== -1 || lower.indexOf("check") !== -1) {
+        reply = "🤖 Carbon Chat Bot • Active Open Checks: " + (openTabsList ? openTabsList.length : 0);
+      }
+      await safeInsertWithColumnFallback("mod_chat_messages", {
+        venue_id: VENUE_ID,
+        sender_name: "Carbon Chat Bot",
+        sender_role: "CHAT_BOT",
+        station_id: terminalStationId,
+        recipient_scope: "INTERNAL_SHIFT_HUB",
+        target_recipient: "ALL",
+        quick_action: "BOT_REPLY",
+        message_text: reply,
+        message_body: reply,
+        alert_level: "NORMAL"
+      });
+      await loadLiveModChatFeed();
+    }
+
+    openBarbackPageModal = function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      document.getElementById("barback-custom-text").value = "";
+      document.getElementById("page-barback-modal").classList.remove("hidden");
+    };
+
+    async function sendInternalCommMessage(targetRole, reasonCode, customNote, severityLvl) {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      const sender = currentUser ? currentUser.full_name : "BOH / KDS Screen";
+      const senderRole = currentUser ? getNormalizedRole(currentUser) : "KDS";
+      const msgBody = customNote ? (reasonCode + " — " + customNote) : reasonCode;
+
+      await safeInsertWithColumnFallback("mod_chat_messages", {
+        venue_id: VENUE_ID,
+        sender_name: sender,
+        sender_role: senderRole,
+        station_id: terminalStationId,
+        recipient_scope: "INTERNAL_SHIFT_HUB",
+        target_recipient: targetRole || "MOD",
+        quick_action: reasonCode,
+        message_text: msgBody,
+        alert_level: severityLvl || "HIGH"
+      });
+
+      const pageRow = {
+        venue_id: VENUE_ID,
+        page_type: "INTERNAL_HUB_MSG",
+        station_id: terminalStationId,
+        sender_name: sender,
+        sender_role: senderRole,
+        target_role: targetRole || "MOD",
+        reason_code: reasonCode,
+        custom_msg: customNote || "",
+        target_phone: "INTERNAL_IN_APP_ONLY",
+        sms_status: "INTERNAL_HUB",
+        severity: severityLvl || "HIGH",
+        owner_feed_visible: true
+      };
+      const ins = await safeInsertWithColumnFallback("floor_pages_log", pageRow);
+      if (ins && ins.data) floorPagesList.unshift(ins.data);
+      await loadLiveModChatFeed();
+    }
+
+    dispatchModPage = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      const sel = document.getElementById("page-mod-target-select");
+      const targetWho = sel ? sel.value : "ALL_MODS";
+      const reason = (document.getElementById("page-mod-reason") || {}).value || "MOD Assistance";
+      const note = ((document.getElementById("page-mod-note") || {}).value || "").trim();
+      document.getElementById("page-mod-note").value = "";
+      await sendInternalCommMessage(targetWho, reason, note, reason === "VIP Priority" ? "CRITICAL" : "HIGH");
+      showCarbonToast("💬 Sent internally to clocked-in MOD & Shift Hub!", "ok");
+    };
+
+    dispatchBarbackSms = async function(presetReason) {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      document.getElementById("page-barback-modal").classList.add("hidden");
+      await sendInternalCommMessage("BARBACK_AND_MOD", presetReason, "Well: " + terminalStationId, "HIGH");
+      showCarbonToast("🧊 Internal supply alert sent to clocked-in Barback & MOD [" + terminalStationId + "]!", "ok");
+    };
+
+    dispatchBarbackCustom = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      const txt = ((document.getElementById("barback-custom-text") || {}).value || "").trim();
+      if (!txt) return showCarbonToast("Type what your bar well needs first.", "warn");
+      document.getElementById("barback-custom-text").value = "";
+      document.getElementById("page-barback-modal").classList.add("hidden");
+      await sendInternalCommMessage("BARBACK_AND_MOD", "WELL SUPPLY REQUEST", txt + " (Well: " + terminalStationId + ")", "HIGH");
+      showCarbonToast("🧊 Internal request '" + txt + "' sent to Barback & MOD!", "ok");
+    };
+
+    pageManagerToKitchen = async function() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      await sendInternalCommMessage("MOD", "MOD NEEDED IN KITCHEN IMMEDIATELY", "Dispatched from Kitchen KDS", "CRITICAL");
+      showCarbonToast("📟 Urgent internal alert flashed on all active MOD screens!", "ok");
+    };
+
+    ensureModChatRealtime = function() {
+      if (modChatChannelSub) return;
+      modChatChannelSub = db.channel("carbon-internal-comm-" + VENUE_ID)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "mod_chat_messages" }, function(payload) {
+          if (!isCommHubUnlocked()) return;
+          const row = payload.new;
+          if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
+          if (!modChatFeedRows.some(function(x) { return x.id && x.id === row.id; })) {
+            modChatFeedRows.unshift(row);
+          }
+          renderLiveModChatFeed();
+          if (currentUser && activeShiftRecord) {
+            playInternalHubChime();
+            const headline = "💬 [" + (row.station_id || "HUB") + "] " + (row.sender_name || "Team") + ": " + (row.message_text || "");
+            showCarbonToast(headline, String(row.alert_level || "").toUpperCase() === "CRITICAL" ? "error" : "warn");
+            maybeFireMobileShiftPushNotification("REHG Carbon Shift Hub", headline);
+          }
+        })
+        .subscribe();
+    };
+
