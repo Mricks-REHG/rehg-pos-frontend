@@ -596,3 +596,83 @@ hydrateVenueScreenSaver();
         })
         .subscribe();
     }
+  const _cp2OrigInitOS = initCarbonOS;
+    initCarbonOS = async function() {
+      const emailInp = document.getElementById("alert-emails");
+      if (emailInp) emailInp.placeholder = "Z-Report Emails (e.g. Mricks@rehgexec.com, gm@venue.com)";
+      await _cp2OrigInitOS();
+      await loadVipReservationsLive();
+      upgradeCommModalsToInternalHub();
+      await mountInstallerStudioPanel();
+      applyDynamicVenueLogo();
+      syncSlice1ScopeUi();
+      syncSubCatOptionsForForm("add-item-cat", "add-item-subcat");
+      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat");
+      syncCrossSuiteAndStripeAnchors();
+    };
+
+    ensureModChatRealtime();
+    scrubLegacySampleUiHooks();
+    initCarbonOS();
+    function getCloseoutEmailRecipients() {
+      const inp = document.getElementById("zreport-auto-emails");
+      const rawFromInput = inp ? String(inp.value || "").trim() : "";
+      const saved = rawFromInput || localStorage.getItem("carbon_zreport_emails_" + VENUE_CODE) || (venueRecord && venueRecord.zreport_emails) || "";
+      return String(saved)
+        .split(/[,\s;]+/)
+        .map(function(e) { return e.trim(); })
+        .filter(function(e) { return e.indexOf("@") !== -1; });
+    }
+async function saveVenueCustomizationSettings(updates) {
+  if (!isCurrentUserMgmt()) {
+    return showCarbonToast("🔒 Manager / Owner permission required to save venue customization.", "error");
+  }
+  const payload = Object.assign({
+    updated_at: new Date().toISOString()
+  }, updates || {});
+
+  const res = await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, payload);
+  if (res && res.error) {
+    return showCarbonToast("Customization save warning: " + res.error.message, "warn");
+  }
+  venueRecord = Object.assign({}, venueRecord || {}, payload);
+  applyVenueCustomizationState({
+    dailySpecialText: payload.daily_special_text,
+    eodPurgeTime: payload.eod_purge_time,
+    floorLayout: payload.floor_layout
+  });
+  await syncDigitalFootprintSnapshot("VENUE_CUSTOMIZATION_UPDATED");
+  showCarbonToast("✅ Venue customization synced!", "ok");
+}
+async function syncDigitalFootprintSnapshot(eventType) {
+  const openCount = (openTabsList || []).length;
+  const closedCount = (recentClosedChecksList || []).length;
+  const payload = {
+    venue_id: VENUE_ID,
+    venue_code: VENUE_CODE,
+    event_type: eventType || "HEARTBEAT",
+    station_id: terminalStationId,
+    active_staff_name: currentUser ? currentUser.full_name : null,
+    open_checks_count: openCount,
+    recent_closed_checks_count: closedCount,
+    menu_items_count: (menuItems || []).length,
+    recorded_at: new Date().toISOString()
+  };
+
+  try {
+    await safeInsertWithColumnFallback("digital_footprint_logs", payload);
+  } catch (_) {}
+}
+    function runCarbonPatchVerification() {
+  const fnChecks = [
+    "hydrateVenueScreenSaver",
+    "applyVenueCustomizationState",
+    "saveVenueCustomizationSettings",
+    "syncDigitalFootprintSnapshot",
+    "loadMenuSubgroups",
+    "createMenuSubgroup",
+    "setMenuSubgroup",
+    "renderMenuSubgroupFilterBar",
+    "createQuickMenuButton",
+    "deleteMenuItem"
+  ];
