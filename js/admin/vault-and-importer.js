@@ -623,3 +623,517 @@
         <button onclick="setImporterSubmode('MODIFIERS')" id="imp-sub-MODIFIERS" class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black">🎛️ Modifier Groups</button>
         <button onclick="setImporterSubmode('STAFF')" id="imp-sub-STAFF" class="px-3 py-1 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold">👥 Staff Roster & PINs</button>
       </div>
+ // =========================================================================
+    // MULTI-MODIFIER BUILDER (EXPLICIT UPCHARGE $), MENU HYDRATION & STAFF EDIT
+    // =========================================================================
+    function parseInlineModifiersText(txt) {
+      return String(txt || "").split(",").map(function(part) {
+        const clean = part.trim();
+        if (!clean) return null;
+        const pieces = clean.split(":");
+        return {
+          name: pieces[0].trim(),
+          price: parseFloat(pieces[1] || "0") || 0,
+          cogs: parseFloat(pieces[2] || "0") || 0,
+          pour_mult: pieces[0].toUpperCase().indexOf("DOUBLE") !== -1 ? 2 : 1
+        };
+      }).filter(Boolean);
+    }
+
+    function formatInlineModifiersText(arr) {
+      if (!Array.isArray(arr) || !arr.length) return "";
+      return arr.map(function(o) {
+        return o.name + ":" + Number(o.price || 0).toFixed(2) + (Number(o.cogs || 0) > 0 ? (":" + Number(o.cogs || 0).toFixed(2)) : "");
+      }).join(", ");
+    }
+
+    function getSelectedMultiValues(selectEl) {
+      if (!selectEl) return [];
+      const vals = Array.from(selectEl.selectedOptions || []).map(function(o) { return o.value; }).filter(Boolean);
+      if (vals.includes("NONE")) return ["NONE"];
+      return vals.filter(function(v) { return v !== "AUTO"; });
+    }
+
+    function setSelectedMultiValues(selectEl, valuesArr) {
+      if (!selectEl) return;
+      const targets = (Array.isArray(valuesArr) && valuesArr.length) ? valuesArr.map(String) : ["AUTO"];
+      Array.from(selectEl.options || []).forEach(function(opt) {
+        opt.selected = targets.some(function(t) { return t.toLowerCase() === String(opt.value).toLowerCase(); });
+      });
+    }
+
+    function refreshModifierDropdowns() {
+      const optsHtml = '<option value="AUTO" selected>Auto-Match Category Modifier Group</option>' +
+        modifierGroups.map(function(g) {
+          const cnt = Array.isArray(g.options) ? g.options.length : 0;
+          return '<option value="' + escHtml(g.group_name) + '">' + escHtml(g.group_name) + " (" + cnt + ' opts)</option>';
+        }).join("") +
+        '<option value="NONE">No Modifier Popup</option>';
+
+      const addSel = document.getElementById("add-item-modgroup");
+      const editSel = document.getElementById("modal-edit-modgroup");
+      if (addSel) addSel.innerHTML = optsHtml;
+      if (editSel) editSel.innerHTML = optsHtml;
+
+      const targetItemSel = document.getElementById("manual-mod-target-item");
+      if (targetItemSel) {
+        targetItemSel.innerHTML = '<option value="">Attach to Category (All Matching Items)</option>' +
+          menuItems.map(function(m) {
+            return '<option value="' + m.id + '">Single Item: ' + escHtml(m.name) + '</option>';
+          }).join("");
+      }
+    }
+
+    function appendModifierOptionRow() {
+      const nm = (document.getElementById("mod-opt-builder-name").value || "").trim();
+      const up = parseFloat(document.getElementById("mod-opt-builder-price").value || "0") || 0;
+      const cg = parseFloat(document.getElementById("mod-opt-builder-cogs").value || "0") || 0;
+      if (!nm) return showCarbonToast("Enter an Option Name before clicking + Add.", "warn");
+      const area = document.getElementById("manual-mod-options-text");
+      const cur = (area.value || "").trim();
+      const nextLine = nm + ", " + up.toFixed(2) + ", " + cg.toFixed(2);
+      area.value = cur ? (cur + "\n" + nextLine) : nextLine;
+      document.getElementById("mod-opt-builder-name").value = "";
+      document.getElementById("mod-opt-builder-price").value = "";
+      document.getElementById("mod-opt-builder-cogs").value = "";
+    }
+
+    function resetModifierGroupBuilder() {
+      document.getElementById("manual-mod-edit-id").value = "";
+      document.getElementById("manual-mod-group-name").value = "";
+      document.getElementById("manual-mod-options-text").value = "";
+      document.getElementById("save-mod-group-btn").textContent = "Save & Attach Modifier Group";
+    }
+
+    function loadModifierGroupForEdit(groupId) {
+      const grp = modifierGroups.find(function(g) { return String(g.id) === String(groupId); });
+      if (!grp) return;
+      document.getElementById("manual-mod-edit-id").value = grp.id;
+      document.getElementById("manual-mod-group-name").value = grp.group_name || "";
+      document.getElementById("manual-mod-dept").value = String(grp.department || grp.applies_to_category || "FOOD").toUpperCase();
+      document.getElementById("manual-mod-target-item").value = grp.applies_to_item_id || "";
+      document.getElementById("manual-mod-options-text").value = (Array.isArray(grp.options) ? grp.options : []).map(function(o) {
+        return o.name + ", " + Number(o.price || 0).toFixed(2) + ", " + Number(o.cogs || 0).toFixed(2);
+      }).join("\n");
+      document.getElementById("save-mod-group-btn").textContent = "💾 Update Modifier Group";
+    }
+
+    function renderAdminModifierGroupsList() {
+      const box = document.getElementById("admin-modifier-groups-list");
+      if (!box) return;
+      if (!modifierGroups.length) {
+        box.innerHTML = '<div class="text-slate-500">0 modifier groups saved yet.</div>';
+        return;
+      }
+      box.innerHTML = modifierGroups.map(function(g) {
+        const cnt = Array.isArray(g.options) ? g.options.length : 0;
+        return '<div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1">' +
+          '<span class="text-slate-200 font-bold truncate">' + escHtml(g.group_name) + ' <em class="text-slate-500">(' + cnt + ')</em></span>' +
+          '<button type="button" onclick="loadModifierGroupForEdit(\'' + g.id + '\')" class="text-purple-300 hover:text-white font-black">✏️ Edit</button>' +
+        '</div>';
+      }).join("");
+    }
+
+    async function saveManualModifierGroup() {
+      if (!isCurrentUserMgmt()) return showCarbonToast("Manager / Owner access required.", "error");
+      const editId = document.getElementById("manual-mod-edit-id").value;
+      const groupName = document.getElementById("manual-mod-group-name").value.trim();
+      const dept = document.getElementById("manual-mod-dept").value;
+      const targetItemId = document.getElementById("manual-mod-target-item").value;
+      const rawLines = document.getElementById("manual-mod-options-text").value.trim();
+
+      if (!groupName || !rawLines) return showCarbonToast("Enter Modifier Group Name and at least 1 option line.", "warn");
+
+      const options = rawLines.split(/\r?\n/).map(function(ln) {
+        const p = ln.split(",").map(function(x) { return x.trim(); });
+        if (!p[0]) return null;
+        return {
+          name: p[0],
+          price: parseFloat(p[1] || "0") || 0,
+          cogs: parseFloat(p[2] || "0") || 0,
+          pour_mult: p[0].toUpperCase().indexOf("DOUBLE") !== -1 ? 2 : 1
+        };
+      }).filter(Boolean);
+
+      const payload = {
+        venue_id: VENUE_ID,
+        group_name: groupName,
+        department: dept,
+        applies_to_category: dept,
+        applies_to_item_id: targetItemId || null,
+        options: options
+      };
+
+      if (editId) {
+        const { error } = await safeUpdateWithColumnFallback("modifier_groups", "id", editId, payload);
+        if (error) return showCarbonToast("Modifier update error: " + error.message, "error");
+      } else {
+        const { error } = await safeInsertWithColumnFallback("modifier_groups", payload);
+        if (error) return showCarbonToast("Modifier save error: " + error.message, "error");
+      }
+
+      if (targetItemId) {
+        const targetItem = menuItems.find(function(m) { return String(m.id) === String(targetItemId); });
+        const curGroups = (targetItem && Array.isArray(targetItem.modifier_group_names)) ? targetItem.modifier_group_names.slice() : [];
+        if (!curGroups.includes(groupName)) curGroups.push(groupName);
+        await safeUpdateWithColumnFallback("menu_items", "id", targetItemId, { modifier_group_names: curGroups });
+      }
+
+      resetModifierGroupBuilder();
+      await rehydrateMenuAndModifiersLive();
+      showCarbonToast("✅ Modifier Group '" + groupName + "' saved & synced to dropdowns!", "ok");
+    }
+
+    function update86Ticker() {
+      const out = menuItems.filter(function(m) { return m.is_86d; }).map(function(m) { return m.name; });
+      document.getElementById("eighty-six-ticker").textContent = out.length ? out.join(" • ") : "All items in stock";
+    }
+
+    function renderAdminMenuList() {
+      const list = document.getElementById("admin-menu-list");
+      if (!list) return;
+      if (!menuItems.length) {
+        list.innerHTML = '<div class="text-xs text-slate-500 py-4 text-center">0 menu items provisioned for this venue_id. Use Quick-Add or Bulk Import above.</div>';
+        return;
+      }
+      list.innerHTML = "";
+      menuItems.forEach(function(item) {
+        const isFood = isFoodMenuItem(item);
+        const modTags = Array.isArray(item.modifier_group_names) && item.modifier_group_names.length ? (" • Mods: " + item.modifier_group_names.join("+")) : "";
+        const row = document.createElement("div");
+        row.className = "flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 px-4 py-3 rounded-xl text-xs";
+        row.innerHTML =
+          '<div>' +
+            '<span class="font-black text-white text-sm">' + escHtml(item.name) + '</span>' +
+            '<span class="ml-2 px-2 py-0.5 rounded bg-slate-900 text-slate-400 text-[10px] font-bold uppercase">' +
+              (isOwnerSkinMenuItem(item) ? "👑 OWNER SKIN" : (isFood ? "FOOD → KITCHEN KDS" : "BAR → SERVICE BAR KDS")) + " • " + escHtml(item.category || "") + escHtml(modTags) +
+            '</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<label class="text-slate-400">Price:</label>' +
+            '<input id="edit-price-' + item.id + '" type="number" step="0.01" value="' + Number(item.price || 0).toFixed(2) + '" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-emerald-400 font-bold" />' +
+            '<label class="text-slate-400">COGS:</label>' +
+            '<input id="edit-cogs-' + item.id + '" type="number" step="0.01" value="' + Number(item.wholesale_cogs || 0).toFixed(2) + '" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-300 font-bold" />' +
+            '<button onclick="saveMenuItemEdits(\'' + item.id + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black">Quick Save</button>' +
+            '<button onclick="openEditMenuItemModal(\'' + item.id + '\')" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 font-black">✏️ Edit</button>' +
+            '<button onclick="toggle86Status(\'' + item.id + '\', ' + (!item.is_86d) + ')" class="px-3 py-1.5 rounded-lg font-bold ' + (item.is_86d ? "bg-rose-500 text-white" : "bg-slate-800 text-slate-300") + '">' +
+              (item.is_86d ? "86D (Restore)" : "In Stock (86)") +
+            '</button>' +
+          '<button onclick="deleteMenuItem(\'' + item.id + '\')" class="px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-black">🗑️ Delete</button>' +
+          '</div>';
+        list.appendChild(row);
+      });
+    }
+  async function commitFullMenuItemEdit() {
+      if (!isCurrentUserMgmt()) return;
+      const itemId = document.getElementById("modal-edit-id").value;
+      const name = document.getElementById("modal-edit-name").value.trim();
+      const cat = document.getElementById("modal-edit-cat").value;
+      const selectedMods = getSelectedMultiValues(document.getElementById("modal-edit-modgroup"));
+      const price = parseFloat(document.getElementById("modal-edit-price").value || "0") || 0;
+      const wholesale_cogs = parseFloat(document.getElementById("modal-edit-cogs").value || "0") || 0;
+      const ownerOnly = cat === "OWNER_SKIN";
+      const isFood = !ownerOnly && (cat === "FOOD" || cat === "KITCHEN");
+      const pour_oz = isFood ? 0 : (parseFloat(document.getElementById("modal-edit-pour").value || "1.5") || 0);
+      const liquor_bottle_name = document.getElementById("modal-edit-bottle").value.trim();
+      const custom_modifiers = parseInlineModifiersText(document.getElementById("modal-edit-custom-mods").value);
+
+      async function createMenuItem() {
+      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager required.", "error");
+      const name = document.getElementById("add-item-name").value.trim();
+      const category = document.getElementById("add-item-cat").value;
+      const selectedMods = getSelectedMultiValues(document.getElementById("add-item-modgroup"));
+      const price = parseFloat(document.getElementById("add-item-price").value || "0") || 0;
+      const wholesale_cogs = parseFloat(document.getElementById("add-item-cogs").value || "0") || 0;
+      const bottleName = document.getElementById("add-item-bottle").value.trim();
+      const pourInput = parseFloat(document.getElementById("add-item-pour").value || "0") || 0;
+      const speed_screen_priority = parseInt(document.getElementById("add-item-priority").value || "10", 10) || 10;
+      const customMods = parseInlineModifiersText(document.getElementById("add-item-custom-mods").value);
+        function openEditMenuItemModal(itemId) {
+      if (!isCurrentUserMgmt()) return showCarbonToast("🔒 Owner / Manager permission required to edit menu items.", "error");
+      const item = menuItems.find(function(m) { return String(m.id) === String(itemId); });
+      if (!item) return;
+      refreshModifierDropdowns();
+      document.getElementById("modal-edit-id").value = item.id;
+      document.getElementById("modal-edit-name").value = item.name || "";
+      document.getElementById("modal-edit-cat").value = isOwnerSkinMenuItem(item) ? "OWNER_SKIN" : (isFoodMenuItem(item) ? "FOOD" : (item.category || "SPIRITS"));
+      setSelectedMultiValues(document.getElementById("modal-edit-modgroup"), item.modifier_group_names);
+      document.getElementById("modal-edit-price").value = Number(item.price || 0).toFixed(2);
+      document.getElementById("modal-edit-cogs").value = Number(item.wholesale_cogs || 0).toFixed(2);
+      document.getElementById("modal-edit-pour").value = Number(item.pour_oz || 0);
+      document.getElementById("modal-edit-bottle").value = item.liquor_bottle_name || "";
+      document.getElementById("modal-edit-custom-mods").value = formatInlineModifiersText(item.custom_modifiers);
+      document.getElementById("edit-menu-item-modal").classList.remove("hidden");
+    }
+        <!-- EXPLICIT SINGLE OPTION BUILDER ROW (NAME + PRICE UPCHARGE $ + COGS $) -->
+          <div class="rounded-xl bg-slate-950 border border-purple-500/40 p-2.5 space-y-2">
+            <div class="text-[10px] font-black uppercase text-purple-300">Add Option with Explicit Price Upcharge ($)</div>
+            <div class="grid grid-cols-12 gap-1.5">
+              <input id="mod-opt-builder-name" type="text" placeholder="Option Name" class="col-span-5 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white" />
+              <input id="mod-opt-builder-price" type="number" min="0" step="0.01" placeholder="Upcharge $" class="col-span-3 bg-slate-900 border border-emerald-500/40 rounded px-2 py-1.5 text-emerald-300 font-bold" />
+              <input id="mod-opt-builder-cogs" type="number" min="0" step="0.01" placeholder="COGS $" class="col-span-2 bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-amber-300" />
+              <button type="button" onclick="appendModifierOptionRow()" class="col-span-2 rounded bg-purple-500 hover:bg-purple-400 text-slate-950 font-black">+ Add</button>
+            </div>
+          </div>
+          <textarea id="manual-mod-options-text" rows="3" placeholder="One option per line: Name, Price Upcharge $, Extra COGS $
+Medium Rare, 0.00, 0.00
+Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white font-mono text-[11px]"></textarea>
+        </div>
+        <button id="save-mod-group-btn" onclick="saveManualModifierGroup()" class="w-full py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-black text-xs uppercase">Save & Attach Modifier Group</button>
+        <div id="admin-modifier-groups-list" class="space-y-1 max-h-28 overflow-y-auto pt-1 text-[11px]"></div>
+      </div>
+           <!-- MANUAL MODIFIER GROUP BUILDER WITH EXPLICIT PRICE UPCHARGE ($) + OPTIONAL COGS ($) BUILDER -->
+      <div class="titanium-panel rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black uppercase tracking-wider text-purple-400">🎛️ Manual Modifier Builder</h3>
+          <button type="button" onclick="resetModifierGroupBuilder()" class="text-[10px] font-bold text-slate-400 hover:text-white">Reset</button>
+        </div>
+        <input type="hidden" id="manual-mod-edit-id" value="" />
+        <div class="space-y-2 text-xs">
+          <input id="manual-mod-group-name" type="text" placeholder="Group Name (e.g. Wing Styles / Steak Add-Ons)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="manual-mod-dept" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+              <option value="FOOD">Applies to: FOOD</option>
+              <option value="BAR">Applies to: BAR</option>
+              <option value="VIP">Applies to: VIP</option>
+              <option value="ALL">Applies to: ALL</option>
+            </select>
+            <select id="manual-mod-target-item" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
+              <option value="">Attach to Category (Or Pick Single Item)</option>
+            </select>
+          </div>
+         async function toggle86Status(itemId, newState) {
+      const { error } = await safeUpdateWithColumnFallback("menu_items", "id", itemId, { is_86d: newState });
+      if (error) return showCarbonToast("Error toggling 86 status: " + error.message, "error");
+      const target = menuItems.find(function(m) { return String(m.id) === String(itemId); });
+      if (target) target.is_86d = newState;
+      update86Ticker();
+      renderAdminMenuList();
+      renderMenuGrid();
+    }
+      await loadOpenTabs();
+      renderMenuGrid();
+      renderAdminMenuList();
+      renderAdminStaffList();
+      renderTicket();
+      switchTab("terminal");
+    }
+      function renderAdminStaffList() {
+      const box = document.getElementById("admin-staff-list");
+      if (!box) return;
+      if (!staffList.length) {
+        box.innerHTML = '<div class="col-span-full text-xs text-slate-500 py-3">0 staff profiles provisioned in staff_users.</div>';
+        return;
+      }
+      box.innerHTML = staffList.map(function(s) {
+        const inactive = s.is_active === false || s.active === false;
+        return '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950 border ' + (inactive ? "border-rose-900/50 opacity-60" : "border-slate-800") + ' px-3.5 py-2.5 rounded-xl">' +
+          '<div>' +
+           
+          '<div class="flex items-center gap-2">' +
+            '<span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-500/40 text-amber-300 font-mono font-black">PIN: ' + escHtml(s.pin_code) + '</span>' +
+            '<button onclick="openEditStaffModal(\'' + s.id + '\')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 font-black">✏️ Edit</button>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+    }
+         const { error } = await safeUpdateWithColumnFallback("staff_users", "id", staffId, updates);
+      if (error) return showCarbonToast("Staff update error: " + error.message, "error");
+
+      closeEditStaffModal();
+      staffList = await fetchScopedOrFallback("staff_users", null, true, 300);
+      if (currentUser && String(currentUser.id) === String(staffId)) {
+        currentUser = Object.assign({}, currentUser, updates);
+        document.getElementById("staff-name-display").textContent = currentUser.full_name;
+        document.getElementById("staff-role-display").textContent = role_tier + (custom_title ? " • " + custom_title : "");
+      }
+         staffList = await fetchScopedOrFallback("staff_users", null, true, 300);
+      updateVaultCounts();
+      renderAdminStaffList();
+      document.getElementById("add-staff-name").value = "";
+      document.getElementById("add-staff-title").value = "";
+      document.getElementById("add-staff-pin").value = "";
+      document.getElementById("add-staff-phone").value = "";
+      showCarbonToast("✅ " + full_name + " (" + role_tier + ") activated with PIN " + pin_code + "!", "ok");
+    }
+
+    const _c4OrigOpenEditItem = openEditMenuItemModal;
+    openEditMenuItemModal = function(itemId) {
+      _c4OrigOpenEditItem(itemId);
+      const item = menuItems.find(function(m) { return String(m.id) === String(itemId); });
+      if (!item) return;
+      const catSel = document.getElementById("modal-edit-cat");
+      const rawCat = String(item.category || "").toUpperCase();
+      if (catSel && (rawCat === "NA_BEV" || rawCat === "KITCHEN")) catSel.value = rawCat;
+      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat", String(item.subcategory || item.subgroup_name || "").toUpperCase());
+    };
+    const _c4OrigCommitEditItem = commitFullMenuItemEdit;
+    commitFullMenuItemEdit = async function() {
+      const itemId = (document.getElementById("modal-edit-id") || {}).value;
+      const catVal = String((document.getElementById("modal-edit-cat") || {}).value || "").trim().toUpperCase();
+      const subVal = String((document.getElementById("modal-edit-subcat") || {}).value || "").trim().toUpperCase();
+      const res = await _c4OrigCommitEditItem();
+      if (itemId) {
+        const patch = { subcategory: subVal || catVal, subgroup_name: subVal || catVal };
+        if (catVal === "NA_BEV") { patch.category = "NA_BEV"; patch.pour_oz = 0; patch.department = "BAR"; }
+        await safeUpdateWithColumnFallback("menu_items", "id", itemId, patch);
+        await rehydrateMenuAndModifiersLive();
+      }
+      return res;
+    };
+  </div>
+      <button onclick="commitFullMenuItemEdit()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase">💾 Save Changes & Hydrate POS Skin</button>
+    </div>
+  </div>
+
+    async function saveMenuItemEdits(itemId) {
+      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager required.", "error");
+      const price = parseFloat(document.getElementById("edit-price-" + itemId).value || "0");
+      const wholesale_cogs = parseFloat(document.getElementById("edit-cogs-" + itemId).value || "0");
+      const { error } = await safeUpdateWithColumnFallback("menu_items", "id", itemId, { price: price, wholesale_cogs: wholesale_cogs });
+      if (error) return showCarbonToast("Error saving item: " + error.message, "error");
+      await rehydrateMenuAndModifiersLive();
+      showCarbonToast("✅ Menu item price & COGS updated!", "ok");
+    }
+div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="edit-staff-toggle-active-btn" onclick="toggleStaffActiveState()" class="py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/50 text-rose-200 font-bold text-xs uppercase">Deactivate PIN</button>
+        <button onclick="commitStaffMemberEdit()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase">💾 Save Changes</button>
+      </div>
+  
+    async function updateDailySpecial() {
+      const text = document.getElementById("new-special-input").value;
+      const { error } = await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { daily_special_text: text });
+      if (error) return showCarbonToast("Error updating special: " + error.message, "error");
+      document.getElementById("daily-special-banner").textContent = text;
+      showCarbonToast("✅ Daily Special updated across all Carbon Terminals!", "ok");
+    }
+   <!-- EDIT MENU ITEMS & FRONTLINE 86 BOARD -->
+    <div class="titanium-panel rounded-2xl p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-xl font-black text-white">✏️ Manager Menu Editor, Modifiers & Frontline 86 Board</h2>
+          <p class="text-xs text-slate-400">Owner/Manager gated `✏️ Edit` modal updates category, KDS routing, multi-modifiers, price, COGS & 86 status live</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="new-special-input" type="text" placeholder="Update Daily Special banner..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white w-64" />
+          <button onclick="updateDailySpecial()" class="px-3 py-2 rounded-lg bg-rehg-gold text-slate-950 font-bold text-xs">Update Special</button>
+        </div>
+      </div>
+      <div id="admin-menu-list" class="space-y-2"></div>
+    </div>
+   const _c4OrigCreateItem = createMenuItem;
+    createMenuItem = async function() {
+      const addedName = String((document.getElementById("add-item-name") || {}).value || "").trim().toLowerCase();
+      const catVal = String((document.getElementById("add-item-cat") || {}).value || "").trim().toUpperCase();
+      const subVal = String((document.getElementById("add-item-subcat") || {}).value || "").trim().toUpperCase();
+      const res = await _c4OrigCreateItem();
+      if (addedName) {
+        const match = menuItems.slice().reverse().find(function(m) { return String(m.name || "").trim().toLowerCase() === addedName; });
+        if (match && match.id) {
+          const patch = { subcategory: subVal || catVal, subgroup_name: subVal || catVal };
+          if (catVal === "NA_BEV") { patch.category = "NA_BEV"; patch.pour_oz = 0; patch.department = "BAR"; }
+          await safeUpdateWithColumnFallback("menu_items", "id", match.id, patch);
+          await rehydrateMenuAndModifiersLive();
+        }
+      }
+      return res;
+    };
+ </div>
+        <button onclick="createMenuItem()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase">Save Item & Hydrate POS Skin</button>
+      </div>
+   <button onclick="createStaffMember()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">Save Profile & Activate PIN</button>
+      </div>
+    </div>
+  async function createStaffMember() {
+      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager required.", "error");
+      const full_name = document.getElementById("add-staff-name").value.trim();
+      const custom_title = document.getElementById("add-staff-title").value.trim();
+      const role_tier = document.getElementById("add-staff-tier").value;
+      const pin_code = document.getElementById("add-staff-pin").value.trim();
+      const hourly_rate = parseFloat(document.getElementById("add-staff-rate").value || "0") || 0;
+      const phone = document.getElementById("add-staff-phone").value.trim();
+
+      if (!full_name || pin_code.length !== 4) return showCarbonToast("Enter full name and a 4-digit PIN.", "warn");
+      if (staffList.some(function(s) { return String(s.pin_code) === String(pin_code); })) return showCarbonToast("That 4-digit PIN is already assigned.", "warn");
+
+      const { error } = await safeInsertWithColumnFallback("staff_users", {
+        venue_id: VENUE_ID,
+        full_name: full_name,
+        role: role_tier,
+        role_tier: role_tier,
+        custom_title: custom_title,
+        pin_code: pin_code,
+        hourly_rate: hourly_rate,
+        phone: phone,
+        is_active: true
+      });
+      if (error) return showCarbonToast("Error adding employee: " + error.message, "error");
+    const res = await _cp2OrigVerifyPin(cleanPin);
+      if (cleanPin === "1985") {
+        mountInstallerStudioPanel();
+        syncInstallerStudioVisibility();
+        switchTab("engines");
+      }
+      return res;
+    };
+  async function mountInstallerStudioPanel() {
+      const enginesView = document.getElementById("view-engines");
+      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
+      if (!enginesView || !wipePanel || document.getElementById("carbon-installer-studio-card")) return;
+
+      const card = document.createElement("div");
+      card.id = "carbon-installer-studio-card";
+      card.className = "hidden titanium-panel rounded-2xl p-6 border-2 border-emerald-500/60 space-y-5";
+      card.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">' +
+          '<div>' +
+            '<span class="px-2.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-[10px] font-black uppercase">🛠️ REHG Installer Studio (PIN 1985)</span>' +
+            '<h3 class="text-xl font-black text-white mt-1">Venue Profile Builder, Brand Logo, EOD Purge & Upgrade Entitlements</h3>' +
+            '<p class="text-xs text-slate-400">Multi-tenant provisioning — zero hardcoded venue skins. Hidden from floor staff & managers.</p>' +
+          '</div>' +
+          '<button type="button" onclick="saveInstallerVenueStudio()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase shadow-lg">💾 Save Full Venue Setup</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs bg-slate-950 border border-slate-800 rounded-xl p-3.5">' +
+          '<div><label class="block text-[10px] font-bold uppercase text-sky-400 mb-1">Switch Existing Venue</label><select id="inst-venue-picker" onchange="switchInstallerVenueSelect(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"></select></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">New Client Slug (e.g. ELEVEN11_ATL)</label><input id="inst-new-slug" type="text" placeholder="VENUE_SLUG" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-mono uppercase font-bold" /></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">New Client Display Name</label><input id="inst-new-name" type="text" placeholder="Client Lounge Name" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /></div>' +
+          '<div class="flex items-end"><button type="button" onclick="createAndSwitchClientVenue()" class="w-full py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-black uppercase">➕ Create & Switch Venue</button></div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">' +
+          '<div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Active Venue Display Name</label><input id="inst-venue-name" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-rose-400 mb-1">Daily Closed-Check Purge Time</label><div class="flex gap-1.5"><input id="inst-purge-time" type="time" value="05:00" class="no-touch-kb flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /><button type="button" onclick="runScheduledVenueEodPurge(true)" class="px-2.5 py-2 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 font-black">🧹 Purge Now</button></div></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">Guardrails: Bar % / Food %</label><div class="grid grid-cols-2 gap-1.5"><input id="inst-bar-target" type="number" step="0.5" value="14" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /><input id="inst-food-target" type="number" step="0.5" value="22" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /></div></div>' +
+          '<div><label class="block text-[10px] font-bold uppercase text-sky-400 mb-1">Bind This Screen Station</label><select id="inst-station-bind" onchange="setTerminalStationId(this.value);document.getElementById(\'terminal-station-select\').value=this.value;" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold"><option value="MAIN_BAR_WELL_1">Main Bar Well #1</option><option value="MAIN_BAR_WELL_2">Main Bar Well #2</option><option value="SERVICE_VIP_WELL">Service & VIP Well</option><option value="FLOOR_POS_1">Floor Dining POS #1</option><option value="PATIO_BAR">Patio Express Bar</option><option value="KITCHEN_KDS_DISPLAY">🍳 Kitchen KDS Screen (BOH)</option><option value="SERVICE_BAR_KDS_DISPLAY">🍸 Service Bar KDS Screen</option></select></div>' +
+        '</div>' +
+        '<div class="space-y-2 text-xs">' +
+          '<div class="text-[10px] font-black uppercase tracking-wider rehg-gold">Paid Upgrade & Cartridge Entitlements (`public.venue_entitlements`)</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-bar" class="w-4 h-4 accent-amber-400" /><span class="font-bold text-amber-300">🟡 Carbon Bar</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-kitchen" class="w-4 h-4 accent-emerald-400" /><span class="font-bold text-emerald-300">🟢 Carbon Kitchen</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-loss" class="w-4 h-4 accent-rose-400" /><span class="font-bold text-rose-300">🔴 Carbon Loss</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-feeder" class="w-4 h-4 accent-sky-400" /><span class="font-bold text-sky-300">🔵 Feeder + 2D Map</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-portal" class="w-4 h-4 accent-yellow-400" /><span class="font-bold rehg-gold">👑 Sovereign Portal</span></label>' +
+            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-push" class="w-4 h-4 accent-teal-400" /><span class="font-bold text-teal-300">📱 Shift Push</span></label>' +
+          '</div>' +
+        '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-950 border border-amber-500/30 rounded-xl p-3">' +
+          '<label class="flex items-center justify-between gap-2 cursor-pointer font-bold text-rose-300">' +
+            '<span>🔓 Staff Access: No Sale / Drawer</span>' +
+            '<input type="checkbox" id="inst-lock-nosale" checked class="w-4 h-4 accent-emerald-400" />' +
+          '</label>' +
+          '<label class="flex items-center justify-between gap-2 cursor-pointer font-bold text-purple-300">' +
+            '<span>✂️ Staff Access: Split Check</span>' +
+            '<input type="checkbox" id="inst-lock-splitcheck" checked class="w-4 h-4 accent-emerald-400" />' +
+          '</label>' +
+        '</div>' +
+        '<div class="space-y-1.5 text-xs">' +
+        '<div class="space-y-1.5 text-xs">' +
+          '<label class="block text-[10px] font-black uppercase text-emerald-400">🗺️ Venue Floor-Plan Zones & VIP Booths (One Zone per Line: `Zone Title | Seat 1, Seat 2, VIP Booth 1`)</label>' +
+          '<textarea id="inst-floor-lines" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white font-mono text-[11px]"></textarea>' +
+        '</div>';
+
+      enginesView.insertBefore(card, wipePanel);
+      await hydrateInstallerStudioFields();
+      syncInstallerStudioVisibility();
+    }
