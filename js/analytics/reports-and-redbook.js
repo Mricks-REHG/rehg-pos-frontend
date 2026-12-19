@@ -1015,3 +1015,555 @@
         </div>
       </div>
     </div>
+ <button onclick="saveModRedBookEntry()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase shadow-lg transition">💾 Save Red Book Log</button>
+        </div>
+      </div>
+ async function saveModRedBookEntry() {
+      const author = (reportsUnlockedApprover && reportsUnlockedApprover.full_name) || (currentUser && currentUser.full_name) || "MOD";
+      const bDate = document.getElementById("rb-business-date").value || toLocalIsoDateStr(new Date());
+      const shiftLbl = document.getElementById("rb-shift-label").value;
+      const payload = {
+        venue_id: VENUE_ID,
+        business_date: bDate,
+        shift_label: shiftLbl,
+        mod_name: author,
+        weather_traffic: document.getElementById("rb-weather-traffic").value.trim(),
+        rm_issues: document.getElementById("rb-rm-issues").value.trim(),
+        staff_attendance: document.getElementById("rb-attendance").value.trim(),
+        staff_writeups: document.getElementById("rb-writeups").value.trim(),
+        guest_incidents: document.getElementById("rb-guest-incidents").value.trim(),
+        eighty_sixed_items: document.getElementById("rb-eighty-sixed").value.trim(),
+        low_stock_needs: document.getElementById("rb-low-stock").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+
+      const existing = redBookLogsList.find(function(r) { return String(r.business_date) === bDate && String(r.shift_label) === shiftLbl; });
+      if (existing && existing.id) {
+        const { error } = await safeUpdateWithColumnFallback("mod_red_book_logs", "id", existing.id, payload);
+        if (error) return showCarbonToast("Red Book update error: " + error.message, "error");
+      } else {
+        const { error } = await safeInsertWithColumnFallback("mod_red_book_logs", payload);
+        if (error) return showCarbonToast("Red Book save error: " + error.message, "error");
+      }
+
+      await loadRedBookLogs();
+      showCarbonToast("📕 MOD Red Book saved & queued for Nightly Z-Report!", "ok");
+    }
+  <input id="rb-business-date" type="date" onchange="loadRedBookLogs()" class="no-touch-kb bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+          <select id="rb-shift-label" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-rose-300 font-bold">
+            <option value="PM_PRIME">PM Prime / Night Shift</option>
+            <option value="AM_DAY">AM / Day Shift</option>
+            <option value="LATE_NIGHT">Late Night / VIP Close</option>
+          </select>
+  async function loadRedBookLogs() {
+      redBookLogsList = await fetchScopedOrFallback("mod_red_book_logs", "created_at", false, 30);
+      const bDate = (document.getElementById("rb-business-date") || {}).value || toLocalIsoDateStr(new Date());
+      const todays = redBookLogsList.find(function(r) { return String(r.business_date || "") === bDate; });
+      if (todays) {
+        document.getElementById("rb-weather-traffic").value = todays.weather_traffic || "";
+        document.getElementById("rb-rm-issues").value = todays.rm_issues || "";
+        document.getElementById("rb-attendance").value = todays.staff_attendance || "";
+        document.getElementById("rb-writeups").value = todays.staff_writeups || "";
+        document.getElementById("rb-guest-incidents").value = todays.guest_incidents || "";
+        document.getElementById("rb-eighty-sixed").value = todays.eighty_sixed_items || "";
+        document.getElementById("rb-low-stock").value = todays.low_stock_needs || "";
+      }
+
+      const histBox = document.getElementById("rb-history-list");
+      if (histBox) {
+        histBox.innerHTML = redBookLogsList.length
+          ? redBookLogsList.map(function(r) {
+              const dt = r.created_at ? new Date(r.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : (r.business_date || "");
+              return '<div class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-1">' +
+                '<div class="flex justify-between font-black"><span class="text-rose-400">📕 ' + escHtml(r.business_date || dt) + " • " + escHtml(r.shift_label || "SHIFT") + '</span><span class="text-slate-400">MOD: ' + escHtml(r.mod_name || "Manager") + '</span></div>' +
+                '<div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-slate-300">' +
+                  (r.weather_traffic ? '<div><strong class="text-sky-300">Weather/Traffic:</strong> ' + escHtml(r.weather_traffic) + '</div>' : '') +
+                  (r.rm_issues ? '<div><strong class="text-amber-300">R&M:</strong> ' + escHtml(r.rm_issues) + '</div>' : '') +
+                  (r.staff_attendance ? '<div><strong class="text-purple-300">Attendance:</strong> ' + escHtml(r.staff_attendance) + '</div>' : '') +
+                  (r.staff_writeups ? '<div><strong class="text-rose-300">Coaching:</strong> ' + escHtml(r.staff_writeups) + '</div>' : '') +
+                  (r.guest_incidents ? '<div><strong class="rehg-gold">Guest/VIP:</strong> ' + escHtml(r.guest_incidents) + '</div>' : '') +
+                  (r.eighty_sixed_items ? '<div><strong class="text-rose-400">86\'d:</strong> ' + escHtml(r.eighty_sixed_items) + '</div>' : '') +
+                  (r.low_stock_needs ? '<div class="md:col-span-2"><strong class="text-emerald-300">Low Stock:</strong> ' + escHtml(r.low_stock_needs) + '</div>' : '') +
+                '</div>' +
+              '</div>';
+            }).join("")
+          : '<div class="text-slate-500 py-2">0 MOD Red Book entries logged yet.</div>';
+      }
+    }
+ <button type="button" onclick="syncCurrent86IntoRedBook()" class="px-2.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-300 text-[10px] font-black uppercase">⚡ 1-Click Sync Active 86'd Items</button>
+          </div>
+    // =========================================================================
+    // STRUCTURED 7-CATEGORY MOD "RED BOOK" SHIFT LOG (`public.mod_red_book_logs`)
+    // =========================================================================
+    function syncCurrent86IntoRedBook() {
+      const outItems = menuItems.filter(function(m) { return m.is_86d; }).map(function(m) { return m.name; });
+      const el = document.getElementById("rb-eighty-sixed");
+      if (!el) return;
+      if (!outItems.length) {
+        el.value = "0 items currently 86'd as of " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      } else {
+        el.value = outItems.join(", ") + " (Synced " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ")";
+      }
+      showCarbonToast("🚫 Synced current 86'd items into MOD Red Book!", "ok");
+    }
+
+    async function fireManualHourlyPulse() {
+      const { data, error } = await db.rpc("cmd_hourly_pulse_dispatch", { p_venue_id: VENUE_ID, p_force: true });
+      if (error) return showCarbonToast("Hourly pulse RPC error: " + error.message, "error");
+      if (data) await dispatchWebhookIfConfigured(data);
+      await loadExecutionEngines();
+      showCarbonToast("📡 Hourly Sales Pulse generated & logged!", "ok");
+    }
+     if (confirmEl) confirmEl.value = "";
+      syncSlice1ScopeUi();
+      await initCarbonOS();
+      if (typeof loadExecutionEngines === "function") await loadExecutionEngines();
+      showCarbonToast("✅ Wipe & Reset complete for " + VENUE_CODE + (switchToLive ? " — Live Mode active!" : ""), "ok");
+    }
+ const { error: entErr } = await db.from("venue_entitlements").upsert(entPayload, { onConflict: "venue_id" });
+      if (entErr) await safeUpdateWithColumnFallback("venue_entitlements", "venue_id", VENUE_ID, entPayload);
+      venueEntitlements = Object.assign({}, venueEntitlements, entPayload);
+
+      upgradeCommModalsToInternalHub();
+      if (currentActiveView === "engines") await loadExecutionEngines();
+      showCarbonToast("✅ Venue Profile, Logo, Purge Time, Floor Plan & Entitlements saved!", "ok");
+    } <!-- VIEW 5: CARBON EXECUTION ENGINES, SHIFT SMS PHONES, GAS RELAY, DUAL PAYMENT GATEWAY & ONE-WAY OWNER FEED -->
+  <section id="view-engines" class="hidden flex-1 p-6 max-w-6xl w-full mx-auto space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <span class="text-xs font-bold uppercase text-amber-400">Pillar 4 Executive Telemetry & Extension Dock</span>
+        <h2 class="text-2xl font-black text-white">🏛️ Carbon Execution Engines, Shift SMS & Payment Gateway</h2>
+        <p class="text-xs text-slate-400 mt-1">14% Bar / 22% Food Guardrails, Multi-MOD SMS & GAS Relay, Dual Payment Gateway & One-Way Owner Alert Feed</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="cogs-rollup-period" onchange="loadExecutionEngines()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
+          <option value="DAILY">Rollup Window: Daily (24h)</option>
+          <option value="WEEKLY">Rollup Window: Weekly (7d)</option>
+          <option value="MONTHLY">Rollup Window: Monthly (30d)</option>
+        </select>
+        <button onclick="loadExecutionEngines()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700">↻ Refresh</button>
+        <button onclick="runNightlyEodCloseout()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition">🔒 Run Nightly EOD Z-Report</button>
+        <input id="zreport-auto-emails" type="text" placeholder="Z-Report Emails (comma-separated)" onchange="saveCloseoutEmailRecipients(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold w-64" />
+      </div>
+    </div>
+    async function runNightlyEodCloseout() {
+      openReportsTabGate();
+      if (currentActiveView === "reports") {
+        switchReportSubTab("ztape");
+      }
+    }
+    if (typeof runNightlyEodCloseout === "function") {
+      const _step11OrigEod = runNightlyEodCloseout;
+      runNightlyEodCloseout = async function() {
+        const res = await _step11OrigEod();
+        await autoSendZReportOnCloseout();
+        return res;
+      };
+    }
+   <button onclick="exportPayrollCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase text-xs">⬇️ Export Payroll CSV</button>
+        </div>
+function exportPayrollCsv() {
+      if (!latestReportSnapshot) return showCarbonToast("Refresh telemetry first.", "warn");
+      const rows = [["Employee", "Role", "Station", "Status", "Reg_Hours", "OT_Hours", "Hourly_Rate", "Hourly_Wage_USD", "Auto_Claimed_CC_Tips_USD", "Declared_Cash_Tips_USD", "Total_Gross_Pay_USD"]];
+      latestReportSnapshot.payroll.forEach(function(p) {
+        rows.push([
+          p.name, p.role, p.station, p.active ? "LIVE_SHIFT" : "CLOSED",
+          p.regHrs.toFixed(2), p.otHrs.toFixed(2), p.rate.toFixed(2),
+          p.wage.toFixed(2), p.ccTips.toFixed(2), p.cashTips.toFixed(2), p.totalPay.toFixed(2)
+        ]);
+      });
+      triggerCsvDownload("carbon_payroll_" + latestReportSnapshot.business_date + ".csv", rows);
+    }
+
+    function exportHourlySalesLaborCsv() {
+      if (!latestReportSnapshot) return showCarbonToast("Refresh telemetry first.", "warn");
+      const rows = [["Service_Hour", "Closed_Checks", "Gross_Sales_USD", "Net_Sales_USD", "Active_Staff_Count", "Hourly_Labor_USD", "Labor_Pct_Of_Net"]];
+      latestReportSnapshot.hourly.forEach(function(h) {
+        rows.push([h.label, h.checks, h.grossSales.toFixed(2), h.netSales.toFixed(2), h.staffCount, h.laborCost.toFixed(2), h.laborPct.toFixed(1) + "%"]);
+      });
+      triggerCsvDownload("carbon_hourly_sales_labor_" + latestReportSnapshot.business_date + ".csv", rows);
+    }
+
+    function exportActiveReportCsv() {
+      if (!latestReportSnapshot) return showCarbonToast("Refresh telemetry first.", "warn");
+      const s = latestReportSnapshot;
+      if (activeReportSubTab === "payroll") return exportPayrollCsv();
+      if (activeReportSubTab === "hourly") return exportHourlySalesLaborCsv();
+      if (activeReportSubTab === "pmix") {
+        const rows = [["Item_Name", "Department", "Category", "Units_Sold", "Dine_In_Units", "To_Go_Units", "Modifier_Upcharges_USD", "Gross_Sales_USD", "Theo_COGS_USD", "Margin_Pct"]];
+        s.items.forEach(function(it) {
+          const mPct = it.sales > 0 ? (((it.sales - it.cogs) / it.sales) * 100).toFixed(1) : "0.0";
+          rows.push([it.name, it.dept, it.category, it.units, it.dineInUnits, it.toGoUnits, it.upcharges.toFixed(2), it.sales.toFixed(2), it.cogs.toFixed(2), mPct]);
+        });
+        return triggerCsvDownload("carbon_pmix_" + s.business_date + ".csv", rows);
+      }
+      if (activeReportSubTab === "audit") {
+        const rows = [["Timestamp", "Action", "Requested_By", "Approved_By", "Reason_Summary", "Amount_Affected_USD"]];
+        s.audits.forEach(function(a) {
+          rows.push([a.created_at || "", a.action_type || a.audit_type || "", a.requested_by || a.staff_name || "", a.approved_by || a.approver_name || "", a.summary || a.reason || "", Number(a.amount_affected || 0).toFixed(2)]);
+        });
+        return triggerCsvDownload("carbon_audits_" + s.business_date + ".csv", rows);
+      }
+      const zRows = [
+        ["Metric", "Value"],
+        ["Venue_Code", VENUE_CODE],
+        ["Business_Date", s.business_date],
+        ["Gross_Sales", s.gross_sales.toFixed(2)],
+        ["Comps_Total", s.comps_total.toFixed(2)],
+        ["Voids_Total", s.voids_total.toFixed(2)],
+        ["Net_Sales", s.net_sales.toFixed(2)],
+        ["Tax_Collected", s.tax_collected.toFixed(2)],
+        ["Auto_Gratuity", s.auto_grat_total.toFixed(2)],
+        ["CC_Tips", s.cc_tips_total.toFixed(2)],
+        ["Card_Tender_Direct", s.card_tender_total.toFixed(2)],
+        ["Cash_Tender_Direct", s.cash_tender_total.toFixed(2)],
+        ["Split_Tender_Total", s.split_tender_total.toFixed(2)],
+        ["House_Account_Tender", s.house_account_tender_total.toFixed(2)],
+        ["Gift_Card_Tender", s.gift_card_tender_total.toFixed(2)],
+        ["Delivery_Apps_Tender", s.delivery_apps_tender_total.toFixed(2)],
+        ["Starting_Drawer_Cash", s.starting_drawer_cash.toFixed(2)],
+        ["Expected_Cash_Due", s.expected_cash_due.toFixed(2)],
+        ["Theo_Bar_COGS", s.theo_bar_cogs.toFixed(2)],
+        ["Theo_Food_COGS", s.theo_food_cogs.toFixed(2)],
+        ["Labor_Cost_Total", s.labor_cost_total.toFixed(2)],
+        ["Prime_Cost_Pct", s.prime_cost_pct.toFixed(2) + "%"],
+        ["Open_Unclosed_Tabs", s.open_tabs_count],
+        ["No_Sale_Drawer_Pops", s.no_sale_count]
+      ];
+      triggerCsvDownload("carbon_ztape_" + s.business_date + ".csv", zRows);
+    }
+  <button onclick="exportHourlySalesLaborCsv()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black uppercase text-xs">⬇️ Export Hourly CSV</button>
+        </div>
+    <div class="flex flex-wrap items-center gap-2">
+          <button onclick="refreshCarbonReports()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white transition">↻ Refresh Telemetry</button>
+          <button onclick="exportActiveReportCsv()" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 text-xs font-black transition">⬇️ Export CSV</button>
+          <button onclick="printThermalZTape()" class="px-4 py-2 rounded-xl bg-rehg-gold hover:opacity-90 text-slate-950 text-xs font-black uppercase shadow-lg transition">🖨️ Print Thermal Z-Tape</button>
+        </div>
+      </div>
+    </div>
+        <button type="button" onclick="exportChargebackVaultCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase">⬇️ Export CSV</button>
+      </div>
+      <div id="closed-checks-modal-list" class="space-y-2 max-h-96 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+ function exportChargebackVaultCsv() {
+      const rows = [["Check_Number", "Timestamp", "Tab_Name", "Staff", "Status", "Payment_Method", "Processor_Ref", "Subtotal", "Tax", "Tip", "Total_Amount"]];
+      chargebackVaultRows.forEach(function(c) {
+        rows.push([
+          c.check_number || "",
+          c.created_at || "",
+          c.tab_name || "",
+          c.staff_name || "",
+          c.status || "",
+          c.payment_method || "",
+          c.processor_ref || "",
+          Number(c.subtotal || 0).toFixed(2),
+          Number(c.tax || 0).toFixed(2),
+          Number(c.cc_tip || c.tip_amount || 0).toFixed(2),
+          Number(c.total_amount || 0).toFixed(2)
+        ]);
+      });
+      triggerCsvDownload("carbon_chargeback_vault_" + VENUE_CODE + ".csv", rows);
+    }
+
+    const _c2OrigSealZTape = sealNightlyZTapeAndDispatch;
+    sealNightlyZTapeAndDispatch = async function() {
+      const res = await _c2OrigSealZTape();
+      recentClosedChecksList = [];
+      currentTicketCheckNumber = null;
+      updateTicketCheckNumberBadge();
+      if (activeClosedChecksTab === "SHIFT") filterAndRenderClosedChecks();
+      return res;
+    };
+  <!-- MODAL 9: CLOSED CHECKS DRAWER (REPRINT RECEIPT & MANAGER PIN REOPEN) -->
+  <div id="closed-checks-modal" class="hidden fixed inset-0 z-[75] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="titanium-panel rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-sky-500/50">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider text-sky-400">Shift Check Settlement Ledger</span>
+          <h3 class="text-lg font-black text-white">🧾 Closed Checks — Reprint Receipt or Manager Reopen</h3>
+        </div>
+        <button onclick="document.getElementById('closed-checks-modal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button type="button" id="cc-tab-shift" onclick="switchClosedChecksVaultTab('SHIFT')" class="px-3 py-1.5 rounded-lg font-black bg-sky-500 text-slate-950">Active Shift Closed Checks</button>
+        <button type="button" id="cc-tab-vault" onclick="switchClosedChecksVaultTab('VAULT')" class="px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-amber-300 border border-amber-500/40">🔒 Chargeback & Check Vault</button>
+      </div>
+
+      <div id="cc-shift-filter-bar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <input id="closed-check-search-input" type="text" oninput="filterAndRenderClosedChecks()" placeholder="Search Check # (e.g. #1001 or 1001), Tab, Staff, Tender..." class="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+        <span id="closed-check-search-count" class="text-[11px] font-mono text-emerald-400">0 checks</span>
+      </div>
+
+      <div id="cc-vault-filter-bar" class="hidden flex-wrap items-center justify-between gap-2 bg-slate-950 border border-amber-500/30 rounded-xl p-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="cc-vault-date-input" type="date" onchange="loadHistoricalChargebackVault()" class="no-touch-kb bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-bold" />
+          <input id="cc-vault-query-input" type="text" oninput="renderHistoricalChargebackVault()" placeholder="Check #, Card Ref, Tab, Staff..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-bold" />
+        </div>
+        <button type="button" onclick="exportChargebackVaultCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase">⬇️ Export CSV</button>
+      </div>
+      <div id="closed-checks-modal-list" class="space-y-2 max-h-96 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+// =========================================================================
+    // CSV EXPORTERS, 80MM THERMAL Z-TAPE + RED BOOK & MULTI-EMAIL NIGHTLY SEAL
+    // =========================================================================
+    function triggerCsvDownload(filename, rowsMatrix) {
+      const csvBody = rowsMatrix.map(function(row) {
+        return row.map(function(cell) {
+          const s = String(cell == null ? "" : cell).replace(/"/g, '""');
+          return '"' + s + '"';
+        }).join(",");
+      }).join("\n");
+      const blob = new Blob([csvBody], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+
+    
+
+    async function printThermalZTape() {
+      if (!latestReportSnapshot) await refreshCarbonReports();
+      const s = latestReportSnapshot;
+      if (!s) return;
+      const root = document.getElementById("thermal-ztape-print-root");
+      const vName = (venueRecord && venueRecord.name) ? venueRecord.name : ("REHG CARBON • " + VENUE_CODE);
+      const closer = (reportsUnlockedApprover && reportsUnlockedApprover.full_name) || (currentUser && currentUser.full_name) || "Executive MOD";
+
+      const catLines = s.categories.map(function(c) {
+        return '<div class="zt-row"><span>' + escHtml(c.category) + " (" + c.units + ')</span><span>' + fmt(c.sales) + '</span></div>';
+      }).join("");
+
+      const rbDigest = (s.red_book_entries || []).map(function(rb) {
+        return '<div><strong>[' + escHtml(rb.shift_label || "MOD") + "]</strong> " +
+          escHtml([rb.weather_traffic, rb.rm_issues, rb.staff_attendance, rb.eighty_sixed_items].filter(Boolean).join(" | ")) + '</div>';
+      }).join("");
+
+      root.innerHTML =
+        '<div class="zt-center zt-bold">REHG CARBON™ POS</div>' +
+        '<div class="zt-center zt-bold">' + escHtml(vName) + '</div>' +
+        '<div class="zt-center">OFFICIAL NIGHTLY Z-TAPE</div>' +
+        '<div class="zt-center">Biz Date: ' + escHtml(s.business_date) + '</div>' +
+        '<div class="zt-center">Printed: ' + escHtml(new Date().toLocaleString()) + '</div>' +
+        '<div class="zt-center">Printed By: ' + escHtml(closer) + '</div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-row"><span>Gross Sales:</span><span>' + fmt(s.gross_sales) + '</span></div>' +
+        '<div class="zt-row"><span>- Comps/Disc:</span><span>' + fmt(s.comps_total) + '</span></div>' +
+        '<div class="zt-row"><span>- Voids (Memo):</span><span>' + fmt(s.voids_total) + '</span></div>' +
+        '<div class="zt-row zt-bold"><span>NET SALES:</span><span>' + fmt(s.net_sales) + '</span></div>' +
+        '<div class="zt-row"><span>+ Sales Tax:</span><span>' + fmt(s.tax_collected) + '</span></div>' +
+        '<div class="zt-row"><span>+ Auto-Grat:</span><span>' + fmt(s.auto_grat_total) + '</span></div>' +
+        '<div class="zt-row"><span>+ CC/App Tips:</span><span>' + fmt(s.cc_tips_total) + '</span></div>' +
+        '<div class="zt-row zt-bold"><span>TOTAL SETTLED:</span><span>' + fmt(s.total_settled_receipts) + '</span></div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-bold">8-TENDER RECONCILIATION</div>' +
+        '<div class="zt-row"><span>Card Direct:</span><span>' + fmt(s.card_tender_total) + '</span></div>' +
+        '<div class="zt-row"><span>Cash Direct:</span><span>' + fmt(s.cash_tender_total) + '</span></div>' +
+        '<div class="zt-row"><span>Split Tender:</span><span>' + fmt(s.split_tender_total) + '</span></div>' +
+        '<div class="zt-row"><span>House Accts:</span><span>' + fmt(s.house_account_tender_total) + '</span></div>' +
+        '<div class="zt-row"><span>Gift Cards:</span><span>' + fmt(s.gift_card_tender_total) + '</span></div>' +
+        '<div class="zt-row"><span>Delivery Apps:</span><span>' + fmt(s.delivery_apps_tender_total) + '</span></div>' +
+        '<div class="zt-row"><span>Starting Bank:</span><span>' + fmt(s.starting_drawer_cash) + '</span></div>' +
+        '<div class="zt-row zt-bold"><span>EXPECTED CASH:</span><span>' + fmt(s.expected_cash_due) + '</span></div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-bold">GUARDRAILS & PRIME COST</div>' +
+        '<div class="zt-row"><span>Theo Bar COGS:</span><span>' + fmt(s.theo_bar_cogs) + " (" + s.bar_cogs_pct.toFixed(1) + '%)</span></div>' +
+        '<div class="zt-row"><span>Theo Food COGS:</span><span>' + fmt(s.theo_food_cogs) + " (" + s.food_cogs_pct.toFixed(1) + '%)</span></div>' +
+        '<div class="zt-row"><span>Shift Labor:</span><span>' + fmt(s.labor_cost_total) + " (" + s.labor_pct.toFixed(1) + '%)</span></div>' +
+        '<div class="zt-row zt-bold"><span>PRIME COST %:</span><span>' + s.prime_cost_pct.toFixed(1) + '%</span></div>' +
+        (catLines ? '<div class="zt-divider"></div><div class="zt-bold">CATEGORY PMIX</div>' + catLines : '') +
+        (rbDigest ? '<div class="zt-divider"></div><div class="zt-bold">MOD RED BOOK DIGEST</div>' + rbDigest : '') +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-row"><span>Closed / Open / No-Sale:</span><span>' + s.closed_checks_count + " / " + s.open_tabs_count + " / " + s.no_sale_count + '</span></div>' +
+        '<div class="zt-divider"></div>' +
+        '<div class="zt-center">MOD Sig: ____________________</div>' +
+        '<div class="zt-center">Powered by REHG Carbon™</div>';
+
+      window.print();
+    }
+
+
+
+      const recipientsList = zReportEmailRecipients.slice();
+      const recDisp = recipientsList.length ? ("\n📧 Dispatching To (" + recipientsList.length + "): " + recipientsList.join(", ")) : "\n📧 Dispatching To: Configured Edge/Relay Recipients";
+      const openMsg = s.open_tabs_count > 0
+        ? "\n⚠️ WARNING: " + s.open_tabs_count + " open tab(s) (" + fmt(s.open_tabs_liability) + ") remain unclosed and will carry forward."
+        : "";
+      const ok = confirm(
+        "🔒 SEAL NIGHTLY Z-TAPE + MOD RED BOOK & DISPATCH EMAILS\n\n" +
+        "Business Date: " + s.business_date + "\n" +
+        "Net Sales: " + fmt(s.net_sales) + " | Expected Cash Due: " + fmt(s.expected_cash_due) + "\n" +
+        "Prime Cost: " + s.prime_cost_pct.toFixed(1) + "%" + recDisp + openMsg + "\n\n" +
+        "Lock this Z-Tape into public.eod_reports and dispatch simultaneously?"
+      );
+      if (!ok) return;
+
+      const btn = document.getElementById("btn-seal-nightly-ztape");
+      if (btn) btn.disabled = true;
+
+      try {
+        const notesVal = (document.getElementById("zt-close-notes") || {}).value || "";
+        const totalCogs = Number((s.theo_bar_cogs + s.theo_food_cogs).toFixed(2));
+        const blendedCogsPct = s.gross_sales > 0 ? Number(((totalCogs / s.gross_sales) * 100).toFixed(2)) : 0;
+        const netContrib = Number((s.net_sales - totalCogs - s.labor_cost_total).toFixed(2));
+
+        const eodRow = {
+          venue_id: VENUE_ID,
+          business_date: s.business_date,
+          closed_by_staff: sealer.full_name,
+          closed_by: sealer.full_name,
+          closed_by_tier: getNormalizedRole(sealer),
+          gross_sales: s.gross_sales,
+          comps_total: s.comps_total,
+          voids_total: s.voids_total,
+          net_sales: s.net_sales,
+          tax_collected: s.tax_collected,
+          cc_tips_total: s.cc_tips_total,
+          auto_grat_total: s.auto_grat_total,
+          card_tender_total: s.card_tender_total,
+          cash_tender_total: s.cash_tender_total,
+          split_tender_total: s.split_tender_total,
+          house_account_tender_total: s.house_account_tender_total,
+          gift_card_tender_total: s.gift_card_tender_total,
+          delivery_apps_tender_total: s.delivery_apps_tender_total,
+          starting_drawer_cash: s.starting_drawer_cash,
+          expected_cash_due: s.expected_cash_due,
+          theo_bar_cogs: s.theo_bar_cogs,
+          theo_food_cogs: s.theo_food_cogs,
+          labor_cost_total: s.labor_cost_total,
+          prime_cost_pct: s.prime_cost_pct,
+          open_tabs_count: s.open_tabs_count,
+          no_sale_count: s.no_sale_count,
+          recipient_emails: recipientsList,
+          red_book_snapshot: s.red_book_entries || [],
+          total_cogs: totalCogs,
+          net_margin: netContrib,
+          cogs_pct: blendedCogsPct,
+          labor_cost: s.labor_cost_total,
+          declared_tips: s.cc_tips_total,
+          voids_comps_total: Number((s.comps_total + s.voids_total).toFixed(2)),
+          closed_checks_count: s.closed_checks_count,
+          open_tabs_carried: s.open_tabs_count,
+          notes: notesVal.trim() || "Sealed via Carbon Z-Tape Command",
+          payload_json: s,
+          closed_at: new Date().toISOString()
+        };
+
+        const insertedRes = await safeInsertWithColumnFallback("eod_reports", eodRow);
+        if (insertedRes && insertedRes.error) throw insertedRes.error;
+
+        const pulsePayload = {
+          event: "NIGHTLY_ZTAPE_SEALED",
+          venue_id: VENUE_ID,
+          venue_code: VENUE_CODE,
+          eod_report_id: insertedRes && insertedRes.data ? insertedRes.data.id : null,
+          business_date: s.business_date,
+          closed_by_staff: sealer.full_name,
+          recipient_emails: recipientsList,
+          net_sales: s.net_sales,
+          expected_cash_due: s.expected_cash_due,
+          prime_cost_pct: s.prime_cost_pct,
+          open_tabs_count: s.open_tabs_count,
+          no_sale_count: s.no_sale_count,
+          hourly_breakdown: s.hourly,
+          red_book_entries: s.red_book_entries || [],
+          summary: "🔒 Z-TAPE SEALED (" + s.business_date + "): Net " + fmt(s.net_sales) + " | Cash Due " + fmt(s.expected_cash_due) + " | Prime " + s.prime_cost_pct.toFixed(1) + "% | By " + sealer.full_name
+        };
+
+        try {
+          await db.functions.invoke("pos-alert-dispatch", { body: pulsePayload });
+        } catch (fnErr) {
+          console.warn("Edge function pos-alert-dispatch note:", fnErr);
+        }
+        await dispatchWebhookIfConfigured(pulsePayload);
+  if (typeof sendCarbonReportEmail === "function") {
+    const _zRecipients = Array.isArray(recipientsList) ? recipientsList : [];
+    const _zText = [
+      "REHG CARBON NIGHTLY Z-TAPE (" + String(s.business_date || "") + ")",
+      "Closed By: " + String((sealer && sealer.full_name) || "Staff"),
+      "Gross Sales: " + fmt(s.gross_sales),
+      "Net Sales: " + fmt(s.net_sales),
+      "Tax Collected: " + fmt(s.tax_collected),
+      "Auto-Grat: " + fmt(s.auto_grat_total),
+      "CC Tips: " + fmt(s.cc_tips_total),
+      "Cash Due: " + fmt(s.expected_cash_due),
+      "Prime Cost %: " + Number(s.prime_cost_pct || 0).toFixed(1) + "%",
+      "Open Tabs: " + Number(s.open_tabs_count || 0),
+      "No Sales: " + Number(s.no_sale_count || 0),
+      notesVal.trim() ? ("Notes: " + notesVal.trim()) : ""
+    ].filter(Boolean).join("\n");
+    await sendCarbonReportEmail({
+      recipients: _zRecipients,
+      subject: "REHG Carbon Nightly Z-Tape - " + String(s.business_date || ""),
+      textBody: _zText,
+      summary: Object.assign({}, pulsePayload, eodRow)
+    });
+  }
+
+        shiftNoSaleCount = 0;
+        localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, "0");
+        updateNoSaleBadge();
+
+        if (document.getElementById("zt-close-notes")) document.getElementById("zt-close-notes").value = "";
+        await refreshCarbonReports();
+        showCarbonToast("🔒 Nightly Z-Tape + Red Book sealed & dispatched to " + (recipientsList.length || 1) + " recipient(s)!", "ok");
+      } catch (err) {
+        showCarbonToast("Z-Tape seal error: " + (err.message || err), "error");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+const _c4OrigSealZTape = sealNightlyZTapeAndDispatch;
+    sealNightlyZTapeAndDispatch = async function() {
+      const recipients = Array.isArray(zReportEmailRecipients) ? zReportEmailRecipients.slice() : [];
+      const toSealIds = (recentClosedChecksList || []).map(function(o) { return o.id; }).filter(Boolean);
+      const res = await _c4OrigSealZTape();
+
+      const latestEod = await fetchScopedOrFallback("eod_reports", "closed_at", false, 1);
+      const justSealed = latestEod && latestEod[0] && latestEod[0].closed_at && (Date.now() - new Date(latestEod[0].closed_at).getTime() < 25000);
+      if (justSealed) {
+        for (const oid of toSealIds) {
+          await safeUpdateWithColumnFallback("orders", "id", oid, { ztape_sealed: true });
+        }
+        await loadOpenTabs();
+        let edgeDelivered = false;
+        try {
+          const fnRes = await db.functions.invoke("pos-alert-dispatch", {
+            body: {
+              event: "NIGHTLY_ZTAPE_SEALED",
+              venue_id: VENUE_ID,
+              venue_code: VENUE_CODE,
+              recipient_emails: recipients,
+              snapshot: latestReportSnapshot
+            }
+          });
+          if (fnRes && !fnRes.error) edgeDelivered = true;
+        } catch (_) {}
+
+        const hasRelay = Boolean(venueAlertSettings && (venueAlertSettings.gas_relay_url || venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url));
+        if (!hasRelay && !edgeDelivered && recipients.length && latestReportSnapshot) {
+          openFormattedZTapeMailtoFallback(latestReportSnapshot, recipients);
+        }
+      }
+      return res;
+    };
+   <!-- MULTI-RECIPIENT EMAIL CHIP MANAGER -->
+              <div class="space-y-1.5">
+                <label class="block text-[10px] font-bold uppercase text-sky-400">📧 Z-Report Recipients (Owner / GM / Accounting)</label>
+                <div class="flex gap-1.5">
+                  <input id="zt-email-add-input" type="email" placeholder="Add email(s), comma-sep..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+                  <button type="button" onclick="addZReportEmailRecipient()" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/50 text-sky-300 font-black">+ Add</button>
+                </div>
+                <div id="zt-email-chips" class="flex flex-wrap gap-1 pt-0.5"></div>
+              </div>
+              <input id="zt-close-notes" type="text" placeholder="Optional MOD closing notes..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+            </div>
+
+            <button id="btn-seal-nightly-ztape" onclick="sealNightlyZTapeAndDispatch()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wide shadow-lg shadow-emerald-500/20 transition">
+              🔒 Seal Nightly Z-Tape + Red Book & Dispatch Emails
+            </button>
+          </div>
+        </div>
+
