@@ -622,4 +622,24 @@ openModPageModal = async function() {
         })
         .subscribe();
     };
-
+<!-- MODAL 5: BARTENDER-TO-BARBACK QUICK SMS & SUPPLIES DISPATCH -->
+  <div id="page-barback-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="titanium-panel rounded-2xl max-w-md w-full p-6 space-y-4 border border-sky-500/50">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-lg font-black text-sky-400">🧊 Page Barback & MOD (Well Supplies)</h3>
+          <p class="text-[11px] text-slate-400">Dispatches with exact Well/Station ID to Barback SMS + MOD SMS</p>
+        </div>
+        <button onclick="document.getElementById('page-barback-modal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-black">
+        <button onclick="dispatchBarbackSms('Need Ice')" class="py-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-200">🧊 Need Ice</button>
+        <button onclick="dispatchBarbackSms('Need Change (5s)')" class="py-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-200">💵 Need Change</button>
+        <button onclick="dispatchBarbackSms('Need Glassware / Cups')" class="py-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/50 text-purple-200">🥃 Glassware/Cups</button>
+      </div>
+      <div class="flex gap-2 text-xs">
+        <input id="barback-custom-text" type="text" placeholder="Quick-text (e.g. Need Tito's, Need Limes, Need Casamigos)..." class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        <button onclick="dispatchBarbackCustom()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black uppercase">Send</button>
+      </div>
+    </div>
+  </div>
