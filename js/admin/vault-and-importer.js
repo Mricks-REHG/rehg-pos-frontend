@@ -537,3 +537,89 @@
         showCarbonToast("Bulk sync error: " + (err.message || err), "error");
       }
     }
+ updateVaultCounts();
+      renderAdminStaffList();
+      showCarbonToast("✅ Updated profile for " + full_name + "!", "ok");
+    }
+
+    async function toggleStaffActiveState() {
+      if (!isCurrentUserMgmt()) return;
+      const staffId = document.getElementById("edit-staff-id").value;
+      const st = staffList.find(function(s) { return String(s.id) === String(staffId); });
+      if (!st) return;
+      const nextActive = (st.is_active === false || st.active === false) ? true : false;
+      const { error } = await safeUpdateWithColumnFallback("staff_users", "id", staffId, { is_active: nextActive, active: nextActive });
+      if (error) return showCarbonToast("Status toggle error: " + error.message, "error");
+      closeEditStaffModal();
+      staffList = await fetchScopedOrFallback("staff_users", null, true, 300);
+      updateVaultCounts();
+      renderAdminStaffList();
+      showCarbonToast((nextActive ? "✅ Reactivated " : "🔒 Deactivated ") + st.full_name, "ok");
+    }
+   <!-- VISIBLE BACK-END INVENTORY & MENU VAULT LANDING HUB -->
+    <div class="titanium-panel rounded-2xl p-5 border border-emerald-500/30 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Owner / Manager Back-End Vault Landing</span>
+          <h2 class="text-xl font-black text-white">🗄️ Live Venue Inventory, Menu, Modifiers & Staff Vault</h2>
+          <p class="text-xs text-slate-400">Click any destination vault below to inspect live rows or jump directly to its bulk/manual importer</p>
+        </div>
+        <button onclick="initCarbonOS()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">↻ Sync Vault Counts</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+        <button onclick="openVaultInspector('MENU')" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-sky-500/40 text-left transition">
+          <div class="text-[10px] font-bold uppercase text-sky-400">Menu Items</div>
+          <div id="vault-count-menu" class="text-xl font-black text-white mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400">menu_items</div>
+        </button>
+        <button onclick="openVaultInspector('LIQUOR')" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-amber-500/40 text-left transition">
+          <div class="text-[10px] font-bold uppercase text-amber-400">Liquor Vault</div>
+          <div id="vault-count-liquor" class="text-xl font-black text-white mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400">liquor_inventory</div>
+        </button>
+        <button onclick="openVaultInspector('FOOD_DRY')" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-emerald-500/40 text-left transition">
+          <div class="text-[10px] font-bold uppercase text-emerald-400">Food & Dry Goods</div>
+          <div id="vault-count-fooddry" class="text-xl font-black text-white mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400">food + dry_goods</div>
+        </button>
+        <button onclick="openVaultInspector('MODIFIERS')" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-purple-500/40 text-left transition">
+          <div class="text-[10px] font-bold uppercase text-purple-400">Modifier Groups</div>
+          <div id="vault-count-mods" class="text-xl font-black text-white mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400">modifier_groups</div>
+        </button>
+        <button onclick="openVaultInspector('STAFF')" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-900 border border-rose-500/40 text-left transition col-span-2 sm:col-span-1">
+          <div class="text-[10px] font-bold uppercase text-rose-400">Staff PINs</div>
+          <div id="vault-count-staff" class="text-xl font-black text-white mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400">staff_users</div>
+        </button>
+      </div>
+
+      <div id="vault-live-inspector" class="hidden rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-2 text-xs max-h-60 overflow-y-auto"></div>
+    </div>
+    <!-- 3 DEDICATED 1-CLICK CSV/EXCEL-READY TEMPLATES -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <button onclick="downloadDedicatedCsvTemplate('LIQUOR_MENU')" class="py-2 px-3 rounded-xl bg-sky-950/60 hover:bg-sky-900/60 border border-sky-500/40 text-sky-200 font-bold flex items-center justify-center gap-1.5 transition">
+          ⬇️ Download Liquor Menu Template (.csv)
+        </button>
+        <button onclick="downloadDedicatedCsvTemplate('FOOD_MENU')" class="py-2 px-3 rounded-xl bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/40 text-amber-200 font-bold flex items-center justify-center gap-1.5 transition">
+          ⬇️ Download Food Menu Template (.csv)
+        </button>
+        <button onclick="downloadDedicatedCsvTemplate('MODIFIERS')" class="py-2 px-3 rounded-xl bg-purple-950/60 hover:bg-purple-900/60 border border-purple-500/40 text-purple-200 font-bold flex items-center justify-center gap-1.5 transition">
+          ⬇️ Download Modifiers Template (.csv)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+        <button onclick="setImporterTab('MENU')" id="imp-tab-MENU" class="py-2 px-3 rounded-xl text-xs font-black bg-sky-500 text-slate-950">1. Menu Items + COGS</button>
+        <button onclick="setImporterTab('LIQUOR')" id="imp-tab-LIQUOR" class="py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700">2. Liquor Vault</button>
+        <button onclick="setImporterTab('FOOD_DRY')" id="imp-tab-FOOD_DRY" class="py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700">3. Food & Dry Goods</button>
+        <button onclick="setImporterTab('MODS_STAFF')" id="imp-tab-MODS_STAFF" class="py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700">4. Modifiers & Staff PINs</button>
+        <button onclick="setImporterTab('VENDOR_INVOICE')" id="imp-tab-VENDOR_INVOICE" class="col-span-2 md:col-span-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-amber-300 border border-amber-500/40">5. 🚚 Vendor Invoice</button>
+      </div>
+
+      <div id="imp-submode-wrap" class="hidden flex-wrap items-center gap-3 text-xs bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
+        <span class="text-slate-400 font-bold">Target Sub-Vault:</span>
+        <button onclick="setImporterSubmode('MODIFIERS')" id="imp-sub-MODIFIERS" class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black">🎛️ Modifier Groups</button>
+        <button onclick="setImporterSubmode('STAFF')" id="imp-sub-STAFF" class="px-3 py-1 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold">👥 Staff Roster & PINs</button>
+      </div>
