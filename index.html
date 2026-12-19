@@ -144,32 +144,7 @@
         <span id="lockscreen-installer-badge" class="hidden shrink-0 px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[10px] font-black uppercase">INSTALLER MODE</span>
       </div>
 
-      <!-- STEP 1: PIN ENTRY KEYPAD -->
-<div id="gate-pin-panel">
-  <div class="flex justify-center gap-4 mb-5">
-    <div id="dot-1" class="w-4 h-4 rounded-full border-2 border-slate-600 bg-slate-900 transition"></div>
-    <div id="dot-2" class="w-4 h-4 rounded-full border-2 border-slate-600 bg-slate-900 transition"></div>
-    <div id="dot-3" class="w-4 h-4 rounded-full border-2 border-slate-600 bg-slate-900 transition"></div>
-    <div id="dot-4" class="w-4 h-4 rounded-full border-2 border-slate-600 bg-slate-900 transition"></div>
-  </div>
 
-  <div id="pin-error" class="hidden text-center text-xs font-bold text-rose-400 mb-4">Invalid PIN. Try again.</div>
-
-  <div class="grid grid-cols-3 gap-3 mb-4">
-    <button type="button" onclick="pressPin('1')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">1</button>
-    <button type="button" onclick="pressPin('2')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">2</button>
-    <button type="button" onclick="pressPin('3')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">3</button>
-    <button type="button" onclick="pressPin('4')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">4</button>
-    <button type="button" onclick="pressPin('5')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">5</button>
-    <button type="button" onclick="pressPin('6')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">6</button>
-    <button type="button" onclick="pressPin('7')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">7</button>
-    <button type="button" onclick="pressPin('8')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">8</button>
-    <button type="button" onclick="pressPin('9')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">9</button>
-    <button type="button" onclick="clearPin()" class="pin-btn py-4 rounded-xl bg-rose-950/50 hover:bg-rose-900/50 border border-rose-800/50 text-xs font-bold text-rose-300 uppercase">Clear</button>
-    <button type="button" onclick="pressPin('0')" class="pin-btn py-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xl font-bold text-white">0</button>
-    <button type="button" onclick="simulateBiometricLogin()" class="pin-btn py-4 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-600/50 text-[11px] font-bold text-emerald-300 uppercase">🪪 NFC / Bio</button>
-  </div>
-</div>
 
       <!-- STEP 2: TWO-TIER ROLE & MANDATORY CLOCK-IN VERIFICATION HUB -->
       <div id="gate-tier-panel" class="hidden space-y-4">
@@ -188,21 +163,7 @@
           ⚠️ CLOCK-IN REQUIRED BEFORE ENTERING SALES TERMINAL
         </div>
 
-        <!-- LEVEL 1: UNIVERSAL PUNCH CLOCK -->
-        <div class="space-y-2">
-          <div class="grid grid-cols-2 gap-2.5">
-            <button id="gate-punch-in-btn" onclick="gateClockIn()" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition">
-              ▶ Clock In Now
-            </button>
-            <button id="gate-punch-out-btn" onclick="gateClockOut()" class="py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase transition">
-              ⏹ Clock Out
-            </button>
-          </div>
-          <div id="gate-cash-tip-wrap" class="hidden items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs">
-            <span class="text-slate-400 font-bold">Declare Cash Tips ($):</span>
-            <input id="gate-declare-cash" type="number" min="0" step="0.01" placeholder="0.00" class="no-touch-kb w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-right text-white font-bold" />
-          </div>
-        </div>
+       
 
         <!-- LEVEL 2: EXPLICIT SECOND-STEP POS SALES REGISTER ENTRY -->
         <button id="gate-enter-register-btn" onclick="confirmEnterSalesRegister()" class="w-full py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm uppercase tracking-wide shadow-lg shadow-sky-500/20 transition">
@@ -306,13 +267,7 @@
           </div>
 
 
-          <!-- MANAGER OVERRIDE & SPLIT CHECK CONTROLS -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button type="button" onclick="openSplitCheckModal()" class="py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/50 text-[11px] font-black text-purple-300">✂️ Split Check</button>
-            <button onclick="requestManagerOverride('COMP_DISC')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-amber-300">🔒 Comp / Disc %</button>
-            <button onclick="requestManagerOverride('VOID_TICKET')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-rose-300">🔒 Void Check</button>
-            <button onclick="requestManagerOverride('TRANSFER_CHECK')" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-sky-300">🔒 Transfer</button>
-          </div>
+       
 
           <!-- HOLD OPEN TAB & SCOPED OPEN TABS STRIP -->
           <div class="grid grid-cols-3 gap-2">
@@ -410,10 +365,6 @@
             <span class="text-xs font-bold text-emerald-400">💳 CC Tip (Auto-Claimed to Shift):</span>
             <input id="ticket-cc-tip" type="number" min="0" step="0.01" placeholder="0.00" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-right text-xs font-black text-white" />
           </div>
-
-         <button onclick="initiateCheckoutFlow()" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition">
-  💳 PAY / CASH OUT CHECK
-</button>
         </div>
       </div>
     </div>
@@ -522,47 +473,10 @@
             <input id="add-item-priority" type="number" placeholder="Order" value="10" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" />
           </div>
           <input id="add-item-custom-mods" type="text" placeholder="Inline Add-Ons (Name:Price:COGS e.g. Extra Crispy:0:0, All Flats:2.50:0.65)" class="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sky-200" />
-        </div>
-        <button onclick="createMenuItem()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase">Save Item & Hydrate POS Skin</button>
-      </div>
+       
 
-      <!-- MANUAL MODIFIER GROUP BUILDER WITH EXPLICIT PRICE UPCHARGE ($) + OPTIONAL COGS ($) BUILDER -->
-      <div class="titanium-panel rounded-2xl p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-black uppercase tracking-wider text-purple-400">🎛️ Manual Modifier Builder</h3>
-          <button type="button" onclick="resetModifierGroupBuilder()" class="text-[10px] font-bold text-slate-400 hover:text-white">Reset</button>
-        </div>
-        <input type="hidden" id="manual-mod-edit-id" value="" />
-        <div class="space-y-2 text-xs">
-          <input id="manual-mod-group-name" type="text" placeholder="Group Name (e.g. Wing Styles / Steak Add-Ons)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" />
-          <div class="grid grid-cols-2 gap-2">
-            <select id="manual-mod-dept" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
-              <option value="FOOD">Applies to: FOOD</option>
-              <option value="BAR">Applies to: BAR</option>
-              <option value="VIP">Applies to: VIP</option>
-              <option value="ALL">Applies to: ALL</option>
-            </select>
-            <select id="manual-mod-target-item" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white">
-              <option value="">Attach to Category (Or Pick Single Item)</option>
-            </select>
-          </div>
-          <!-- EXPLICIT SINGLE OPTION BUILDER ROW (NAME + PRICE UPCHARGE $ + COGS $) -->
-          <div class="rounded-xl bg-slate-950 border border-purple-500/40 p-2.5 space-y-2">
-            <div class="text-[10px] font-black uppercase text-purple-300">Add Option with Explicit Price Upcharge ($)</div>
-            <div class="grid grid-cols-12 gap-1.5">
-              <input id="mod-opt-builder-name" type="text" placeholder="Option Name" class="col-span-5 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white" />
-              <input id="mod-opt-builder-price" type="number" min="0" step="0.01" placeholder="Upcharge $" class="col-span-3 bg-slate-900 border border-emerald-500/40 rounded px-2 py-1.5 text-emerald-300 font-bold" />
-              <input id="mod-opt-builder-cogs" type="number" min="0" step="0.01" placeholder="COGS $" class="col-span-2 bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-amber-300" />
-              <button type="button" onclick="appendModifierOptionRow()" class="col-span-2 rounded bg-purple-500 hover:bg-purple-400 text-slate-950 font-black">+ Add</button>
-            </div>
-          </div>
-          <textarea id="manual-mod-options-text" rows="3" placeholder="One option per line: Name, Price Upcharge $, Extra COGS $
-Medium Rare, 0.00, 0.00
-Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-white font-mono text-[11px]"></textarea>
-        </div>
-        <button id="save-mod-group-btn" onclick="saveManualModifierGroup()" class="w-full py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-black text-xs uppercase">Save & Attach Modifier Group</button>
-        <div id="admin-modifier-groups-list" class="space-y-1 max-h-28 overflow-y-auto pt-1 text-[11px]"></div>
-      </div>
+  
+         
 
       <!-- ADD STAFF & 11-ROLE PIN PROVISIONING -->
       <div class="titanium-panel rounded-2xl p-5 space-y-3">
@@ -587,9 +501,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <input id="add-staff-rate" type="number" step="0.01" placeholder="Hourly Rate ($)" value="15.00" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" />
           <input id="add-staff-phone" type="text" placeholder="SMS Cell (+1404...)" class="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" />
         </div>
-        <button onclick="createStaffMember()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">Save Profile & Activate PIN</button>
-      </div>
-    </div>
+     
 
     <!-- OWNER HOUSE ACCOUNTS & GIFT CARD PROVISIONING VAULT -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -628,20 +540,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
       </div>
     </div>
 
-    <!-- EDIT MENU ITEMS & FRONTLINE 86 BOARD -->
-    <div class="titanium-panel rounded-2xl p-6 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <h2 class="text-xl font-black text-white">✏️ Manager Menu Editor, Modifiers & Frontline 86 Board</h2>
-          <p class="text-xs text-slate-400">Owner/Manager gated `✏️ Edit` modal updates category, KDS routing, multi-modifiers, price, COGS & 86 status live</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <input id="new-special-input" type="text" placeholder="Update Daily Special banner..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white w-64" />
-          <button onclick="updateDailySpecial()" class="px-3 py-2 rounded-lg bg-rehg-gold text-slate-950 font-bold text-xs">Update Special</button>
-        </div>
-      </div>
-      <div id="admin-menu-list" class="space-y-2"></div>
-    </div>
+ 
 
     <!-- ACTIVE EMPLOYEE & 1099 CONTRACTOR ROSTER (WITH EDIT & DEACTIVATE) -->
     <div class="titanium-panel rounded-2xl p-6 space-y-4">
@@ -693,25 +592,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
     </div>
   </section>
 
-  <!-- VIEW 5: CARBON EXECUTION ENGINES, SHIFT SMS PHONES, GAS RELAY, DUAL PAYMENT GATEWAY & ONE-WAY OWNER FEED -->
-  <section id="view-engines" class="hidden flex-1 p-6 max-w-6xl w-full mx-auto space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-      <div>
-        <span class="text-xs font-bold uppercase text-amber-400">Pillar 4 Executive Telemetry & Extension Dock</span>
-        <h2 class="text-2xl font-black text-white">🏛️ Carbon Execution Engines, Shift SMS & Payment Gateway</h2>
-        <p class="text-xs text-slate-400 mt-1">14% Bar / 22% Food Guardrails, Multi-MOD SMS & GAS Relay, Dual Payment Gateway & One-Way Owner Alert Feed</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="cogs-rollup-period" onchange="loadExecutionEngines()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
-          <option value="DAILY">Rollup Window: Daily (24h)</option>
-          <option value="WEEKLY">Rollup Window: Weekly (7d)</option>
-          <option value="MONTHLY">Rollup Window: Monthly (30d)</option>
-        </select>
-        <button onclick="loadExecutionEngines()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700">↻ Refresh</button>
-        <button onclick="runNightlyEodCloseout()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition">🔒 Run Nightly EOD Z-Report</button>
-        <input id="zreport-auto-emails" type="text" placeholder="Z-Report Emails (comma-separated)" onchange="saveCloseoutEmailRecipients(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold w-64" />
-      </div>
-    </div>
+ 
 
     <!-- SLICE 1: CONFIGURABLE WIPE & RESET + GO-LIVE CUTOVER (INSTALLER 1985 / OWNER / 2424) -->
     <div id="slice1-wipe-cutover-panel" class="titanium-panel rounded-2xl p-5 border-2 border-amber-500/50 space-y-4">
@@ -927,16 +808,8 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <p class="text-xs text-slate-400 mt-0.5">Auto-attached to Nightly Z-Tape (`eod_reports`) and readable live by Sovereign Portal & Carbon | Loss</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <input id="rb-business-date" type="date" onchange="loadRedBookLogs()" class="no-touch-kb bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
-          <select id="rb-shift-label" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-rose-300 font-bold">
-            <option value="PM_PRIME">PM Prime / Night Shift</option>
-            <option value="AM_DAY">AM / Day Shift</option>
-            <option value="LATE_NIGHT">Late Night / VIP Close</option>
-          </select>
-          <button onclick="saveModRedBookEntry()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase shadow-lg transition">💾 Save Red Book Log</button>
-        </div>
-      </div>
-
+        
+         
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-1.5">
           <label class="block text-[11px] font-black uppercase text-sky-400">1. 🌦️ Weather & Foot Traffic Notes</label>
@@ -961,8 +834,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
         <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-1.5">
           <div class="flex items-center justify-between">
             <label class="block text-[11px] font-black uppercase text-rose-300">6. 🚫 86'd Items</label>
-            <button type="button" onclick="syncCurrent86IntoRedBook()" class="px-2.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-300 text-[10px] font-black uppercase">⚡ 1-Click Sync Active 86'd Items</button>
-          </div>
+           
           <textarea id="rb-eighty-sixed" rows="2" placeholder="Items 86'd during service & time depleted..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white"></textarea>
         </div>
         <div class="md:col-span-2 rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-1.5">
@@ -993,12 +865,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <p id="rpt-window-range-text" class="text-xs text-slate-400 mt-0.5">Active Window: --</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="refreshCarbonReports()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white transition">↻ Refresh Telemetry</button>
-          <button onclick="exportActiveReportCsv()" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 text-xs font-black transition">⬇️ Export CSV</button>
-          <button onclick="printThermalZTape()" class="px-4 py-2 rounded-xl bg-rehg-gold hover:opacity-90 text-slate-950 text-xs font-black uppercase shadow-lg transition">🖨️ Print Thermal Z-Tape</button>
-        </div>
-      </div>
+    
 
  
 
@@ -1064,23 +931,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
                 </div>
                 <span id="zt-expected-cash-due" class="text-xl font-black text-emerald-400">$0.00</span>
               </div>
-              <!-- MULTI-RECIPIENT EMAIL CHIP MANAGER -->
-              <div class="space-y-1.5">
-                <label class="block text-[10px] font-bold uppercase text-sky-400">📧 Z-Report Recipients (Owner / GM / Accounting)</label>
-                <div class="flex gap-1.5">
-                  <input id="zt-email-add-input" type="email" placeholder="Add email(s), comma-sep..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
-                  <button type="button" onclick="addZReportEmailRecipient()" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/50 text-sky-300 font-black">+ Add</button>
-                </div>
-                <div id="zt-email-chips" class="flex flex-wrap gap-1 pt-0.5"></div>
-              </div>
-              <input id="zt-close-notes" type="text" placeholder="Optional MOD closing notes..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
-            </div>
-
-            <button id="btn-seal-nightly-ztape" onclick="sealNightlyZTapeAndDispatch()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wide shadow-lg shadow-emerald-500/20 transition">
-              🔒 Seal Nightly Z-Tape + Red Book & Dispatch Emails
-            </button>
-          </div>
-        </div>
+           
 
         <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -1174,8 +1025,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
             <div><span class="text-slate-400">Auto-Claimed CC Tips:</span> <strong id="pay-summary-cctips" class="text-emerald-400">$0.00</strong></div>
             <div><span class="text-slate-400">Declared Cash Tips:</span> <strong id="pay-summary-cashtips" class="text-amber-300">$0.00</strong></div>
           </div>
-          <button onclick="exportPayrollCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase text-xs">⬇️ Export Payroll CSV</button>
-        </div>
+       
 
         <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950">
           <table class="w-full text-left text-xs border-collapse">
@@ -1207,8 +1057,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
             <span class="font-black uppercase text-sky-400">🕒 Hour-by-Hour Pacing & Labor Efficiency Matrix</span>
             <p class="text-[11px] text-slate-400 mt-0.5">Compares Gross Sales, Net Sales & Active Clocked-In Wage Burn across every active service hour</p>
           </div>
-          <button onclick="exportHourlySalesLaborCsv()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black uppercase text-xs">⬇️ Export Hourly CSV</button>
-        </div>
+        
         <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
@@ -1404,17 +1253,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
         <select id="override-transfer-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"></select>
       </div>
 
-      <div>
-        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Manager / Admin / Owner PIN</label>
-        <div class="flex gap-2">
-          <input id="override-pin-input" type="password" maxlength="4" placeholder="4-Digit Executive PIN" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-bold" />
-          <button onclick="confirmManagerOverride(true)" class="px-3 py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-xs font-bold">🪪 Bio</button>
-        </div>
-      </div>
-      <button onclick="confirmManagerOverride(false)" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-black text-xs uppercase">Approve & Log Override</button>
-    </div>
-  </div>
-
+  
   <!-- MODAL 3: FORCED GUEST COUNT -->
   <div id="guest-count-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="titanium-panel rounded-2xl max-w-sm w-full p-6 text-center space-y-4 border border-sky-500/40">
@@ -1530,10 +1369,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <label class="block text-[10px] font-bold text-sky-400 uppercase mb-1">Item-Specific Inline Modifiers (Name:Price:COGS comma-separated)</label>
           <input id="modal-edit-custom-mods" type="text" placeholder="e.g. Sub Sweet Potato Fries:3.00:0.85, No Pickles:0:0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sky-200" />
         </div>
-      </div>
-      <button onclick="commitFullMenuItemEdit()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase">💾 Save Changes & Hydrate POS Skin</button>
-    </div>
-  </div>
+    
 
   <!-- MODAL 7: CREDIT CARD TERMINAL MODAL (EMV TAP/CHIP/SWIPE + MANUAL KEYED FALLBACK) -->
   <div id="cc-checkout-modal" class="hidden fixed inset-0 z-[70] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1543,26 +1379,20 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <span id="cc-modal-gateway-badge" class="text-[10px] font-black uppercase tracking-wider text-emerald-400">GATEWAY: STRIPE_CARBON</span>
           <h3 class="text-lg font-black text-white">💳 Credit Card Settlement Terminal</h3>
         </div>
-        <button onclick="closeCcCheckoutModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
-      </div>
+    
 
       <div class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 flex items-center justify-between">
         <span class="text-xs font-bold text-slate-400">Card Amount (Incl. Tip):</span>
         <span id="cc-modal-charge-total" class="text-2xl font-black text-emerald-400">$0.00</span>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 text-xs">
-        <button id="cc-tab-emv" onclick="switchCcEntryMode('EMV_READER')" class="py-2.5 rounded-xl font-black bg-sky-500 text-slate-950">📡 EMV Tap / Chip / Swipe</button>
-        <button id="cc-tab-manual" onclick="switchCcEntryMode('MANUAL_KEYED')" class="py-2.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700">⌨️ Manual Card Entry</button>
-      </div>
+     
 
       <div id="cc-pane-emv" class="rounded-2xl bg-slate-950 border border-sky-500/40 p-6 text-center space-y-3">
         <div class="w-14 h-14 rounded-full bg-sky-500/15 border border-sky-400/50 flex items-center justify-center mx-auto text-2xl animate-pulse">📡</div>
         <div class="text-sm font-black text-white">Awaiting EMV Tap / Chip / Swipe...</div>
         <p class="text-[11px] text-slate-400">Present customer card or Apple/Google Pay to connected reader, or tap Authorize below once reader beeps.</p>
-        <button onclick="authorizeCardSettlement('EMV_TAP_CHIP')" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase shadow-lg shadow-emerald-500/20">
-          ✓ Authorize EMV Tap / Chip Capture
-        </button>
+       
       </div>
 
       <div id="cc-pane-manual" class="hidden space-y-2.5 text-xs">
@@ -1572,43 +1402,12 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <input id="cc-manual-cvv" type="password" maxlength="4" placeholder="CVV" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono text-center" />
           <input id="cc-manual-zip" type="text" maxlength="10" placeholder="Billing ZIP" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono text-center" />
         </div>
-        <button onclick="authorizeCardSettlement('MANUAL_KEYED')" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">
-          ✓ Charge Manually Keyed Card
-        </button>
+      
       </div>
     </div>
   </div>
 
-  <!-- MODAL 9: CLOSED CHECKS DRAWER (REPRINT RECEIPT & MANAGER PIN REOPEN) -->
-  <div id="closed-checks-modal" class="hidden fixed inset-0 z-[75] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="titanium-panel rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-sky-500/50">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div>
-          <span class="text-[10px] font-black uppercase tracking-wider text-sky-400">Shift Check Settlement Ledger</span>
-          <h3 class="text-lg font-black text-white">🧾 Closed Checks — Reprint Receipt or Manager Reopen</h3>
-        </div>
-        <button onclick="document.getElementById('closed-checks-modal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold">✕</button>
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <button type="button" id="cc-tab-shift" onclick="switchClosedChecksVaultTab('SHIFT')" class="px-3 py-1.5 rounded-lg font-black bg-sky-500 text-slate-950">Active Shift Closed Checks</button>
-        <button type="button" id="cc-tab-vault" onclick="switchClosedChecksVaultTab('VAULT')" class="px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-amber-300 border border-amber-500/40">🔒 Chargeback & Check Vault</button>
-      </div>
 
-      <div id="cc-shift-filter-bar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <input id="closed-check-search-input" type="text" oninput="filterAndRenderClosedChecks()" placeholder="Search Check # (e.g. #1001 or 1001), Tab, Staff, Tender..." class="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
-        <span id="closed-check-search-count" class="text-[11px] font-mono text-emerald-400">0 checks</span>
-      </div>
-
-      <div id="cc-vault-filter-bar" class="hidden flex-wrap items-center justify-between gap-2 bg-slate-950 border border-amber-500/30 rounded-xl p-3 text-xs">
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="cc-vault-date-input" type="date" onchange="loadHistoricalChargebackVault()" class="no-touch-kb bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-bold" />
-          <input id="cc-vault-query-input" type="text" oninput="renderHistoricalChargebackVault()" placeholder="Check #, Card Ref, Tab, Staff..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-bold" />
-        </div>
-        <button type="button" onclick="exportChargebackVaultCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase">⬇️ Export CSV</button>
-      </div>
-      <div id="closed-checks-modal-list" class="space-y-2 max-h-96 overflow-y-auto text-xs"></div>
-    </div>
-  </div>
 
   <!-- MODAL 10: "NO SALE" / OPEN CASH DRAWER TRACKER -> CARBON | LOSS -->
   <div id="no-sale-modal" class="hidden fixed inset-0 z-[76] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1631,9 +1430,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           </select>
         </div>
         <input id="no-sale-pin" type="password" maxlength="4" placeholder="Optional Manager PIN (Blank = Log Under Active Staff)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
-      </div>
-      <button onclick="confirmNoSaleDrawerPop()" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-black text-xs uppercase">🔓 Pop Drawer & Log to Governance Audits</button>
-    </div>
+     
   </div>
 
     
@@ -1741,10 +1538,7 @@ Add Lobster Tail, 14.00, 4.80" class="w-full bg-slate-950 border border-slate-70
           <input id="edit-staff-phone" type="text" placeholder="+1404..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" />
         </div>
       </div>
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button id="edit-staff-toggle-active-btn" onclick="toggleStaffActiveState()" class="py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/50 text-rose-200 font-bold text-xs uppercase">Deactivate PIN</button>
-        <button onclick="commitStaffMemberEdit()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase">💾 Save Changes</button>
-      </div>
+      <
     </div>
   </div>
 
@@ -1872,536 +1666,6 @@ const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 
-
-  async function dispatchWebhookIfConfigured(payloadObj) {
-  const isHttpUrl = (val) => {
-    if (typeof val !== "string") return false;
-    const s = val.trim();
-    if (!/^https?:\/\//i.test(s)) return false;
-    try {
-      const u = new URL(s);
-      return u.protocol === "https:" || u.protocol === "http:";
-    } catch (e) {
-      return false;
-    }
-  };
-  const hooks = [];
-  if (typeof venueAlertSettings !== "undefined" && venueAlertSettings) {
-    const candidates = [
-      venueAlertSettings.sms_webhook_url,
-      venueAlertSettings.webhook_url,
-      venueAlertSettings.gas_relay_url,
-      venueAlertSettings.report_webhook_url
-    ];
-    candidates.forEach((rawUrl) => {
-      const clean = String(rawUrl || "").trim();
-      if (isHttpUrl(clean) && !hooks.includes(clean)) {
-        hooks.push(clean);
-      }
-    });
-  }
-  const results = [];
-  for (const url of hooks) {
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadObj || {})
-      });
-      results.push({ url, ok: res.ok, status: res.status });
-    } catch (err) {
-      results.push({ url, ok: false, error: String((err && err.message) || err) });
-    }
-  }
-  return results;
-}
-
-    async function initCarbonOS() {
-      const badge = document.getElementById("db-status-badge");
-      const stSel = document.getElementById("terminal-station-select");
-      if (stSel) stSel.value = terminalStationId;
-      updateTouchKbButtonLabel();
-      updateNoSaleBadge();
-
-      try {
-        await resolveVenueUuidSafe();
-        const [venueRes, staffRows, menuRows, modRows, liqRows, foodRows, dryRows, entRes, alertRes, pagesRows, haRows, gcRows] = await Promise.all([
-          db.from("venues").select("*").eq("id", VENUE_ID).maybeSingle(),
-          fetchScopedOrFallback("staff_users", null, true, 300),
-          fetchScopedOrFallback("menu_items", "speed_screen_priority", true, 500),
-          fetchScopedOrFallback("modifier_groups", null, true, 200),
-          fetchScopedOrFallback("liquor_inventory", null, true, 300),
-          fetchScopedOrFallback("food_inventory", null, true, 300),
-          fetchScopedOrFallback("dry_goods_inventory", null, true, 300),
-          db.from("venue_entitlements").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
-          db.from("venue_alert_settings").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
-          fetchScopedOrFallback("floor_pages_log", "created_at", false, 25),
-          fetchScopedOrFallback("house_accounts", "client_name", true, 200),
-          fetchScopedOrFallback("gift_cards", "created_at", false, 200)
-        ]);
-
-        if (venueRes && venueRes.data) {
-          venueRecord = venueRes.data;
-          venueTaxBuckets = normalizeTaxBucketsFromVenue(venueRes.data);
-  if (Array.isArray(venueRes.data.custom_categories)) {
-    customVenueCategories = venueRes.data.custom_categories;
-  }
-          document.getElementById("daily-special-banner").textContent = venueRes.data.daily_special_text || "Welcome to REHG Carbon";
-          document.getElementById("new-special-input").value = venueRes.data.daily_special_text || "";
-          if (venueRes.data.name) {
-            const subEl = document.getElementById("venue-subtitle");
-            if (subEl) subEl.textContent = venueRes.data.name + " • Guardrails: 14% Bar / 22% Food";
-          }
-          if (Array.isArray(venueRes.data.floor_layout) && venueRes.data.floor_layout.length) {
-            floorSections = venueRes.data.floor_layout;
-          } else {
-            floorSections = DEFAULT_FLOOR_SECTIONS;
-          }
-        } else {
-          floorSections = DEFAULT_FLOOR_SECTIONS;
-        }
-hydrateVenueScreenSaver();
-        staffList = staffRows || [];
-        menuItems = normalizeHydratedMenuItems(menuRows || []);
-        modifierGroups = modRows || [];
-        liquorInventory = liqRows || [];
-        foodInventory = foodRows || [];
-        dryGoodsInventory = dryRows || [];
-        floorPagesList = pagesRows || [];
-        houseAccountsList = await normalizeAndAutoResetHouseAccounts(haRows || []);
-        giftCardsList = gcRows || [];
-
-        if (entRes && entRes.data) venueEntitlements = Object.assign(venueEntitlements, entRes.data);
-        if (alertRes && alertRes.data) {
-          venueAlertSettings = alertRes.data;
-          populateAlertSettingsForm();
-          syncZReportRecipientsFromSettings();
-        } else {
-          renderZReportEmailChips();
-        }
-
-        badge.className = "px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500/10 border border-emerald-500/40 text-emerald-400";
-        badge.textContent = "🟢 LIVE SUPABASE SYNC";
-  if (!document.getElementById("rehg-build-badge") && badge.parentNode) {
-    var bTag = document.createElement("span");
-    bTag.id = "rehg-build-badge";
-    bTag.className = "px-2 py-1 rounded-full text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300";
-    bTag.textContent = "BUILD 63a7594";
-    badge.parentNode.insertBefore(bTag, badge.nextSibling);
-  }
-
-        update86Ticker();
-        refreshModifierDropdowns();
-        renderAdminModifierGroupsList();
-        updateVaultCounts();
-        renderMenuGrid();
-        renderAdminMenuList();
-        renderAdminStaffList();
-        renderHouseAccountsUi();
-        renderGiftCardsVault();
-        populateDeliveryItemPicker();
-        await loadOpenTabs();
-        await loadPrepTickets();
-        await loadMenuSubgroups();
-        setupRealtimeSubscriptions();
-      } catch (err) {
-        badge.className = "px-3 py-1.5 rounded-full text-xs font-bold bg-rose-500/10 border border-rose-500/40 text-rose-400";
-        badge.textContent = "⚠️ DB SYNC ERROR";
-        showCarbonToast("Supabase connection warning: " + (err.message || err), "error");
-      }
-    }
-
-    function setupRealtimeSubscriptions() {
-      if (realtimeSub) return;
-      realtimeSub = db.channel("carbon-pos-qa-live")
-        .on("postgres_changes", { event: "*", schema: "public", table: "prep_tickets" }, function() { loadPrepTickets(); })
-        .on("postgres_changes", { event: "*", schema: "public", table: "menu_items" }, function() { rehydrateMenuAndModifiersLive(); })
-        .on("postgres_changes", { event: "*", schema: "public", table: "modifier_groups" }, function() { rehydrateMenuAndModifiersLive(); })
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, function(payload) {
-          const row = payload.new;
-          if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
-          const src = String(row.order_source || row.payment_method || "").toUpperCase();
-          if (src === "DOORDASH" || src === "UBEREATS" || src === "OTHER_DELIVERY") {
-            handleRealtimeDeliveryOrderArrival(row);
-          }
-          loadOpenTabs();
-        })
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "delivery_orders" }, function(payload) {
-          const dRow = payload.new;
-          if (!dRow || (dRow.venue_id && String(dRow.venue_id) !== String(VENUE_ID))) return;
-          ingestWebhookDeliveryRecord(dRow);
-        })
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "floor_pages_log" }, function(payload) {
-          const row = payload.new;
-          if (!row || row.venue_id !== VENUE_ID) return;
-          floorPagesList.unshift(row);
-          if (isCurrentUserMgmt()) {
-            showCarbonToast("📟 [" + row.station_id + "] " + row.sender_name + ": " + row.reason_code + (row.custom_msg ? " — " + row.custom_msg : ""), "warn");
-          }
-          if (currentActiveView === "engines") loadExecutionEngines();
-          if (currentActiveView === "reports") refreshCarbonReports();
-        })
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "venue_silent_telemetry_events" }, function(payload) {
-          const row = payload.new;
-          if (!row || (row.venue_id && String(row.venue_id).toLowerCase() !== String(VENUE_ID || "").toLowerCase())) return;
-          if (row.source_app === "CARBON_POS") return;
-          if (row.event_type === "ORDER_CLOSED_RING" || row.event_type === "CHECK_CLOSED") {
-            loadOpenTabs();
-          }
-        })
-        .subscribe();
-    }
-
-    // =========================================================================
-    // TWO-TIER PIN GATE + MANDATORY CLOCK-IN + OPEN-CHECK GUARDRAIL + LOCK/LOGOUT
-    // =========================================================================
-    function getNormalizedRole(user) {
-      return String((user && (user.role_tier || user.role)) || "Staff").trim();
-    }
-
-    function isCurrentUserMgmt() {
-      if (!currentUser) return false;
-      const r = getNormalizedRole(currentUser).toUpperCase();
-      return r === "MANAGER" || r === "MOD" || r === "ADMIN" || r === "OWNER";
-    }
-
-    function isUserReportsAuthorized(user) {
-      if (!user) return false;
-      const r = getNormalizedRole(user).toUpperCase();
-      return REPORT_EXECUTIVE_TIERS.includes(r) || r === "MOD";
-    }
-
-    function isSalesRingAuthorized(user) {
-      if (!user) return false;
-      const r = getNormalizedRole(user).toUpperCase();
-      return SALES_RING_ROLES.some(function(allowed) { return r === allowed || r.indexOf(allowed) !== -1; });
-    }
-
-    function getStaffNameById(staffId) {
-      if (!staffId) return "Unassigned";
-      const found = staffList.find(function(s) { return s.id === staffId; });
-      return found ? found.full_name : "Staff";
-    }
-
-    function pressPin(digit) {
-      if (enteredPin.length >= 4) return;
-      enteredPin += digit;
-      updatePinDots();
-      if (enteredPin.length === 4) {
-        setTimeout(function() { verifyPin(enteredPin); }, 110);
-      }
-    }
-
-    function clearPin() {
-      enteredPin = "";
-      document.getElementById("pin-error").classList.add("hidden");
-      updatePinDots();
-    }
-window.pressPin = pressPin;
-window.clearPin = clearPin;    
-    function updatePinDots() {
-      for (let i = 1; i <= 4; i++) {
-        const dot = document.getElementById("dot-" + i);
-        if (!dot) continue;
-        if (i <= enteredPin.length) {
-          dot.classList.add("bg-emerald-400", "border-emerald-400");
-          dot.classList.remove("bg-slate-900", "border-slate-600");
-        } else {
-          dot.classList.remove("bg-emerald-400", "border-emerald-400");
-          dot.classList.add("bg-slate-900", "border-slate-600");
-        }
-      }
-    }
-
-    // ROBUST SHIFT RESOLVER: Fixes "can't find clock-in time" by matching clock_out IS NULL via staff_id OR normalized staff_name OR pin_code
-    async function fetchActiveShiftForUser(user) {
-      if (!user) return null;
-      const normName = String(user.full_name || "").trim().toLowerCase();
-      const normPin = String(user.pin_code || "").trim();
-
-      const { data: openVenueRows } = await db.from("timeclock_shifts")
-        .select("*")
-        .eq("venue_id", VENUE_ID)
-        .is("clock_out", null)
-        .order("clock_in", { ascending: false });
-
-      const pool = openVenueRows || [];
-      let found = null;
-      if (user.id) {
-        found = pool.find(function(r) { return r.staff_id && String(r.staff_id) === String(user.id); });
-      }
-      if (!found && normName) {
-        found = pool.find(function(r) { return String(r.staff_name || "").trim().toLowerCase() === normName; });
-      }
-      if (!found && normPin) {
-        found = pool.find(function(r) { return r.pin_code && String(r.pin_code).trim() === normPin; });
-      }
-      if (found) return found;
-
-      if (user.id) {
-        const { data: byIdAny } = await db.from("timeclock_shifts")
-          .select("*")
-          .eq("staff_id", user.id)
-          .is("clock_out", null)
-          .order("clock_in", { ascending: false })
-          .limit(1);
-        if (byIdAny && byIdAny.length) return byIdAny[0];
-      }
-      if (normName) {
-        const { data: byNameAny } = await db.from("timeclock_shifts")
-          .select("*")
-          .ilike("staff_name", user.full_name.trim())
-          .is("clock_out", null)
-          .order("clock_in", { ascending: false })
-          .limit(1);
-        if (byNameAny && byNameAny.length) return byNameAny[0];
-      }
-      return null;
-    }
-
-    // HARD CHECKOUT GUARDRAIL: Blocks Servers, Bottle Girls & Bartenders from Clocking Out or Shift Report with OPEN checks
-    async function checkStaffOpenChecksBlocker(user, actionLabel) {
-      if (!user) return false;
-      const roleU = getNormalizedRole(user).toUpperCase();
-      const mustBlock = OPEN_CHECK_BLOCKED_ROLES.some(function(r) { return roleU.indexOf(r) !== -1; });
-      if (!mustBlock) return false;
-
-      const openRows = await fetchScopedOrFallback("orders", "created_at", false, 300);
-      const normName = String(user.full_name || "").trim().toLowerCase();
-      const myOpen = (openRows || []).filter(function(o) {
-        if (String(o.status || "").toUpperCase() !== "OPEN") return false;
-        if (user.id && o.staff_id && String(o.staff_id) === String(user.id)) return true;
-        if (normName && String(o.staff_name || "").trim().toLowerCase() === normName) return true;
-        return false;
-      });
-
-      if (!myOpen.length) return false;
-
-      const descEl = document.getElementById("open-checks-blocker-desc");
-      const listEl = document.getElementById("open-checks-blocker-list");
-      if (descEl) {
-        descEl.textContent = user.full_name + " (" + getNormalizedRole(user) + ") still has " + myOpen.length +
-          " OPEN check(s). Close or transfer every check below before " + (actionLabel || "clocking out") + ":";
-      }
-      if (listEl) {
-        listEl.innerHTML = myOpen.map(function(o) {
-          const amt = Number(o.total_amount || o.subtotal || o.total_retail || 0);
-          const lbl = o.tab_name || o.table_code || ("Check #" + String(o.id || "").slice(0, 6));
-          return '<div class="rounded-xl bg-slate-950 border border-rose-500/40 px-3 py-2 flex items-center justify-between">' +
-            '<span class="font-black text-white">📌 ' + escHtml(lbl) + '</span>' +
-            '<span class="font-black text-amber-300">' + fmt(amt) + '</span>' +
-          '</div>';
-        }).join("");
-      }
-      document.getElementById("open-checks-blocker-modal").classList.remove("hidden");
-      return true;
-    }
-
-    async function verifyPin(pin) {
-      let matched = staffList.find(function(s) { return String(s.pin_code) === String(pin) && s.is_active !== false && s.active !== false; });
-      if (!matched && pin === "2424") {
-        matched = {
-          id: null,
-          full_name: "Michael Ricks (Master Override)",
-          role: "Owner",
-          role_tier: "Owner",
-          pin_code: "2424",
-          hourly_rate: 0
-        };
-      }
-
-      if (!matched) {
-        document.getElementById("pin-error").classList.remove("hidden");
-        enteredPin = "";
-        updatePinDots();
-        return;
-      }
-
-      enteredPin = "";
-      updatePinDots();
-      gatePendingUser = matched;
-      gatePendingShift = matched.id ? await fetchActiveShiftForUser(matched) : { id: "OWNER-AUTO", clock_in: new Date().toISOString(), status: "ACTIVE", cc_tips: 0 };
-
-      if (
-        isScreenFrozenLock &&
-        gatePendingShift &&
-        isSalesRingAuthorized(matched) &&
-        frozenTicketOwner &&
-        (frozenTicketOwner.id === matched.id || OVERRIDE_TIERS.some(function(t) { return t.toUpperCase() === getNormalizedRole(matched).toUpperCase(); }))
-      ) {
-        await confirmEnterSalesRegister(true);
-        return;
-      }
-
-      renderGateTwoTierHub();
-    }
-
-    function simulateBiometricLogin() {
-      const ownerOrMgr = staffList.find(function(s) { return s.biometric_enabled; }) || staffList[0];
-      if (ownerOrMgr) verifyPin(ownerOrMgr.pin_code);
-    }
-    // === END OF PART 5 ===
-    function renderGateTwoTierHub() {
-      if (!gatePendingUser) return;
-      document.getElementById("gate-pin-panel").classList.add("hidden");
-      document.getElementById("gate-tier-panel").classList.remove("hidden");
-
-      const roleLabel = getNormalizedRole(gatePendingUser);
-      document.getElementById("gate-user-name").textContent = gatePendingUser.full_name;
-      document.getElementById("gate-user-role").textContent = roleLabel + (gatePendingUser.custom_title ? " • " + gatePendingUser.custom_title : "");
-
-      const clockedIn = Boolean(gatePendingShift);
-      const canRing = isSalesRingAuthorized(gatePendingUser);
-
-      const shiftPill = document.getElementById("gate-shift-pill");
-      const btnIn = document.getElementById("gate-punch-in-btn");
-      const btnOut = document.getElementById("gate-punch-out-btn");
-      const cashWrap = document.getElementById("gate-cash-tip-wrap");
-      const warnBox = document.getElementById("gate-clockin-warning");
-      const enterBtn = document.getElementById("gate-enter-register-btn");
-      const nonRingMsg = document.getElementById("gate-timeclock-only-msg");
-
-      if (clockedIn) {
-        const started = gatePendingShift.clock_in ? new Date(gatePendingShift.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "LIVE";
-        shiftPill.textContent = "● CLOCKED IN (" + started + ")";
-        shiftPill.className = "px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-        btnIn.disabled = true;
-        btnIn.className = "py-3 rounded-xl bg-slate-900 text-slate-600 font-bold text-xs uppercase cursor-not-allowed";
-        btnOut.disabled = false;
-        btnOut.className = "py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase transition";
-        cashWrap.classList.remove("hidden");
-        cashWrap.classList.add("flex");
-      } else {
-        shiftPill.textContent = "OFF SHIFT";
-        shiftPill.className = "px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-rose-500/20 text-rose-300 border border-rose-500/40";
-        btnIn.disabled = false;
-        btnIn.className = "py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase transition";
-        btnOut.disabled = true;
-        btnOut.className = "py-3 rounded-xl bg-slate-900 text-slate-600 font-bold text-xs uppercase cursor-not-allowed";
-        cashWrap.classList.add("hidden");
-        cashWrap.classList.remove("flex");
-      }
-
-      if (!canRing) {
-        enterBtn.classList.add("hidden");
-        warnBox.classList.add("hidden");
-        nonRingMsg.classList.remove("hidden");
-        document.getElementById("gate-nonring-role").textContent = roleLabel;
-      } else {
-        nonRingMsg.classList.add("hidden");
-        enterBtn.classList.remove("hidden");
-        if (!clockedIn) {
-          warnBox.classList.remove("hidden");
-          enterBtn.disabled = true;
-          enterBtn.className = "w-full py-3.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-600 font-black text-sm uppercase cursor-not-allowed";
-        } else {
-          warnBox.classList.add("hidden");
-          enterBtn.disabled = false;
-          enterBtn.className = "w-full py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm uppercase tracking-wide shadow-lg shadow-sky-500/20 transition";
-        }
-      }
-    }
-
-    async function gateClockIn() {
-      if (!gatePendingUser) return;
-      const res = await safeInsertWithColumnFallback("timeclock_shifts", {
-        venue_id: VENUE_ID,
-        staff_id: gatePendingUser.id,
-        staff_name: gatePendingUser.full_name,
-        role_tier: getNormalizedRole(gatePendingUser),
-        staff_role: getNormalizedRole(gatePendingUser),
-        pin_code: String(gatePendingUser.pin_code || ""),
-        station_id: terminalStationId,
-        hourly_rate: Number(gatePendingUser.hourly_rate || 0),
-        clock_in: new Date().toISOString(),
-        status: "ACTIVE"
-      });
-
-      if (res && res.error) return showCarbonToast("Clock-In error: " + res.error.message, "error");
-      gatePendingShift = (res && res.data) || await fetchActiveShiftForUser(gatePendingUser) || { id: "OWNER-AUTO", clock_in: new Date().toISOString(), status: "ACTIVE", cc_tips: 0 };
-      showCarbonToast("✅ " + gatePendingUser.full_name + " clocked in! Tap 'ENTER POS REGISTER' if opening sales terminal.", "ok");
-      renderGateTwoTierHub();
-    }
-
-    async function gateClockOut() {
-      if (!gatePendingUser) return;
-      if (await checkStaffOpenChecksBlocker(gatePendingUser, "Clocking Out")) return;
-      if (!gatePendingShift || !gatePendingShift.id || gatePendingShift.id === "OWNER-AUTO") {
-        gatePendingShift = await fetchActiveShiftForUser(gatePendingUser);
-      }
-      if (!gatePendingShift || !gatePendingShift.id) {
-        return showCarbonToast("No open clock-in shift found for " + gatePendingUser.full_name + ".", "warn");
-      }
-
-      const startMs = gatePendingShift.clock_in ? new Date(gatePendingShift.clock_in).getTime() : Date.now();
-      const cashDeclared = Math.max(0, parseFloat(document.getElementById("gate-declare-cash").value || "0"));
-      const ccClaimed = Number(gatePendingShift.cc_tips || 0);
-      const hrs = Math.max(0, (Date.now() - (isNaN(startMs) ? Date.now() : startMs)) / 3600000);
-
-      const { error } = await safeUpdateWithColumnFallback("timeclock_shifts", "id", gatePendingShift.id, {
-        clock_out: new Date().toISOString(),
-        hours_worked: Number(hrs.toFixed(2)),
-        cash_tips: cashDeclared,
-        declared_cash_tips: cashDeclared,
-        cc_tips: ccClaimed,
-        status: "COMPLETED"
-      });
-
-      if (error) return showCarbonToast("Clock-Out error: " + error.message, "error");
-      document.getElementById("gate-declare-cash").value = "";
-      gatePendingShift = null;
-      showCarbonToast("🏁 " + gatePendingUser.full_name + " clocked out (" + hrs.toFixed(2) + "h • Cash Tips: " + fmt(cashDeclared) + ").", "ok");
-      renderGateTwoTierHub();
-    }
-
-    function cancelGateStep2() {
-      gatePendingUser = null;
-      gatePendingShift = null;
-      clearPin();
-      document.getElementById("gate-tier-panel").classList.add("hidden");
-      document.getElementById("gate-pin-panel").classList.remove("hidden");
-    }
-
-    async function confirmEnterSalesRegister(fastResume) {
-      if (!gatePendingUser) return;
-      if (!isSalesRingAuthorized(gatePendingUser)) {
-        return showCarbonToast("Role is restricted to Timeclock Only.", "warn");
-      }
-      if (!gatePendingShift) {
-        document.getElementById("gate-clockin-warning").classList.remove("hidden");
-        return showCarbonToast("CLOCK-IN REQUIRED BEFORE ENTERING SALES TERMINAL", "error");
-      }
-
-      const user = gatePendingUser;
-      activeShiftRecord = gatePendingShift;
-
-      if (isScreenFrozenLock && frozenTicketBackup) {
-        const sameOwner = frozenTicketOwner && frozenTicketOwner.id === user.id;
-        const mgmtOverride = OVERRIDE_TIERS.some(function(t) { return t.toUpperCase() === getNormalizedRole(user).toUpperCase(); });
-        if (sameOwner || mgmtOverride) {
-          ticket = frozenTicketBackup;
-        } else {
-          ticket = [];
-          activeOpenTabId = null;
-          activeTableCode = "";
-        }
-      }
-
-      isScreenFrozenLock = false;
-      frozenTicketOwner = null;
-      frozenTicketBackup = null;
-      document.getElementById("locked-cart-banner").classList.add("hidden");
-      cancelGateStep2();
-      await loginStaff(user, fastResume);
-    }
-
-    async function loginStaff(user, fastResume) {
-      currentUser = user;
-      reportsUnlockedApprover = isUserReportsAuthorized(user) ? user : null;
-      isOwnerSkinTabUnlocked = isUserReportsAuthorized(user);
-      syncOwnerSkinTabButtonLabel();
-      resetIdleTimer();
-
       document.getElementById("view-lockscreen").classList.add("hidden");
       const nav = document.getElementById("main-nav");
       nav.classList.remove("hidden");
@@ -2423,9 +1687,7 @@ window.clearPin = clearPin;
         if (el) el.classList.add("hidden");
       });
 
-      const badge = document.getElementById("ui-mode-badge");
-      await loadTimeclockAndAudits();
-
+    
       document.getElementById("tab-terminal").classList.remove("hidden");
       document.getElementById("tab-kds").classList.remove("hidden");
       document.getElementById("tab-redbook").classList.remove("hidden");
@@ -2449,13 +1711,7 @@ window.clearPin = clearPin;
         }
       }
 
-      await loadOpenTabs();
-      renderMenuGrid();
-      renderAdminMenuList();
-      renderAdminStaffList();
-      renderTicket();
-      switchTab("terminal");
-    }
+
   
   
     // === END OF PART 8 ===
@@ -2583,43 +1839,9 @@ window.clearPin = clearPin;
         cardPortion = Math.max(0, totals.total - cashPart);
       }
 
-      const gw = getActiveGatewayMode();
-      document.getElementById("cc-modal-gateway-badge").textContent = "GATEWAY: " + gw;
-      document.getElementById("cc-modal-charge-total").textContent = fmt(cardPortion + ccTipVal);
-      switchCcEntryMode("EMV_READER");
-      document.getElementById("cc-checkout-modal").classList.remove("hidden");
-    }
+ 
 
-    function closeCcCheckoutModal() {
-      document.getElementById("cc-checkout-modal").classList.add("hidden");
-    }
 
-    function switchCcEntryMode(mode) {
-      activeCcEntryMode = mode;
-      const emvPane = document.getElementById("cc-pane-emv");
-      const manPane = document.getElementById("cc-pane-manual");
-      document.getElementById("cc-tab-emv").className = mode === "EMV_READER"
-        ? "py-2.5 rounded-xl font-black bg-sky-500 text-slate-950"
-        : "py-2.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700";
-      document.getElementById("cc-tab-manual").className = mode === "MANUAL_KEYED"
-        ? "py-2.5 rounded-xl font-black bg-amber-500 text-slate-950"
-        : "py-2.5 rounded-xl font-bold bg-slate-900 text-slate-300 border border-slate-700";
-      emvPane.classList.toggle("hidden", mode !== "EMV_READER");
-      manPane.classList.toggle("hidden", mode !== "MANUAL_KEYED");
-    }
-
-    async function authorizeCardSettlement(entryMode) {
-      const gw = getActiveGatewayMode();
-      let last4 = "EMV";
-      if (entryMode === "MANUAL_KEYED") {
-        const rawNum = document.getElementById("cc-manual-num").value.replace(/\D/g, "");
-        const exp = document.getElementById("cc-manual-exp").value.trim();
-        const cvv = document.getElementById("cc-manual-cvv").value.trim();
-        if (rawNum.length < 13 || !exp || cvv.length < 3) {
-          return showCarbonToast("Enter valid Card #, MM/YY Expiration, and CVV.", "error");
-        }
-        last4 = rawNum.slice(-4);
-      }
 
       if (gw === "OWNER_BANK_MERCHANT" && venueAlertSettings && venueAlertSettings.custom_bank_gateway_url) {
         try {
@@ -2649,13 +1871,7 @@ window.clearPin = clearPin;
     }
 
    
-      const autoClaimedTipTotal = ccTipVal + (activePaymentMethod !== "CASH" ? totals.autoGrat : 0);
-      if (autoClaimedTipTotal > 0 && currentUser && activeShiftRecord && activeShiftRecord.id && activeShiftRecord.id !== "OWNER-AUTO") {
-        const updatedCc = Number(activeShiftRecord.cc_tips || 0) + autoClaimedTipTotal;
-        await safeUpdateWithColumnFallback("timeclock_shifts", "id", activeShiftRecord.id, { cc_tips: updatedCc });
-        activeShiftRecord.cc_tips = updatedCc;
-        updateShiftBadge();
-      }
+   
 
       const changeBanner = meta.change_due && meta.change_due > 0 ? (" • Change Due: " + fmt(meta.change_due)) : "";
       ticket = [];
@@ -2737,60 +1953,8 @@ window.clearPin = clearPin;
       window.print();
     }
 
-    function requestReopenClosedCheck(orderId) {
-      pendingReopenOrderId = orderId;
-      document.getElementById("closed-checks-modal").classList.add("hidden");
-      requestManagerOverride("REOPEN_CHECK");
-    }
 
-    // =========================================================================
-    // "NO SALE" DRAWER POP -> SILENT SYNC TO GOVERNANCE_AUDITS (CARBON | LOSS)
-    // =========================================================================
-    function openNoSaleModal() {
-      document.getElementById("no-sale-pin").value = "";
-      document.getElementById("no-sale-modal").classList.remove("hidden");
-    }
-
-    async function confirmNoSaleDrawerPop() {
-      const reason = document.getElementById("no-sale-reason").value;
-      const pinVal = document.getElementById("no-sale-pin").value.trim();
-      let approverName = currentUser ? currentUser.full_name : "Staff";
-      let approverTier = currentUser ? getNormalizedRole(currentUser) : "Staff";
-
-      if (pinVal) {
-        const mgr = pinVal === "2424"
-          ? { full_name: "Michael Ricks (Master Override)", role_tier: "Owner" }
-          : staffList.find(function(s) { return String(s.pin_code) === pinVal; });
-        if (mgr) {
-          approverName = mgr.full_name;
-          approverTier = getNormalizedRole(mgr);
-        }
-      }
-
-      shiftNoSaleCount += 1;
-      localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, String(shiftNoSaleCount));
-      updateNoSaleBadge();
-      document.getElementById("no-sale-modal").classList.add("hidden");
-
-      const staffWho = currentUser ? currentUser.full_name : "Terminal";
-      await safeInsertWithColumnFallback("governance_audits", {
-        venue_id: VENUE_ID,
-        audit_type: "NO_SALE",
-        action_type: "NO_SALE",
-        severity: "WARNING",
-        staff_name: staffWho,
-        approver_name: approverName,
-        requested_by: staffWho,
-        approved_by: approverName,
-        approver_tier: approverTier,
-        reason: reason,
-        amount_affected: 0,
-        summary: "NO_SALE Drawer Pop #" + shiftNoSaleCount + " at " + terminalStationId + " by " + staffWho + " (Auth: " + approverName + ") — " + reason
-      });
-
-      await loadTimeclockAndAudits();
-      showCarbonToast("🔓 Cash Drawer Popped (No-Sale #" + shiftNoSaleCount + " synced to CARBON | LOSS)!", "warn");
-    }
+   
 
     // =========================================================================
     // STRICT PRODUCTION DATA HYGIENE & PILLAR 3 MANAGER OVERRIDES
@@ -2816,261 +1980,13 @@ window.clearPin = clearPin;
       link.click();
     }
 
-    function setCompDiscountMode(mode) {
-      activeCompInputMode = mode === "AMT" ? "AMT" : "PCT";
-      const btnPct = document.getElementById("comp-mode-pct");
-      const btnAmt = document.getElementById("comp-mode-amt");
-      const presets = document.getElementById("comp-pct-presets");
-      const inp = document.getElementById("override-comp-amount");
-      if (btnPct) {
-        btnPct.className = activeCompInputMode === "PCT"
-          ? "px-2.5 py-1 rounded bg-amber-500 text-slate-950"
-          : "px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300";
-      }
-      if (btnAmt) {
-        btnAmt.className = activeCompInputMode === "AMT"
-          ? "px-2.5 py-1 rounded bg-amber-500 text-slate-950"
-          : "px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300";
-      }
-      if (presets) presets.classList.toggle("hidden", activeCompInputMode !== "PCT");
-      if (inp) {
-        inp.value = "";
-        inp.placeholder = activeCompInputMode === "PCT"
-          ? "Enter % (e.g. 20) — Blank = 100% Comp"
-          : "Enter Dollar Discount ($ — Blank = Full Comp)";
-      }
-    }
-
-    function applyQuickCompPreset(pct) {
-      setCompDiscountMode("PCT");
-      const inp = document.getElementById("override-comp-amount");
-      if (inp) inp.value = String(pct);
-    }
-
-    function requestManagerOverride(action) {
-      pendingOverrideAction = action;
-      let labelText = action;
-      if (action === "VOID_ITEM" && pendingVoidLineIdx !== null && ticket[pendingVoidLineIdx]) {
-        labelText = "VOID SENT ITEM: " + ticket[pendingVoidLineIdx].name;
-      } else if (action === "REOPEN_CHECK") {
-        labelText = "REOPEN CLOSED CHECK";
-      }
-      document.getElementById("override-action-label").textContent = labelText;
-      document.getElementById("override-pin-input").value = "";
-      document.getElementById("override-comp-amount").value = "";
-      document.getElementById("override-comp-wrap").classList.toggle("hidden", action !== "COMP_DISC");
-      document.getElementById("override-transfer-wrap").classList.toggle("hidden", action !== "TRANSFER_CHECK");
-      if (action === "COMP_DISC") setCompDiscountMode("PCT");
-
-      if (action === "TRANSFER_CHECK") {
-        const sel = document.getElementById("override-transfer-select");
-        sel.innerHTML = staffList.length
-          ? staffList.map(function(s) {
-              return '<option value="' + s.id + '">' + escHtml(s.full_name) + ' (' + escHtml(getNormalizedRole(s)) + ')</option>';
-            }).join("")
-          : '<option value="">No staff provisioned in staff_users</option>';
-      }
-      document.getElementById("override-modal").classList.remove("hidden");
-    }
-
-    function closeOverrideModal() {
-      document.getElementById("override-modal").classList.add("hidden");
-      pendingOverrideAction = null;
-      pendingVoidLineIdx = null;
-      pendingReopenOrderId = null;
-    }
-
-    async function confirmManagerOverride(isBio) {
-      const reason = document.getElementById("override-reason-select").value;
-      const pinVal = document.getElementById("override-pin-input").value.trim();
-      let approver = isBio
-        ? staffList.find(function(s) {
-            return s.biometric_enabled && OVERRIDE_TIERS.some(function(t) { return t.toUpperCase() === getNormalizedRole(s).toUpperCase(); });
-          })
-        : staffList.find(function(s) {
-            return String(s.pin_code) === String(pinVal) &&
-              OVERRIDE_TIERS.some(function(t) { return t.toUpperCase() === getNormalizedRole(s).toUpperCase(); });
-          });
-
-      if (!approver && pinVal === "2424") {
-        approver = { id: null, full_name: "Michael Ricks (Master Override)", role: "Owner", role_tier: "Owner" };
-      }
-
-      if (!approver) {
-        showCarbonToast("❌ Invalid Manager / Admin / Owner PIN.", "error");
-        return;
-      }
-      const approverName = approver.full_name;
-      const approverTier = getNormalizedRole(approver);
-
-      const liveLines = getActiveTicketItems();
-      const fullSub = liveLines.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
-      const rawCompStr = String(document.getElementById("override-comp-amount").value || "").trim();
-      const rawCompVal = parseFloat(rawCompStr);
-      let compPctApplied = 0;
-      let affectedAmt = fullSub;
-
-      if (pendingOverrideAction === "COMP_DISC") {
-        if (!rawCompStr || isNaN(rawCompVal) || rawCompVal <= 0) {
-          compPctApplied = 100;
-          affectedAmt = fullSub;
-        } else if (activeCompInputMode === "PCT") {
-          compPctApplied = Math.min(100, Math.max(0, rawCompVal));
-          affectedAmt = Number((fullSub * (compPctApplied / 100)).toFixed(2));
-        } else {
-          compPctApplied = 0;
-          affectedAmt = Math.min(fullSub, Number(rawCompVal.toFixed(2)));
-        }
-      } else if (pendingOverrideAction === "VOID_ITEM" && pendingVoidLineIdx !== null && ticket[pendingVoidLineIdx]) {
-        const vLine = ticket[pendingVoidLineIdx];
-        affectedAmt = Number((Number(vLine.price || 0) * Number(vLine.qty || 1)).toFixed(2));
-      } else if (pendingOverrideAction === "REOPEN_CHECK") {
-        const targetClosed = recentClosedChecksList.find(function(c) { return String(c.id) === String(pendingReopenOrderId); });
-        affectedAmt = targetClosed ? Number(targetClosed.total_amount || targetClosed.subtotal || 0) : 0;
-      }
-
-      const snapshot = JSON.parse(JSON.stringify(ticket));
-      const singleLimit = Number((venueAlertSettings && venueAlertSettings.single_override_limit) || 50);
-      const isTripwireBreach = affectedAmt >= singleLimit && pendingOverrideAction !== "REOPEN_CHECK" && pendingOverrideAction !== "TRANSFER_CHECK";
-
-      const staffActor = currentUser ? currentUser.full_name : "Staff";
-      const { error: audErr } = await safeInsertWithColumnFallback("governance_audits", {
-        venue_id: VENUE_ID,
-        audit_type: pendingOverrideAction,
-        action_type: pendingOverrideAction,
-        severity: isTripwireBreach ? "CRITICAL" : "WARNING",
-        staff_name: staffActor,
-        approver_name: approverName,
-        requested_by: staffActor,
-        approved_by: approverName,
-        approver_tier: approverTier,
-        reason: reason,
-        amount_affected: affectedAmt,
-        ticket_snapshot: snapshot,
-        summary: pendingOverrideAction + " (" + fmt(affectedAmt) + ") at " + terminalStationId + " by " + staffActor + " • Approved by " + approverName + " — " + reason
-      });
-      if (audErr) showCarbonToast("Audit log warning: " + audErr.message, "warn");
-
-      if (isTripwireBreach) {
-        const alertMsg = pendingOverrideAction + " BREACH (" + fmt(affectedAmt) + " >= " + fmt(singleLimit) + ") on " + terminalStationId + " (" + staffActor + ")";
-        flashOriginatingRedAlert(alertMsg);
-        await logAndDispatchFloorPage({
-          page_type: "RED_ALERT_TRIPWIRE",
-          target_role: "MOD",
-          reason_code: "ENGINE RED TRIPWIRE BREACH",
-          custom_msg: alertMsg,
-          severity: "CRITICAL",
-          owner_feed_visible: true
-        });
-      }
-
-      if (pendingOverrideAction === "VOID_TICKET") {
-        if (activeOpenTabId) {
-          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, { status: "VOIDED" });
-          activeOpenTabId = null;
-          await loadOpenTabs();
-        }
-        activeDiscountAmt = 0;
-        activeDiscountPct = 0;
-        ticket = [];
-        renderTicket();
-      } else if (pendingOverrideAction === "VOID_ITEM" && pendingVoidLineIdx !== null && ticket[pendingVoidLineIdx]) {
-        const voidedLine = ticket[pendingVoidLineIdx];
-        voidedLine.voided = true;
-        voidedLine.void_reason = reason;
-        const kdsTarget = isFoodMenuItem(voidedLine) ? "KITCHEN" : "SERVICE_BAR";
-        const tabLbl = document.getElementById("active-tab-name").value.trim() || document.getElementById("ticket-tab-name").value.trim() || "Open Check";
-
-        await safeInsertWithColumnFallback("prep_tickets", {
-          venue_id: VENUE_ID,
-          order_id: String(activeOpenTabId || ("VOID-" + Date.now())),
-          tab_name: "❌ VOID ITEM — " + tabLbl,
-          table_or_tab: tabLbl,
-          order_mode: activeOrderMode,
-          station: kdsTarget,
-          kds_station: kdsTarget,
-          server_name: staffActor,
-          item_name: "🚫 DO NOT MAKE / VOIDED: " + voidedLine.name,
-          qty: Number(voidedLine.qty || 1),
-          items: [{ name: "🚫 VOIDED: " + voidedLine.name, qty: Number(voidedLine.qty || 1), mods: [reason], void_notice: true }],
-          status: "PENDING"
-        });
-
-        renderTicket();
-        if (activeOpenTabId) {
-          const nextTotals = getTicketTotals();
-          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, {
-            items: ticket,
-            gross_subtotal: nextTotals.grossSubtotal,
-            discount_amount: nextTotals.discountAmt,
-            discount_pct: nextTotals.discountPct,
-            subtotal: nextTotals.subtotal,
-            tax: nextTotals.tax,
-            auto_grat: nextTotals.autoGrat,
-            total_amount: nextTotals.total,
-            total_retail: nextTotals.subtotal,
-            total_cogs: nextTotals.totalCogs
-          });
-          await loadOpenTabs();
-        }
-        await loadPrepTickets();
-      } else if (pendingOverrideAction === "COMP_DISC" && liveLines.length) {
-        activeDiscountPct = compPctApplied;
-        activeDiscountAmt = affectedAmt;
-        renderTicket();
-        if (activeOpenTabId) {
-          const nextTotals = getTicketTotals();
-          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, {
-            gross_subtotal: nextTotals.grossSubtotal,
-            discount_amount: nextTotals.discountAmt,
-            discount_pct: nextTotals.discountPct,
-            subtotal: nextTotals.subtotal,
-            tax: nextTotals.tax,
-            auto_grat: nextTotals.autoGrat,
-            total_amount: nextTotals.total,
-            total_retail: nextTotals.subtotal
-          });
-          await loadOpenTabs();
-        }
-      } else if (pendingOverrideAction === "REOPEN_CHECK" && pendingReopenOrderId) {
-        await safeUpdateWithColumnFallback("orders", "id", pendingReopenOrderId, { status: "OPEN" });
-        await loadOpenTabs();
-        recallOpenTab(pendingReopenOrderId);
-        showCarbonToast("🔓 Closed check reopened to OPEN status for adjustment!", "ok");
-      } else if (pendingOverrideAction === "TRANSFER_CHECK") {
-        const targetId = document.getElementById("override-transfer-select").value;
-        const targetStaff = staffList.find(function(s) { return String(s.id) === String(targetId); });
-        if (activeOpenTabId && targetStaff) {
-          const nextTransfers = Number((openTabsList.find(function(t) { return t.id === activeOpenTabId; }) || {}).transfer_count || 0) + 1;
-          await safeUpdateWithColumnFallback("orders", "id", activeOpenTabId, {
-            staff_id: targetStaff.id,
-            staff_name: targetStaff.full_name,
-            transfer_count: nextTransfers
-          });
-          await loadOpenTabs();
-        }
-        if (targetStaff) {
-          showCarbonToast("🔄 Check transferred to " + targetStaff.full_name, "ok");
-        }
-      }
-
-      closeOverrideModal();
-      await loadTimeclockAndAudits();
-      showCarbonToast("🛡️ Override approved & logged under " + approverName, "ok");
-    }
+  
     // === END OF PART 9 ===
     // =========================================================================
     // TIMECLOCK, SHIFT CHECKOUT REPORT, MOD LIVE CELL SMS PAGING & BULK VAULT
     // =========================================================================
-    async function loadTimeclockAndAudits() {
-      if (!currentUser) return;
-      const recoveredShift = await fetchActiveShiftForUser(currentUser);
-      if (recoveredShift) {
-        activeShiftRecord = recoveredShift;
-      } else if (!activeShiftRecord || activeShiftRecord.id !== "OWNER-AUTO") {
-        activeShiftRecord = null;
-      }
-      updateShiftBadge();
+ 
+
 
       const recentShifts = await fetchScopedOrFallback("timeclock_shifts", "clock_in", false, 8);
       const shiftBox = document.getElementById("recent-shifts-list");
@@ -3106,33 +2022,8 @@ window.clearPin = clearPin;
       }
     }
 
-    function updateShiftBadge() {
-      const badge = document.getElementById("active-shift-badge");
-      const timerLabel = document.getElementById("shift-timer-label");
-      const ccBox = document.getElementById("declare-cc-tips");
-      if (!badge) return;
-      if (activeShiftRecord) {
-        const started = activeShiftRecord.clock_in ? new Date(activeShiftRecord.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "LIVE";
-        badge.textContent = "● Clocked In (" + started + ")";
-        badge.className = "px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-xs font-black text-emerald-300";
-        if (timerLabel) timerLabel.textContent = "Active shift started at " + started + " @ " + fmt(activeShiftRecord.hourly_rate) + "/hr.";
-        if (ccBox) ccBox.value = Number(activeShiftRecord.cc_tips || 0).toFixed(2);
-      } else {
-        badge.textContent = "Status: Off Shift";
-        badge.className = "px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300";
-        if (timerLabel) timerLabel.textContent = "Tap below to start your paid shift on this terminal.";
-        if (ccBox) ccBox.value = "0.00";
-      }
-    }
-
-    async function clockInStaff() {
-      if (!currentUser) return showCarbonToast("Log in first.", "warn");
-      const existing = await fetchActiveShiftForUser(currentUser);
-      if (existing) {
-        activeShiftRecord = existing;
-        updateShiftBadge();
-        return showCarbonToast("You are already clocked in!", "warn");
-      }
+  
+   
       const res = await safeInsertWithColumnFallback("timeclock_shifts", {
         venue_id: VENUE_ID,
         staff_id: currentUser.id,
@@ -3145,217 +2036,12 @@ window.clearPin = clearPin;
         clock_in: new Date().toISOString(),
         status: "ACTIVE"
       });
-      if (res && res.error) return showCarbonToast("Clock-in error: " + res.error.message, "error");
-      activeShiftRecord = (res && res.data) || await fetchActiveShiftForUser(currentUser);
-      await loadTimeclockAndAudits();
-      showCarbonToast("✅ " + currentUser.full_name + " clocked in!", "ok");
-    }
 
    
 
    
 
-    // =========================================================================
-    // MULTI-MODIFIER BUILDER (EXPLICIT UPCHARGE $), MENU HYDRATION & STAFF EDIT
-    // =========================================================================
-    function parseInlineModifiersText(txt) {
-      return String(txt || "").split(",").map(function(part) {
-        const clean = part.trim();
-        if (!clean) return null;
-        const pieces = clean.split(":");
-        return {
-          name: pieces[0].trim(),
-          price: parseFloat(pieces[1] || "0") || 0,
-          cogs: parseFloat(pieces[2] || "0") || 0,
-          pour_mult: pieces[0].toUpperCase().indexOf("DOUBLE") !== -1 ? 2 : 1
-        };
-      }).filter(Boolean);
-    }
-
-    function formatInlineModifiersText(arr) {
-      if (!Array.isArray(arr) || !arr.length) return "";
-      return arr.map(function(o) {
-        return o.name + ":" + Number(o.price || 0).toFixed(2) + (Number(o.cogs || 0) > 0 ? (":" + Number(o.cogs || 0).toFixed(2)) : "");
-      }).join(", ");
-    }
-
-    function getSelectedMultiValues(selectEl) {
-      if (!selectEl) return [];
-      const vals = Array.from(selectEl.selectedOptions || []).map(function(o) { return o.value; }).filter(Boolean);
-      if (vals.includes("NONE")) return ["NONE"];
-      return vals.filter(function(v) { return v !== "AUTO"; });
-    }
-
-    function setSelectedMultiValues(selectEl, valuesArr) {
-      if (!selectEl) return;
-      const targets = (Array.isArray(valuesArr) && valuesArr.length) ? valuesArr.map(String) : ["AUTO"];
-      Array.from(selectEl.options || []).forEach(function(opt) {
-        opt.selected = targets.some(function(t) { return t.toLowerCase() === String(opt.value).toLowerCase(); });
-      });
-    }
-
-    function refreshModifierDropdowns() {
-      const optsHtml = '<option value="AUTO" selected>Auto-Match Category Modifier Group</option>' +
-        modifierGroups.map(function(g) {
-          const cnt = Array.isArray(g.options) ? g.options.length : 0;
-          return '<option value="' + escHtml(g.group_name) + '">' + escHtml(g.group_name) + " (" + cnt + ' opts)</option>';
-        }).join("") +
-        '<option value="NONE">No Modifier Popup</option>';
-
-      const addSel = document.getElementById("add-item-modgroup");
-      const editSel = document.getElementById("modal-edit-modgroup");
-      if (addSel) addSel.innerHTML = optsHtml;
-      if (editSel) editSel.innerHTML = optsHtml;
-
-      const targetItemSel = document.getElementById("manual-mod-target-item");
-      if (targetItemSel) {
-        targetItemSel.innerHTML = '<option value="">Attach to Category (All Matching Items)</option>' +
-          menuItems.map(function(m) {
-            return '<option value="' + m.id + '">Single Item: ' + escHtml(m.name) + '</option>';
-          }).join("");
-      }
-    }
-
-    function appendModifierOptionRow() {
-      const nm = (document.getElementById("mod-opt-builder-name").value || "").trim();
-      const up = parseFloat(document.getElementById("mod-opt-builder-price").value || "0") || 0;
-      const cg = parseFloat(document.getElementById("mod-opt-builder-cogs").value || "0") || 0;
-      if (!nm) return showCarbonToast("Enter an Option Name before clicking + Add.", "warn");
-      const area = document.getElementById("manual-mod-options-text");
-      const cur = (area.value || "").trim();
-      const nextLine = nm + ", " + up.toFixed(2) + ", " + cg.toFixed(2);
-      area.value = cur ? (cur + "\n" + nextLine) : nextLine;
-      document.getElementById("mod-opt-builder-name").value = "";
-      document.getElementById("mod-opt-builder-price").value = "";
-      document.getElementById("mod-opt-builder-cogs").value = "";
-    }
-
-    function resetModifierGroupBuilder() {
-      document.getElementById("manual-mod-edit-id").value = "";
-      document.getElementById("manual-mod-group-name").value = "";
-      document.getElementById("manual-mod-options-text").value = "";
-      document.getElementById("save-mod-group-btn").textContent = "Save & Attach Modifier Group";
-    }
-
-    function loadModifierGroupForEdit(groupId) {
-      const grp = modifierGroups.find(function(g) { return String(g.id) === String(groupId); });
-      if (!grp) return;
-      document.getElementById("manual-mod-edit-id").value = grp.id;
-      document.getElementById("manual-mod-group-name").value = grp.group_name || "";
-      document.getElementById("manual-mod-dept").value = String(grp.department || grp.applies_to_category || "FOOD").toUpperCase();
-      document.getElementById("manual-mod-target-item").value = grp.applies_to_item_id || "";
-      document.getElementById("manual-mod-options-text").value = (Array.isArray(grp.options) ? grp.options : []).map(function(o) {
-        return o.name + ", " + Number(o.price || 0).toFixed(2) + ", " + Number(o.cogs || 0).toFixed(2);
-      }).join("\n");
-      document.getElementById("save-mod-group-btn").textContent = "💾 Update Modifier Group";
-    }
-
-    function renderAdminModifierGroupsList() {
-      const box = document.getElementById("admin-modifier-groups-list");
-      if (!box) return;
-      if (!modifierGroups.length) {
-        box.innerHTML = '<div class="text-slate-500">0 modifier groups saved yet.</div>';
-        return;
-      }
-      box.innerHTML = modifierGroups.map(function(g) {
-        const cnt = Array.isArray(g.options) ? g.options.length : 0;
-        return '<div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1">' +
-          '<span class="text-slate-200 font-bold truncate">' + escHtml(g.group_name) + ' <em class="text-slate-500">(' + cnt + ')</em></span>' +
-          '<button type="button" onclick="loadModifierGroupForEdit(\'' + g.id + '\')" class="text-purple-300 hover:text-white font-black">✏️ Edit</button>' +
-        '</div>';
-      }).join("");
-    }
-
-    async function saveManualModifierGroup() {
-      if (!isCurrentUserMgmt()) return showCarbonToast("Manager / Owner access required.", "error");
-      const editId = document.getElementById("manual-mod-edit-id").value;
-      const groupName = document.getElementById("manual-mod-group-name").value.trim();
-      const dept = document.getElementById("manual-mod-dept").value;
-      const targetItemId = document.getElementById("manual-mod-target-item").value;
-      const rawLines = document.getElementById("manual-mod-options-text").value.trim();
-
-      if (!groupName || !rawLines) return showCarbonToast("Enter Modifier Group Name and at least 1 option line.", "warn");
-
-      const options = rawLines.split(/\r?\n/).map(function(ln) {
-        const p = ln.split(",").map(function(x) { return x.trim(); });
-        if (!p[0]) return null;
-        return {
-          name: p[0],
-          price: parseFloat(p[1] || "0") || 0,
-          cogs: parseFloat(p[2] || "0") || 0,
-          pour_mult: p[0].toUpperCase().indexOf("DOUBLE") !== -1 ? 2 : 1
-        };
-      }).filter(Boolean);
-
-      const payload = {
-        venue_id: VENUE_ID,
-        group_name: groupName,
-        department: dept,
-        applies_to_category: dept,
-        applies_to_item_id: targetItemId || null,
-        options: options
-      };
-
-      if (editId) {
-        const { error } = await safeUpdateWithColumnFallback("modifier_groups", "id", editId, payload);
-        if (error) return showCarbonToast("Modifier update error: " + error.message, "error");
-      } else {
-        const { error } = await safeInsertWithColumnFallback("modifier_groups", payload);
-        if (error) return showCarbonToast("Modifier save error: " + error.message, "error");
-      }
-
-      if (targetItemId) {
-        const targetItem = menuItems.find(function(m) { return String(m.id) === String(targetItemId); });
-        const curGroups = (targetItem && Array.isArray(targetItem.modifier_group_names)) ? targetItem.modifier_group_names.slice() : [];
-        if (!curGroups.includes(groupName)) curGroups.push(groupName);
-        await safeUpdateWithColumnFallback("menu_items", "id", targetItemId, { modifier_group_names: curGroups });
-      }
-
-      resetModifierGroupBuilder();
-      await rehydrateMenuAndModifiersLive();
-      showCarbonToast("✅ Modifier Group '" + groupName + "' saved & synced to dropdowns!", "ok");
-    }
-
-    function update86Ticker() {
-      const out = menuItems.filter(function(m) { return m.is_86d; }).map(function(m) { return m.name; });
-      document.getElementById("eighty-six-ticker").textContent = out.length ? out.join(" • ") : "All items in stock";
-    }
-
-    function renderAdminMenuList() {
-      const list = document.getElementById("admin-menu-list");
-      if (!list) return;
-      if (!menuItems.length) {
-        list.innerHTML = '<div class="text-xs text-slate-500 py-4 text-center">0 menu items provisioned for this venue_id. Use Quick-Add or Bulk Import above.</div>';
-        return;
-      }
-      list.innerHTML = "";
-      menuItems.forEach(function(item) {
-        const isFood = isFoodMenuItem(item);
-        const modTags = Array.isArray(item.modifier_group_names) && item.modifier_group_names.length ? (" • Mods: " + item.modifier_group_names.join("+")) : "";
-        const row = document.createElement("div");
-        row.className = "flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 px-4 py-3 rounded-xl text-xs";
-        row.innerHTML =
-          '<div>' +
-            '<span class="font-black text-white text-sm">' + escHtml(item.name) + '</span>' +
-            '<span class="ml-2 px-2 py-0.5 rounded bg-slate-900 text-slate-400 text-[10px] font-bold uppercase">' +
-              (isOwnerSkinMenuItem(item) ? "👑 OWNER SKIN" : (isFood ? "FOOD → KITCHEN KDS" : "BAR → SERVICE BAR KDS")) + " • " + escHtml(item.category || "") + escHtml(modTags) +
-            '</span>' +
-          '</div>' +
-          '<div class="flex flex-wrap items-center gap-2">' +
-            '<label class="text-slate-400">Price:</label>' +
-            '<input id="edit-price-' + item.id + '" type="number" step="0.01" value="' + Number(item.price || 0).toFixed(2) + '" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-emerald-400 font-bold" />' +
-            '<label class="text-slate-400">COGS:</label>' +
-            '<input id="edit-cogs-' + item.id + '" type="number" step="0.01" value="' + Number(item.wholesale_cogs || 0).toFixed(2) + '" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-300 font-bold" />' +
-            '<button onclick="saveMenuItemEdits(\'' + item.id + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black">Quick Save</button>' +
-            '<button onclick="openEditMenuItemModal(\'' + item.id + '\')" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 font-black">✏️ Edit</button>' +
-            '<button onclick="toggle86Status(\'' + item.id + '\', ' + (!item.is_86d) + ')" class="px-3 py-1.5 rounded-lg font-bold ' + (item.is_86d ? "bg-rose-500 text-white" : "bg-slate-800 text-slate-300") + '">' +
-              (item.is_86d ? "86D (Restore)" : "In Stock (86)") +
-            '</button>' +
-          '<button onclick="deleteMenuItem(\'' + item.id + '\')" class="px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-black">🗑️ Delete</button>' +
-          '</div>';
-        list.appendChild(row);
-      });
-    }
+   
 
 function applyVenueCustomizationState(customCfg) {
   const cfg = customCfg || {};
@@ -3457,9 +2143,7 @@ async function confirmCashExpenseEntry() {
     });
   }
 
-  if (typeof loadTimeclockAndAudits === "function") {
-    await loadTimeclockAndAudits();
-  }
+
 
   closeCashExpenseModal();
 
@@ -3732,60 +2416,9 @@ window.openCashExpenseModal = openCashExpenseModal;
 window.closeCashExpenseModal = closeCashExpenseModal;
 window.confirmCashExpenseEntry = confirmCashExpenseEntry;
 
-async function saveVenueCustomizationSettings(updates) {
-  if (!isCurrentUserMgmt()) {
-    return showCarbonToast("🔒 Manager / Owner permission required to save venue customization.", "error");
-  }
-  const payload = Object.assign({
-    updated_at: new Date().toISOString()
-  }, updates || {});
 
-  const res = await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, payload);
-  if (res && res.error) {
-    return showCarbonToast("Customization save warning: " + res.error.message, "warn");
-  }
-  venueRecord = Object.assign({}, venueRecord || {}, payload);
-  applyVenueCustomizationState({
-    dailySpecialText: payload.daily_special_text,
-    eodPurgeTime: payload.eod_purge_time,
-    floorLayout: payload.floor_layout
-  });
-  await syncDigitalFootprintSnapshot("VENUE_CUSTOMIZATION_UPDATED");
-  showCarbonToast("✅ Venue customization synced!", "ok");
-}
 
-async function syncDigitalFootprintSnapshot(eventType) {
-  const openCount = (openTabsList || []).length;
-  const closedCount = (recentClosedChecksList || []).length;
-  const payload = {
-    venue_id: VENUE_ID,
-    venue_code: VENUE_CODE,
-    event_type: eventType || "HEARTBEAT",
-    station_id: terminalStationId,
-    active_staff_name: currentUser ? currentUser.full_name : null,
-    open_checks_count: openCount,
-    recent_closed_checks_count: closedCount,
-    menu_items_count: (menuItems || []).length,
-    recorded_at: new Date().toISOString()
-  };
 
-  try {
-    await safeInsertWithColumnFallback("digital_footprint_logs", payload);
-  } catch (_) {}
-}
-    function runCarbonPatchVerification() {
-  const fnChecks = [
-    "hydrateVenueScreenSaver",
-    "applyVenueCustomizationState",
-    "saveVenueCustomizationSettings",
-    "syncDigitalFootprintSnapshot",
-    "loadMenuSubgroups",
-    "createMenuSubgroup",
-    "setMenuSubgroup",
-    "renderMenuSubgroupFilterBar",
-    "createQuickMenuButton",
-    "deleteMenuItem"
-  ];
   const missingFns = fnChecks.filter(function(name) {
     return typeof window[name] !== "function";
   });
@@ -3865,36 +2498,9 @@ function hydrateVenueScreenSaver() {
     : "";
   applyScreenSaverImage(saved || dbUrl);
 }
-    function openEditMenuItemModal(itemId) {
-      if (!isCurrentUserMgmt()) return showCarbonToast("🔒 Owner / Manager permission required to edit menu items.", "error");
-      const item = menuItems.find(function(m) { return String(m.id) === String(itemId); });
-      if (!item) return;
-      refreshModifierDropdowns();
-      document.getElementById("modal-edit-id").value = item.id;
-      document.getElementById("modal-edit-name").value = item.name || "";
-      document.getElementById("modal-edit-cat").value = isOwnerSkinMenuItem(item) ? "OWNER_SKIN" : (isFoodMenuItem(item) ? "FOOD" : (item.category || "SPIRITS"));
-      setSelectedMultiValues(document.getElementById("modal-edit-modgroup"), item.modifier_group_names);
-      document.getElementById("modal-edit-price").value = Number(item.price || 0).toFixed(2);
-      document.getElementById("modal-edit-cogs").value = Number(item.wholesale_cogs || 0).toFixed(2);
-      document.getElementById("modal-edit-pour").value = Number(item.pour_oz || 0);
-      document.getElementById("modal-edit-bottle").value = item.liquor_bottle_name || "";
-      document.getElementById("modal-edit-custom-mods").value = formatInlineModifiersText(item.custom_modifiers);
-      document.getElementById("edit-menu-item-modal").classList.remove("hidden");
-    }
+   
 
-    async function commitFullMenuItemEdit() {
-      if (!isCurrentUserMgmt()) return;
-      const itemId = document.getElementById("modal-edit-id").value;
-      const name = document.getElementById("modal-edit-name").value.trim();
-      const cat = document.getElementById("modal-edit-cat").value;
-      const selectedMods = getSelectedMultiValues(document.getElementById("modal-edit-modgroup"));
-      const price = parseFloat(document.getElementById("modal-edit-price").value || "0") || 0;
-      const wholesale_cogs = parseFloat(document.getElementById("modal-edit-cogs").value || "0") || 0;
-      const ownerOnly = cat === "OWNER_SKIN";
-      const isFood = !ownerOnly && (cat === "FOOD" || cat === "KITCHEN");
-      const pour_oz = isFood ? 0 : (parseFloat(document.getElementById("modal-edit-pour").value || "1.5") || 0);
-      const liquor_bottle_name = document.getElementById("modal-edit-bottle").value.trim();
-      const custom_modifiers = parseInlineModifiersText(document.getElementById("modal-edit-custom-mods").value);
+  
 
       const updates = {
         name: name,
@@ -3918,128 +2524,9 @@ function hydrateVenueScreenSaver() {
       showCarbonToast("✅ Updated '" + name + "' & refreshed active POS skin!", "ok");
     }
 
-    async function saveMenuItemEdits(itemId) {
-      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager required.", "error");
-      const price = parseFloat(document.getElementById("edit-price-" + itemId).value || "0");
-      const wholesale_cogs = parseFloat(document.getElementById("edit-cogs-" + itemId).value || "0");
-      const { error } = await safeUpdateWithColumnFallback("menu_items", "id", itemId, { price: price, wholesale_cogs: wholesale_cogs });
-      if (error) return showCarbonToast("Error saving item: " + error.message, "error");
-      await rehydrateMenuAndModifiersLive();
-      showCarbonToast("✅ Menu item price & COGS updated!", "ok");
-    }
-    // === END OF PART 11 ===
-    function renderAdminStaffList() {
-      const box = document.getElementById("admin-staff-list");
-      if (!box) return;
-      if (!staffList.length) {
-        box.innerHTML = '<div class="col-span-full text-xs text-slate-500 py-3">0 staff profiles provisioned in staff_users.</div>';
-        return;
-      }
-      box.innerHTML = staffList.map(function(s) {
-        const inactive = s.is_active === false || s.active === false;
-        return '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950 border ' + (inactive ? "border-rose-900/50 opacity-60" : "border-slate-800") + ' px-3.5 py-2.5 rounded-xl">' +
-          '<div>' +
-            '<div class="font-bold text-white">' + escHtml(s.full_name) + (inactive ? ' <span class="text-[10px] text-rose-400 font-black uppercase ml-1">(INACTIVE)</span>' : '') + '</div>' +
-            '<div class="text-[11px] text-slate-400">' + escHtml(getNormalizedRole(s)) + (s.custom_title ? " • " + escHtml(s.custom_title) : "") + " • " + fmt(s.hourly_rate || 0) + '/hr' + (s.phone ? " • " + escHtml(s.phone) : "") + '</div>' +
-          '</div>' +
-          '<div class="flex items-center gap-2">' +
-            '<span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-500/40 text-amber-300 font-mono font-black">PIN: ' + escHtml(s.pin_code) + '</span>' +
-            '<button onclick="openEditStaffModal(\'' + s.id + '\')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 font-black">✏️ Edit</button>' +
-          '</div>' +
-        '</div>';
-      }).join("");
-    }
 
-    function openEditStaffModal(staffId) {
-      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager permission required.", "error");
-      const st = staffList.find(function(s) { return String(s.id) === String(staffId); });
-      if (!st) return;
-      document.getElementById("edit-staff-id").value = st.id;
-      document.getElementById("edit-staff-name").value = st.full_name || "";
-      document.getElementById("edit-staff-tier").value = getNormalizedRole(st);
-      document.getElementById("edit-staff-title").value = st.custom_title || "";
-      document.getElementById("edit-staff-pin").value = String(st.pin_code || "");
-      document.getElementById("edit-staff-rate").value = Number(st.hourly_rate || 0).toFixed(2);
-      document.getElementById("edit-staff-phone").value = st.phone || "";
-      const inactive = st.is_active === false || st.active === false;
-      const togBtn = document.getElementById("edit-staff-toggle-active-btn");
-      if (togBtn) {
-        togBtn.textContent = inactive ? "✓ Reactivate PIN" : "Deactivate PIN";
-        togBtn.className = inactive
-          ? "py-2.5 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-500/50 text-emerald-200 font-bold text-xs uppercase"
-          : "py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/50 text-rose-200 font-bold text-xs uppercase";
-      }
-      document.getElementById("edit-staff-modal").classList.remove("hidden");
-    }
 
-    function closeEditStaffModal() {
-      document.getElementById("edit-staff-modal").classList.add("hidden");
-    }
 
-    async function commitStaffMemberEdit() {
-      if (!isCurrentUserMgmt()) return;
-      const staffId = document.getElementById("edit-staff-id").value;
-      const full_name = document.getElementById("edit-staff-name").value.trim();
-      const role_tier = document.getElementById("edit-staff-tier").value;
-      const custom_title = document.getElementById("edit-staff-title").value.trim();
-      const pin_code = document.getElementById("edit-staff-pin").value.trim();
-      const hourly_rate = parseFloat(document.getElementById("edit-staff-rate").value || "0") || 0;
-      const phone = document.getElementById("edit-staff-phone").value.trim();
-
-      if (!full_name || pin_code.length !== 4) return showCarbonToast("Enter a valid Full Name and 4-digit PIN.", "warn");
-      const dup = staffList.find(function(s) { return String(s.id) !== String(staffId) && String(s.pin_code) === pin_code; });
-      if (dup) return showCarbonToast("PIN " + pin_code + " is already assigned to " + dup.full_name + ".", "error");
-
-      const updates = {
-        full_name: full_name,
-        role: role_tier,
-        role_tier: role_tier,
-        custom_title: custom_title,
-        pin_code: pin_code,
-        hourly_rate: hourly_rate,
-        phone: phone
-      };
-      const { error } = await safeUpdateWithColumnFallback("staff_users", "id", staffId, updates);
-      if (error) return showCarbonToast("Staff update error: " + error.message, "error");
-
-      closeEditStaffModal();
-      staffList = await fetchScopedOrFallback("staff_users", null, true, 300);
-      if (currentUser && String(currentUser.id) === String(staffId)) {
-        currentUser = Object.assign({}, currentUser, updates);
-        document.getElementById("staff-name-display").textContent = currentUser.full_name;
-        document.getElementById("staff-role-display").textContent = role_tier + (custom_title ? " • " + custom_title : "");
-      }
-     
-
-    async function toggle86Status(itemId, newState) {
-      const { error } = await safeUpdateWithColumnFallback("menu_items", "id", itemId, { is_86d: newState });
-      if (error) return showCarbonToast("Error toggling 86 status: " + error.message, "error");
-      const target = menuItems.find(function(m) { return String(m.id) === String(itemId); });
-      if (target) target.is_86d = newState;
-      update86Ticker();
-      renderAdminMenuList();
-      renderMenuGrid();
-    }
-
-    async function updateDailySpecial() {
-      const text = document.getElementById("new-special-input").value;
-      const { error } = await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { daily_special_text: text });
-      if (error) return showCarbonToast("Error updating special: " + error.message, "error");
-      document.getElementById("daily-special-banner").textContent = text;
-      showCarbonToast("✅ Daily Special updated across all Carbon Terminals!", "ok");
-    }
-
-    async function createMenuItem() {
-      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager required.", "error");
-      const name = document.getElementById("add-item-name").value.trim();
-      const category = document.getElementById("add-item-cat").value;
-      const selectedMods = getSelectedMultiValues(document.getElementById("add-item-modgroup"));
-      const price = parseFloat(document.getElementById("add-item-price").value || "0") || 0;
-      const wholesale_cogs = parseFloat(document.getElementById("add-item-cogs").value || "0") || 0;
-      const bottleName = document.getElementById("add-item-bottle").value.trim();
-      const pourInput = parseFloat(document.getElementById("add-item-pour").value || "0") || 0;
-      const speed_screen_priority = parseInt(document.getElementById("add-item-priority").value || "10", 10) || 10;
-      const customMods = parseInlineModifiersText(document.getElementById("add-item-custom-mods").value);
 
       if (!name) return showCarbonToast("Enter an item name.", "warn");
 
@@ -4084,123 +2571,14 @@ function hydrateVenueScreenSaver() {
       showCarbonToast("✅ '" + name + "' saved & immediately live on active POS skin!", "ok");
     }
 
-    async function createStaffMember() {
-      if (!isCurrentUserMgmt()) return showCarbonToast("Owner / Manager required.", "error");
-      const full_name = document.getElementById("add-staff-name").value.trim();
-      const custom_title = document.getElementById("add-staff-title").value.trim();
-      const role_tier = document.getElementById("add-staff-tier").value;
-      const pin_code = document.getElementById("add-staff-pin").value.trim();
-      const hourly_rate = parseFloat(document.getElementById("add-staff-rate").value || "0") || 0;
-      const phone = document.getElementById("add-staff-phone").value.trim();
+  
 
-      if (!full_name || pin_code.length !== 4) return showCarbonToast("Enter full name and a 4-digit PIN.", "warn");
-      if (staffList.some(function(s) { return String(s.pin_code) === String(pin_code); })) return showCarbonToast("That 4-digit PIN is already assigned.", "warn");
 
-      const { error } = await safeInsertWithColumnFallback("staff_users", {
-        venue_id: VENUE_ID,
-        full_name: full_name,
-        role: role_tier,
-        role_tier: role_tier,
-        custom_title: custom_title,
-        pin_code: pin_code,
-        hourly_rate: hourly_rate,
-        phone: phone,
-        is_active: true
-      });
-      if (error) return showCarbonToast("Error adding employee: " + error.message, "error");
 
-      staffList = await fetchScopedOrFallback("staff_users", null, true, 300);
-      updateVaultCounts();
-      renderAdminStaffList();
-      document.getElementById("add-staff-name").value = "";
-      document.getElementById("add-staff-title").value = "";
-      document.getElementById("add-staff-pin").value = "";
-      document.getElementById("add-staff-phone").value = "";
-      showCarbonToast("✅ " + full_name + " (" + role_tier + ") activated with PIN " + pin_code + "!", "ok");
-    }
 
-    // =========================================================================
-    // STRUCTURED 7-CATEGORY MOD "RED BOOK" SHIFT LOG (`public.mod_red_book_logs`)
-    // =========================================================================
-    function syncCurrent86IntoRedBook() {
-      const outItems = menuItems.filter(function(m) { return m.is_86d; }).map(function(m) { return m.name; });
-      const el = document.getElementById("rb-eighty-sixed");
-      if (!el) return;
-      if (!outItems.length) {
-        el.value = "0 items currently 86'd as of " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      } else {
-        el.value = outItems.join(", ") + " (Synced " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ")";
-      }
-      showCarbonToast("🚫 Synced current 86'd items into MOD Red Book!", "ok");
-    }
+  
 
-    async function loadRedBookLogs() {
-      redBookLogsList = await fetchScopedOrFallback("mod_red_book_logs", "created_at", false, 30);
-      const bDate = (document.getElementById("rb-business-date") || {}).value || toLocalIsoDateStr(new Date());
-      const todays = redBookLogsList.find(function(r) { return String(r.business_date || "") === bDate; });
-      if (todays) {
-        document.getElementById("rb-weather-traffic").value = todays.weather_traffic || "";
-        document.getElementById("rb-rm-issues").value = todays.rm_issues || "";
-        document.getElementById("rb-attendance").value = todays.staff_attendance || "";
-        document.getElementById("rb-writeups").value = todays.staff_writeups || "";
-        document.getElementById("rb-guest-incidents").value = todays.guest_incidents || "";
-        document.getElementById("rb-eighty-sixed").value = todays.eighty_sixed_items || "";
-        document.getElementById("rb-low-stock").value = todays.low_stock_needs || "";
-      }
-
-      const histBox = document.getElementById("rb-history-list");
-      if (histBox) {
-        histBox.innerHTML = redBookLogsList.length
-          ? redBookLogsList.map(function(r) {
-              const dt = r.created_at ? new Date(r.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : (r.business_date || "");
-              return '<div class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-1">' +
-                '<div class="flex justify-between font-black"><span class="text-rose-400">📕 ' + escHtml(r.business_date || dt) + " • " + escHtml(r.shift_label || "SHIFT") + '</span><span class="text-slate-400">MOD: ' + escHtml(r.mod_name || "Manager") + '</span></div>' +
-                '<div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-slate-300">' +
-                  (r.weather_traffic ? '<div><strong class="text-sky-300">Weather/Traffic:</strong> ' + escHtml(r.weather_traffic) + '</div>' : '') +
-                  (r.rm_issues ? '<div><strong class="text-amber-300">R&M:</strong> ' + escHtml(r.rm_issues) + '</div>' : '') +
-                  (r.staff_attendance ? '<div><strong class="text-purple-300">Attendance:</strong> ' + escHtml(r.staff_attendance) + '</div>' : '') +
-                  (r.staff_writeups ? '<div><strong class="text-rose-300">Coaching:</strong> ' + escHtml(r.staff_writeups) + '</div>' : '') +
-                  (r.guest_incidents ? '<div><strong class="rehg-gold">Guest/VIP:</strong> ' + escHtml(r.guest_incidents) + '</div>' : '') +
-                  (r.eighty_sixed_items ? '<div><strong class="text-rose-400">86\'d:</strong> ' + escHtml(r.eighty_sixed_items) + '</div>' : '') +
-                  (r.low_stock_needs ? '<div class="md:col-span-2"><strong class="text-emerald-300">Low Stock:</strong> ' + escHtml(r.low_stock_needs) + '</div>' : '') +
-                '</div>' +
-              '</div>';
-            }).join("")
-          : '<div class="text-slate-500 py-2">0 MOD Red Book entries logged yet.</div>';
-      }
-    }
-
-    async function saveModRedBookEntry() {
-      const author = (reportsUnlockedApprover && reportsUnlockedApprover.full_name) || (currentUser && currentUser.full_name) || "MOD";
-      const bDate = document.getElementById("rb-business-date").value || toLocalIsoDateStr(new Date());
-      const shiftLbl = document.getElementById("rb-shift-label").value;
-      const payload = {
-        venue_id: VENUE_ID,
-        business_date: bDate,
-        shift_label: shiftLbl,
-        mod_name: author,
-        weather_traffic: document.getElementById("rb-weather-traffic").value.trim(),
-        rm_issues: document.getElementById("rb-rm-issues").value.trim(),
-        staff_attendance: document.getElementById("rb-attendance").value.trim(),
-        staff_writeups: document.getElementById("rb-writeups").value.trim(),
-        guest_incidents: document.getElementById("rb-guest-incidents").value.trim(),
-        eighty_sixed_items: document.getElementById("rb-eighty-sixed").value.trim(),
-        low_stock_needs: document.getElementById("rb-low-stock").value.trim(),
-        updated_at: new Date().toISOString()
-      };
-
-      const existing = redBookLogsList.find(function(r) { return String(r.business_date) === bDate && String(r.shift_label) === shiftLbl; });
-      if (existing && existing.id) {
-        const { error } = await safeUpdateWithColumnFallback("mod_red_book_logs", "id", existing.id, payload);
-        if (error) return showCarbonToast("Red Book update error: " + error.message, "error");
-      } else {
-        const { error } = await safeInsertWithColumnFallback("mod_red_book_logs", payload);
-        if (error) return showCarbonToast("Red Book save error: " + error.message, "error");
-      }
-
-      await loadRedBookLogs();
-      showCarbonToast("📕 MOD Red Book saved & queued for Nightly Z-Report!", "ok");
-    }
+   
 
     // =========================================================================
     // PILLAR 4: EXECUTION ENGINES, MULTI-EMAIL Z-REPORT RECIPIENTS & GAS RELAY
@@ -4326,13 +2704,6 @@ function hydrateVenueScreenSaver() {
       showCarbonToast("✅ Shift SMS phones, GAS Relay, Z-Report Emails & Gateway saved!", "ok");
     }
 
-    async function fireManualHourlyPulse() {
-      const { data, error } = await db.rpc("cmd_hourly_pulse_dispatch", { p_venue_id: VENUE_ID, p_force: true });
-      if (error) return showCarbonToast("Hourly pulse RPC error: " + error.message, "error");
-      if (data) await dispatchWebhookIfConfigured(data);
-      await loadExecutionEngines();
-      showCarbonToast("📡 Hourly Sales Pulse generated & logged!", "ok");
-    }
 
     function renderManagerOpenChecks() {
       const box = document.getElementById("mgr-open-checks-list");
@@ -4464,118 +2835,7 @@ function hydrateVenueScreenSaver() {
       }).join("");
     }
     // === END OF PART 12 ===
-    async function loadExecutionEngines() {
-      await loadOpenTabs();
-      const period = document.getElementById("cogs-rollup-period") ? document.getElementById("cogs-rollup-period").value : "DAILY";
-
-      const [allOrders, shifts, audits, zReports, entRes, rollupRes, dispatches, pages] = await Promise.all([
-        fetchScopedOrFallback("orders", "created_at", false, 500),
-        fetchScopedOrFallback("timeclock_shifts", "clock_in", false, 300),
-        fetchScopedOrFallback("governance_audits", "created_at", false, 200),
-        fetchScopedOrFallback("eod_reports", "closed_at", false, 6),
-        db.from("venue_entitlements").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
-        db.rpc("rpc_inventory_cogs_rollup", { p_venue_id: VENUE_ID, p_period: period }),
-        fetchScopedOrFallback("owner_alert_dispatches", "created_at", false, 8),
-        fetchScopedOrFallback("floor_pages_log", "created_at", false, 15)
-      ]);
-
-      if (entRes && entRes.data) venueEntitlements = Object.assign(venueEntitlements, entRes.data);
-      floorPagesList = pages || [];
-
-      const closedOrders = (allOrders || []).filter(function(o) { return (o.status || "CLOSED") === "CLOSED"; });
-      const openOrders = (allOrders || []).filter(function(o) { return o.status === "OPEN"; });
-
-      const grossSales = closedOrders.reduce(function(s, o) { return s + Number(o.gross_subtotal || o.total_retail || o.subtotal || o.total_amount || 0); }, 0);
-      const totalCogs = closedOrders.reduce(function(s, o) { return s + Number(o.total_cogs || 0); }, 0);
-      const cogsPct = grossSales > 0 ? (totalCogs / grossSales) * 100 : 0;
-
-      let laborCost = 0;
-      let declaredTips = 0;
-      (shifts || []).forEach(function(sh) {
-        const start = sh.clock_in ? new Date(sh.clock_in).getTime() : Date.now();
-        const end = sh.clock_out ? new Date(sh.clock_out).getTime() : Date.now();
-        const hrs = Math.max(0, (end - start) / 3600000);
-        laborCost += hrs * Number(sh.hourly_rate || 0);
-        declaredTips += Number(sh.cash_tips || sh.declared_cash_tips || 0) + Number(sh.cc_tips || 0);
-      });
-
-      const overrideRows = (audits || []).filter(function(a) {
-        const t = String(a.action_type || a.audit_type || "").toUpperCase();
-        return t === "VOID_TICKET" || t === "VOID_ITEM" || t === "COMP_ITEM" || t === "COMP_DISC";
-      });
-      const voidsCompsDollars = overrideRows.reduce(function(s, a) { return s + Number(a.amount_affected || 0); }, 0);
-      const netMargin = grossSales - voidsCompsDollars - totalCogs - laborCost;
-
-      latestEngineSnapshot = {
-        gross_sales: grossSales,
-        total_cogs: totalCogs,
-        net_margin: netMargin,
-        cogs_pct: cogsPct,
-        labor_cost: laborCost,
-        declared_tips: declaredTips,
-        voids_comps_total: voidsCompsDollars,
-        closed_checks_count: closedOrders.length,
-        open_tabs_carried: openOrders.length
-      };
-
-      document.getElementById("eng-gross-sales").textContent = fmt(grossSales);
-      document.getElementById("eng-checks-count").textContent = closedOrders.length + " closed checks • " + openOrders.length + " open tabs";
-      document.getElementById("eng-total-cogs").textContent = fmt(totalCogs);
-
-      const guardEl = document.getElementById("eng-cogs-guardrail");
-      const healthy = cogsPct <= 18.0;
-      guardEl.textContent = cogsPct.toFixed(1) + "% Blended COGS (" + (healthy ? "✓ WITHIN 14%/22% GUARDRAIL" : "⚠ ABOVE 18% GUARDRAIL") + ")";
-      guardEl.className = "text-[11px] font-bold " + (healthy ? "text-emerald-400" : "text-rose-400");
-
-      document.getElementById("eng-labor-cost").textContent = fmt(laborCost);
-      document.getElementById("eng-tips-total").textContent = "Claimed Tips: " + fmt(declaredTips);
-      document.getElementById("eng-net-margin").textContent = fmt(netMargin);
-      document.getElementById("eng-voids-total").textContent = "Overrides: " + overrideRows.length + " (" + fmt(voidsCompsDollars) + ")";
-
-      renderModularCartridgeDock(rollupRes ? rollupRes.data : null, closedOrders.length);
-      renderManagerOpenChecks();
-
-      const feedBox = document.getElementById("owner-alerts-feed");
-      if (feedBox) {
-        const combinedFeed = []
-          .concat((dispatches || []).map(function(al) {
-            return { ts: al.created_at, crit: al.severity === "CRITICAL", text: al.headline, sms: "PULSE/TRIPWIRE" };
-          }))
-          .concat(floorPagesList.map(function(pg) {
-            return {
-              ts: pg.created_at,
-              crit: pg.severity === "CRITICAL",
-              text: "[" + pg.station_id + "] " + pg.sender_name + " → " + pg.target_role + ": " + pg.reason_code + (pg.custom_msg ? " (" + pg.custom_msg + ")" : ""),
-              sms: pg.sms_status
-            };
-          }))
-          .sort(function(a, b) { return new Date(b.ts || 0) - new Date(a.ts || 0); })
-          .slice(0, 15);
-
-        feedBox.innerHTML = combinedFeed.length
-          ? combinedFeed.map(function(item) {
-              const dt = item.ts ? new Date(item.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-              return '<div class="rounded-lg px-3 py-2 border flex items-center justify-between gap-2 select-none ' +
-                (item.crit ? "bg-rose-950/50 border-rose-500/60 text-rose-200" : "bg-slate-950 border-slate-800 text-slate-300") + '">' +
-                '<span class="font-bold">' + escHtml(item.text) + '</span>' +
-                '<span class="text-[10px] font-mono text-slate-400 whitespace-nowrap">' + escHtml(item.sms) + " • " + dt + '</span></div>';
-            }).join("")
-          : '<div class="text-[11px] text-slate-500">0 alerts or floor pages logged for this venue.</div>';
-      }
-
-      const itemMap = {};
-      closedOrders.forEach(function(o) {
-        (o.items || []).forEach(function(i) {
-          if (i.voided) return;
-          const key = i.name || "Item";
-          if (!itemMap[key]) itemMap[key] = { name: key, qty: 0, rev: 0, cogs: 0 };
-          const q = Number(i.qty || 1);
-          itemMap[key].qty += q;
-          itemMap[key].rev += Number(i.price || 0) * q;
-          itemMap[key].cogs += Number(i.cogs || i.wholesale_cogs || 0) * q;
-        });
-      });
-
+    
       const topItems = Object.values(itemMap).sort(function(a, b) { return b.rev - a.rev; }).slice(0, 6);
       document.getElementById("eng-top-items").innerHTML = topItems.length
         ? topItems.map(function(it) {
@@ -4600,303 +2860,10 @@ function hydrateVenueScreenSaver() {
         : '<p class="text-slate-500">0 EOD Z-Reports closed yet.</p>';
     }
 
-    async function runNightlyEodCloseout() {
-      openReportsTabGate();
-      if (currentActiveView === "reports") {
-        switchReportSubTab("ztape");
-      }
-    }
 
    
 
-    // =========================================================================
-    // CSV EXPORTERS, 80MM THERMAL Z-TAPE + RED BOOK & MULTI-EMAIL NIGHTLY SEAL
-    // =========================================================================
-    function triggerCsvDownload(filename, rowsMatrix) {
-      const csvBody = rowsMatrix.map(function(row) {
-        return row.map(function(cell) {
-          const s = String(cell == null ? "" : cell).replace(/"/g, '""');
-          return '"' + s + '"';
-        }).join(",");
-      }).join("\n");
-      const blob = new Blob([csvBody], { type: "text/csv;charset=utf-8;" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = filename;
-      link.click();
-    }
-
-    function exportPayrollCsv() {
-      if (!latestReportSnapshot) return showCarbonToast("Refresh telemetry first.", "warn");
-      const rows = [["Employee", "Role", "Station", "Status", "Reg_Hours", "OT_Hours", "Hourly_Rate", "Hourly_Wage_USD", "Auto_Claimed_CC_Tips_USD", "Declared_Cash_Tips_USD", "Total_Gross_Pay_USD"]];
-      latestReportSnapshot.payroll.forEach(function(p) {
-        rows.push([
-          p.name, p.role, p.station, p.active ? "LIVE_SHIFT" : "CLOSED",
-          p.regHrs.toFixed(2), p.otHrs.toFixed(2), p.rate.toFixed(2),
-          p.wage.toFixed(2), p.ccTips.toFixed(2), p.cashTips.toFixed(2), p.totalPay.toFixed(2)
-        ]);
-      });
-      triggerCsvDownload("carbon_payroll_" + latestReportSnapshot.business_date + ".csv", rows);
-    }
-
-    function exportHourlySalesLaborCsv() {
-      if (!latestReportSnapshot) return showCarbonToast("Refresh telemetry first.", "warn");
-      const rows = [["Service_Hour", "Closed_Checks", "Gross_Sales_USD", "Net_Sales_USD", "Active_Staff_Count", "Hourly_Labor_USD", "Labor_Pct_Of_Net"]];
-      latestReportSnapshot.hourly.forEach(function(h) {
-        rows.push([h.label, h.checks, h.grossSales.toFixed(2), h.netSales.toFixed(2), h.staffCount, h.laborCost.toFixed(2), h.laborPct.toFixed(1) + "%"]);
-      });
-      triggerCsvDownload("carbon_hourly_sales_labor_" + latestReportSnapshot.business_date + ".csv", rows);
-    }
-
-    function exportActiveReportCsv() {
-      if (!latestReportSnapshot) return showCarbonToast("Refresh telemetry first.", "warn");
-      const s = latestReportSnapshot;
-      if (activeReportSubTab === "payroll") return exportPayrollCsv();
-      if (activeReportSubTab === "hourly") return exportHourlySalesLaborCsv();
-      if (activeReportSubTab === "pmix") {
-        const rows = [["Item_Name", "Department", "Category", "Units_Sold", "Dine_In_Units", "To_Go_Units", "Modifier_Upcharges_USD", "Gross_Sales_USD", "Theo_COGS_USD", "Margin_Pct"]];
-        s.items.forEach(function(it) {
-          const mPct = it.sales > 0 ? (((it.sales - it.cogs) / it.sales) * 100).toFixed(1) : "0.0";
-          rows.push([it.name, it.dept, it.category, it.units, it.dineInUnits, it.toGoUnits, it.upcharges.toFixed(2), it.sales.toFixed(2), it.cogs.toFixed(2), mPct]);
-        });
-        return triggerCsvDownload("carbon_pmix_" + s.business_date + ".csv", rows);
-      }
-      if (activeReportSubTab === "audit") {
-        const rows = [["Timestamp", "Action", "Requested_By", "Approved_By", "Reason_Summary", "Amount_Affected_USD"]];
-        s.audits.forEach(function(a) {
-          rows.push([a.created_at || "", a.action_type || a.audit_type || "", a.requested_by || a.staff_name || "", a.approved_by || a.approver_name || "", a.summary || a.reason || "", Number(a.amount_affected || 0).toFixed(2)]);
-        });
-        return triggerCsvDownload("carbon_audits_" + s.business_date + ".csv", rows);
-      }
-      const zRows = [
-        ["Metric", "Value"],
-        ["Venue_Code", VENUE_CODE],
-        ["Business_Date", s.business_date],
-        ["Gross_Sales", s.gross_sales.toFixed(2)],
-        ["Comps_Total", s.comps_total.toFixed(2)],
-        ["Voids_Total", s.voids_total.toFixed(2)],
-        ["Net_Sales", s.net_sales.toFixed(2)],
-        ["Tax_Collected", s.tax_collected.toFixed(2)],
-        ["Auto_Gratuity", s.auto_grat_total.toFixed(2)],
-        ["CC_Tips", s.cc_tips_total.toFixed(2)],
-        ["Card_Tender_Direct", s.card_tender_total.toFixed(2)],
-        ["Cash_Tender_Direct", s.cash_tender_total.toFixed(2)],
-        ["Split_Tender_Total", s.split_tender_total.toFixed(2)],
-        ["House_Account_Tender", s.house_account_tender_total.toFixed(2)],
-        ["Gift_Card_Tender", s.gift_card_tender_total.toFixed(2)],
-        ["Delivery_Apps_Tender", s.delivery_apps_tender_total.toFixed(2)],
-        ["Starting_Drawer_Cash", s.starting_drawer_cash.toFixed(2)],
-        ["Expected_Cash_Due", s.expected_cash_due.toFixed(2)],
-        ["Theo_Bar_COGS", s.theo_bar_cogs.toFixed(2)],
-        ["Theo_Food_COGS", s.theo_food_cogs.toFixed(2)],
-        ["Labor_Cost_Total", s.labor_cost_total.toFixed(2)],
-        ["Prime_Cost_Pct", s.prime_cost_pct.toFixed(2) + "%"],
-        ["Open_Unclosed_Tabs", s.open_tabs_count],
-        ["No_Sale_Drawer_Pops", s.no_sale_count]
-      ];
-      triggerCsvDownload("carbon_ztape_" + s.business_date + ".csv", zRows);
-    }
-
-    async function printThermalZTape() {
-      if (!latestReportSnapshot) await refreshCarbonReports();
-      const s = latestReportSnapshot;
-      if (!s) return;
-      const root = document.getElementById("thermal-ztape-print-root");
-      const vName = (venueRecord && venueRecord.name) ? venueRecord.name : ("REHG CARBON • " + VENUE_CODE);
-      const closer = (reportsUnlockedApprover && reportsUnlockedApprover.full_name) || (currentUser && currentUser.full_name) || "Executive MOD";
-
-      const catLines = s.categories.map(function(c) {
-        return '<div class="zt-row"><span>' + escHtml(c.category) + " (" + c.units + ')</span><span>' + fmt(c.sales) + '</span></div>';
-      }).join("");
-
-      const rbDigest = (s.red_book_entries || []).map(function(rb) {
-        return '<div><strong>[' + escHtml(rb.shift_label || "MOD") + "]</strong> " +
-          escHtml([rb.weather_traffic, rb.rm_issues, rb.staff_attendance, rb.eighty_sixed_items].filter(Boolean).join(" | ")) + '</div>';
-      }).join("");
-
-      root.innerHTML =
-        '<div class="zt-center zt-bold">REHG CARBON™ POS</div>' +
-        '<div class="zt-center zt-bold">' + escHtml(vName) + '</div>' +
-        '<div class="zt-center">OFFICIAL NIGHTLY Z-TAPE</div>' +
-        '<div class="zt-center">Biz Date: ' + escHtml(s.business_date) + '</div>' +
-        '<div class="zt-center">Printed: ' + escHtml(new Date().toLocaleString()) + '</div>' +
-        '<div class="zt-center">Printed By: ' + escHtml(closer) + '</div>' +
-        '<div class="zt-divider"></div>' +
-        '<div class="zt-row"><span>Gross Sales:</span><span>' + fmt(s.gross_sales) + '</span></div>' +
-        '<div class="zt-row"><span>- Comps/Disc:</span><span>' + fmt(s.comps_total) + '</span></div>' +
-        '<div class="zt-row"><span>- Voids (Memo):</span><span>' + fmt(s.voids_total) + '</span></div>' +
-        '<div class="zt-row zt-bold"><span>NET SALES:</span><span>' + fmt(s.net_sales) + '</span></div>' +
-        '<div class="zt-row"><span>+ Sales Tax:</span><span>' + fmt(s.tax_collected) + '</span></div>' +
-        '<div class="zt-row"><span>+ Auto-Grat:</span><span>' + fmt(s.auto_grat_total) + '</span></div>' +
-        '<div class="zt-row"><span>+ CC/App Tips:</span><span>' + fmt(s.cc_tips_total) + '</span></div>' +
-        '<div class="zt-row zt-bold"><span>TOTAL SETTLED:</span><span>' + fmt(s.total_settled_receipts) + '</span></div>' +
-        '<div class="zt-divider"></div>' +
-        '<div class="zt-bold">8-TENDER RECONCILIATION</div>' +
-        '<div class="zt-row"><span>Card Direct:</span><span>' + fmt(s.card_tender_total) + '</span></div>' +
-        '<div class="zt-row"><span>Cash Direct:</span><span>' + fmt(s.cash_tender_total) + '</span></div>' +
-        '<div class="zt-row"><span>Split Tender:</span><span>' + fmt(s.split_tender_total) + '</span></div>' +
-        '<div class="zt-row"><span>House Accts:</span><span>' + fmt(s.house_account_tender_total) + '</span></div>' +
-        '<div class="zt-row"><span>Gift Cards:</span><span>' + fmt(s.gift_card_tender_total) + '</span></div>' +
-        '<div class="zt-row"><span>Delivery Apps:</span><span>' + fmt(s.delivery_apps_tender_total) + '</span></div>' +
-        '<div class="zt-row"><span>Starting Bank:</span><span>' + fmt(s.starting_drawer_cash) + '</span></div>' +
-        '<div class="zt-row zt-bold"><span>EXPECTED CASH:</span><span>' + fmt(s.expected_cash_due) + '</span></div>' +
-        '<div class="zt-divider"></div>' +
-        '<div class="zt-bold">GUARDRAILS & PRIME COST</div>' +
-        '<div class="zt-row"><span>Theo Bar COGS:</span><span>' + fmt(s.theo_bar_cogs) + " (" + s.bar_cogs_pct.toFixed(1) + '%)</span></div>' +
-        '<div class="zt-row"><span>Theo Food COGS:</span><span>' + fmt(s.theo_food_cogs) + " (" + s.food_cogs_pct.toFixed(1) + '%)</span></div>' +
-        '<div class="zt-row"><span>Shift Labor:</span><span>' + fmt(s.labor_cost_total) + " (" + s.labor_pct.toFixed(1) + '%)</span></div>' +
-        '<div class="zt-row zt-bold"><span>PRIME COST %:</span><span>' + s.prime_cost_pct.toFixed(1) + '%</span></div>' +
-        (catLines ? '<div class="zt-divider"></div><div class="zt-bold">CATEGORY PMIX</div>' + catLines : '') +
-        (rbDigest ? '<div class="zt-divider"></div><div class="zt-bold">MOD RED BOOK DIGEST</div>' + rbDigest : '') +
-        '<div class="zt-divider"></div>' +
-        '<div class="zt-row"><span>Closed / Open / No-Sale:</span><span>' + s.closed_checks_count + " / " + s.open_tabs_count + " / " + s.no_sale_count + '</span></div>' +
-        '<div class="zt-divider"></div>' +
-        '<div class="zt-center">MOD Sig: ____________________</div>' +
-        '<div class="zt-center">Powered by REHG Carbon™</div>';
-
-      window.print();
-    }
-
-    async function sealNightlyZTapeAndDispatch() {
-      const sealer = reportsUnlockedApprover || (currentUser && isUserReportsAuthorized(currentUser) ? currentUser : null);
-      if (!sealer) {
-        openReportsTabGate();
-        return;
-      }
-      await refreshCarbonReports();
-      const s = latestReportSnapshot;
-      if (!s) return;
-
-      const recipientsList = zReportEmailRecipients.slice();
-      const recDisp = recipientsList.length ? ("\n📧 Dispatching To (" + recipientsList.length + "): " + recipientsList.join(", ")) : "\n📧 Dispatching To: Configured Edge/Relay Recipients";
-      const openMsg = s.open_tabs_count > 0
-        ? "\n⚠️ WARNING: " + s.open_tabs_count + " open tab(s) (" + fmt(s.open_tabs_liability) + ") remain unclosed and will carry forward."
-        : "";
-      const ok = confirm(
-        "🔒 SEAL NIGHTLY Z-TAPE + MOD RED BOOK & DISPATCH EMAILS\n\n" +
-        "Business Date: " + s.business_date + "\n" +
-        "Net Sales: " + fmt(s.net_sales) + " | Expected Cash Due: " + fmt(s.expected_cash_due) + "\n" +
-        "Prime Cost: " + s.prime_cost_pct.toFixed(1) + "%" + recDisp + openMsg + "\n\n" +
-        "Lock this Z-Tape into public.eod_reports and dispatch simultaneously?"
-      );
-      if (!ok) return;
-
-      const btn = document.getElementById("btn-seal-nightly-ztape");
-      if (btn) btn.disabled = true;
-
-      try {
-        const notesVal = (document.getElementById("zt-close-notes") || {}).value || "";
-        const totalCogs = Number((s.theo_bar_cogs + s.theo_food_cogs).toFixed(2));
-        const blendedCogsPct = s.gross_sales > 0 ? Number(((totalCogs / s.gross_sales) * 100).toFixed(2)) : 0;
-        const netContrib = Number((s.net_sales - totalCogs - s.labor_cost_total).toFixed(2));
-
-        const eodRow = {
-          venue_id: VENUE_ID,
-          business_date: s.business_date,
-          closed_by_staff: sealer.full_name,
-          closed_by: sealer.full_name,
-          closed_by_tier: getNormalizedRole(sealer),
-          gross_sales: s.gross_sales,
-          comps_total: s.comps_total,
-          voids_total: s.voids_total,
-          net_sales: s.net_sales,
-          tax_collected: s.tax_collected,
-          cc_tips_total: s.cc_tips_total,
-          auto_grat_total: s.auto_grat_total,
-          card_tender_total: s.card_tender_total,
-          cash_tender_total: s.cash_tender_total,
-          split_tender_total: s.split_tender_total,
-          house_account_tender_total: s.house_account_tender_total,
-          gift_card_tender_total: s.gift_card_tender_total,
-          delivery_apps_tender_total: s.delivery_apps_tender_total,
-          starting_drawer_cash: s.starting_drawer_cash,
-          expected_cash_due: s.expected_cash_due,
-          theo_bar_cogs: s.theo_bar_cogs,
-          theo_food_cogs: s.theo_food_cogs,
-          labor_cost_total: s.labor_cost_total,
-          prime_cost_pct: s.prime_cost_pct,
-          open_tabs_count: s.open_tabs_count,
-          no_sale_count: s.no_sale_count,
-          recipient_emails: recipientsList,
-          red_book_snapshot: s.red_book_entries || [],
-          total_cogs: totalCogs,
-          net_margin: netContrib,
-          cogs_pct: blendedCogsPct,
-          labor_cost: s.labor_cost_total,
-          declared_tips: s.cc_tips_total,
-          voids_comps_total: Number((s.comps_total + s.voids_total).toFixed(2)),
-          closed_checks_count: s.closed_checks_count,
-          open_tabs_carried: s.open_tabs_count,
-          notes: notesVal.trim() || "Sealed via Carbon Z-Tape Command",
-          payload_json: s,
-          closed_at: new Date().toISOString()
-        };
-
-        const insertedRes = await safeInsertWithColumnFallback("eod_reports", eodRow);
-        if (insertedRes && insertedRes.error) throw insertedRes.error;
-
-        const pulsePayload = {
-          event: "NIGHTLY_ZTAPE_SEALED",
-          venue_id: VENUE_ID,
-          venue_code: VENUE_CODE,
-          eod_report_id: insertedRes && insertedRes.data ? insertedRes.data.id : null,
-          business_date: s.business_date,
-          closed_by_staff: sealer.full_name,
-          recipient_emails: recipientsList,
-          net_sales: s.net_sales,
-          expected_cash_due: s.expected_cash_due,
-          prime_cost_pct: s.prime_cost_pct,
-          open_tabs_count: s.open_tabs_count,
-          no_sale_count: s.no_sale_count,
-          hourly_breakdown: s.hourly,
-          red_book_entries: s.red_book_entries || [],
-          summary: "🔒 Z-TAPE SEALED (" + s.business_date + "): Net " + fmt(s.net_sales) + " | Cash Due " + fmt(s.expected_cash_due) + " | Prime " + s.prime_cost_pct.toFixed(1) + "% | By " + sealer.full_name
-        };
-
-        try {
-          await db.functions.invoke("pos-alert-dispatch", { body: pulsePayload });
-        } catch (fnErr) {
-          console.warn("Edge function pos-alert-dispatch note:", fnErr);
-        }
-        await dispatchWebhookIfConfigured(pulsePayload);
-  if (typeof sendCarbonReportEmail === "function") {
-    const _zRecipients = Array.isArray(recipientsList) ? recipientsList : [];
-    const _zText = [
-      "REHG CARBON NIGHTLY Z-TAPE (" + String(s.business_date || "") + ")",
-      "Closed By: " + String((sealer && sealer.full_name) || "Staff"),
-      "Gross Sales: " + fmt(s.gross_sales),
-      "Net Sales: " + fmt(s.net_sales),
-      "Tax Collected: " + fmt(s.tax_collected),
-      "Auto-Grat: " + fmt(s.auto_grat_total),
-      "CC Tips: " + fmt(s.cc_tips_total),
-      "Cash Due: " + fmt(s.expected_cash_due),
-      "Prime Cost %: " + Number(s.prime_cost_pct || 0).toFixed(1) + "%",
-      "Open Tabs: " + Number(s.open_tabs_count || 0),
-      "No Sales: " + Number(s.no_sale_count || 0),
-      notesVal.trim() ? ("Notes: " + notesVal.trim()) : ""
-    ].filter(Boolean).join("\n");
-    await sendCarbonReportEmail({
-      recipients: _zRecipients,
-      subject: "REHG Carbon Nightly Z-Tape - " + String(s.business_date || ""),
-      textBody: _zText,
-      summary: Object.assign({}, pulsePayload, eodRow)
-    });
-  }
-
-        shiftNoSaleCount = 0;
-        localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, "0");
-        updateNoSaleBadge();
-
-        if (document.getElementById("zt-close-notes")) document.getElementById("zt-close-notes").value = "";
-        await refreshCarbonReports();
-        showCarbonToast("🔒 Nightly Z-Tape + Red Book sealed & dispatched to " + (recipientsList.length || 1) + " recipient(s)!", "ok");
-      } catch (err) {
-        showCarbonToast("Z-Tape seal error: " + (err.message || err), "error");
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    }
-
+    
     // =========================================================================
     // ON-SCREEN CARBON TOUCH POP-UP KEYBOARD CONTROLLER & OS BOOTSTRAP
     // =========================================================================
@@ -5061,11 +3028,7 @@ function hydrateVenueScreenSaver() {
           training_session_id: activeTrainingSessionId,
           updated_at: new Date().toISOString()
         });
-        syncSlice1ScopeUi();
-        await confirmEnterSalesRegister(false);
-        showCarbonToast("🛠️ INSTALLER MODE (PIN 1985) active for " + VENUE_CODE, "warn");
-        return;
-      }
+
       if (cleanPin === "2424") {
         isInstallerSessionActive = false;
         activeTrainingSessionId = "";
@@ -5080,12 +3043,7 @@ function hydrateVenueScreenSaver() {
       return getNormalizedRole(currentUser).toUpperCase() === "INSTALLER" || _slice1OrigIsMgmt();
     };
 
-    const _slice1OrigIsReportsAuth = isUserReportsAuthorized;
-    isUserReportsAuthorized = function(user) {
-      if (isInstallerSessionActive) return true;
-      if (!user) return false;
-      return getNormalizedRole(user).toUpperCase() === "INSTALLER" || _slice1OrigIsReportsAuth(user);
-    };
+ 
 
     const _slice1OrigSafeInsert = safeInsertWithColumnFallback;
     safeInsertWithColumnFallback = async function(tableName, payloadObj) {
@@ -5210,12 +3168,7 @@ function hydrateVenueScreenSaver() {
         }
       }
 
-      if (confirmEl) confirmEl.value = "";
-      syncSlice1ScopeUi();
-      await initCarbonOS();
-      if (typeof loadExecutionEngines === "function") await loadExecutionEngines();
-      showCarbonToast("✅ Wipe & Reset complete for " + VENUE_CODE + (switchToLive ? " — Live Mode active!" : ""), "ok");
-    }
+ 
 
     async function executeSelectedWipeAndReset() {
       const scopes = getSelectedWipeScopes();
@@ -5518,36 +3471,7 @@ function hydrateVenueScreenSaver() {
         : '<div class="text-center text-slate-500 py-6">0 historical vault checks found.</div>';
     }
 
-    function exportChargebackVaultCsv() {
-      const rows = [["Check_Number", "Timestamp", "Tab_Name", "Staff", "Status", "Payment_Method", "Processor_Ref", "Subtotal", "Tax", "Tip", "Total_Amount"]];
-      chargebackVaultRows.forEach(function(c) {
-        rows.push([
-          c.check_number || "",
-          c.created_at || "",
-          c.tab_name || "",
-          c.staff_name || "",
-          c.status || "",
-          c.payment_method || "",
-          c.processor_ref || "",
-          Number(c.subtotal || 0).toFixed(2),
-          Number(c.tax || 0).toFixed(2),
-          Number(c.cc_tip || c.tip_amount || 0).toFixed(2),
-          Number(c.total_amount || 0).toFixed(2)
-        ]);
-      });
-      triggerCsvDownload("carbon_chargeback_vault_" + VENUE_CODE + ".csv", rows);
-    }
-
-    const _c2OrigSealZTape = sealNightlyZTapeAndDispatch;
-    sealNightlyZTapeAndDispatch = async function() {
-      const res = await _c2OrigSealZTape();
-      recentClosedChecksList = [];
-      currentTicketCheckNumber = null;
-      updateTicketCheckNumberBadge();
-      if (activeClosedChecksTab === "SHIFT") filterAndRenderClosedChecks();
-      return res;
-    };
-
+   
     
 
     // --- CHUNK 4: NA BEV, SUB-CATEGORIES, DYNAMIC LOGO, CROSS-SUITE & Z-TAPE STATUS ---
@@ -5868,14 +3792,7 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
         activeTrainingSessionId = "";
         syncSlice1ScopeUi();
       }
-      const res = await _cp2OrigVerifyPin(cleanPin);
-      if (cleanPin === "1985") {
-        mountInstallerStudioPanel();
-        syncInstallerStudioVisibility();
-        switchTab("engines");
-      }
-      return res;
-    };
+     
 
     const _cp2OrigFullLogout = fullLogoutTerminal;
     fullLogoutTerminal = function(skipConfirm) {
@@ -5916,153 +3833,10 @@ if (activeMenuSubgroup && activeMenuSubgroup !== "ALL" && itemSub !== String(act
       }
     };
 
-    const _cp2OrigLoginStaff = loginStaff;
-    loginStaff = async function(user, fastResume) {
-      await _cp2OrigLoginStaff(user, fastResume);
-      syncKdsTabVisibility();
-      mountInstallerStudioPanel();
-      syncInstallerStudioVisibility();
-      ensureModChatRealtime();
-      loadLiveModChatFeed();
-      if (String(terminalStationId || "").toUpperCase().indexOf("KDS") !== -1) {
-        switchTab("kds");
-      }
+  
     };
 
-    // 3. Lock Shift Cash-Out & Shift Report behind Manager/Owner PIN (while checking Open Checks first)
-    const _cp2OrigStaffShiftReport = runStaffShiftCheckoutReport;
-    runStaffShiftCheckoutReport = async function(bypassPinGate) {
-      if (!currentUser) return showCarbonToast("Log in first.", "warn");
-      if (await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out")) return;
-      if (!bypassPinGate && !isCurrentUserMgmt() && !isInstallerSessionActive) {
-        openExecutivePinModal(
-          "STAFF_SHIFT_CASHOUT",
-          "Shift Checkout Governance",
-          "🔒 Manager PIN Required for Shift Cash-Out",
-          "Ask a Manager, MOD, or Owner to enter their 4-digit PIN to run " + escHtml(currentUser.full_name) + "'s Shift Cash-Out."
-        );
-        return;
-      }
-      return await _cp2OrigStaffShiftReport();
-    };
-
-    triggerTerminalShiftCashOut = async function() {
-      await runStaffShiftCheckoutReport(false);
-    };
-async function printShiftCashOutThermalReport() {
-      if (!currentUser) return;
-      const sh = await fetchActiveShiftForUser(currentUser) || activeShiftRecord;
-      const sinceIso = (sh && sh.clock_in) ? sh.clock_in : computeReportDateBounds("TODAY").start.toISOString();
-      const sinceMs = new Date(sinceIso).getTime();
-      const normName = String(currentUser.full_name || "").trim().toLowerCase();
-
-      const [allOrders, allAudits] = await Promise.all([
-        fetchScopedOrFallback("orders", "created_at", false, 400),
-        fetchScopedOrFallback("governance_audits", "created_at", false, 300)
-      ]);
-
-      const closedMine = (allOrders || []).filter(function(o) {
-        if (String(o.status || "").trim().toUpperCase() !== "CLOSED") return false;
-        const tMs = o.created_at ? new Date(o.created_at).getTime() : Date.now();
-        if (!isNaN(sinceMs) && tMs < sinceMs) return false;
-        return (currentUser.id && o.staff_id === currentUser.id) || String(o.staff_name || "").trim().toLowerCase() === normName;
-      });
-
-      const shiftAudits = (allAudits || []).filter(function(a) {
-        const tMs = a.created_at ? new Date(a.created_at).getTime() : Date.now();
-        if (!isNaN(sinceMs) && tMs < sinceMs) return false;
-        const req = String(a.requested_by || a.staff_name || "").trim().toLowerCase();
-        const app = String(a.approved_by || a.approver_name || "").trim().toLowerCase();
-        return req === normName || app === normName || isCurrentUserMgmt();
-      });
-
-      let grossSales = 0, netSales = 0, taxCollected = 0, ccTipsEntered = 0, gratuityTotal = 0, serviceFeesTotal = 0;
-      let foodSales = 0, barSales = 0, bottleServiceSales = 0, hookahSales = 0;
-      let cashCollected = 0, creditCardsCollected = 0, guestCount = 0;
-
-      closedMine.forEach(function(o) {
-        const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
-        const lineGross = items.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
-        const ordGross = Number(o.gross_subtotal || lineGross || o.subtotal || o.total_retail || 0);
-        const ordNet = Number(o.subtotal || o.total_retail || Math.max(0, ordGross - Number(o.discount_amount || 0)));
-        const ordTax = Number(o.tax || o.tax_amount || 0);
-        const ordTip = Number(o.cc_tip || o.tip_amount || 0);
-        const ordGrat = Number(o.auto_grat || 0);
-        const ordFee = Number(o.service_fee || 0);
-        const ordGuests = Number(o.guest_count_stated || o.guest_count || 1) || 1;
-
-        grossSales += ordGross;
-        netSales += ordNet;
-        taxCollected += ordTax;
-        ccTipsEntered += ordTip;
-        gratuityTotal += ordGrat;
-        serviceFeesTotal += ordFee;
-        guestCount += ordGuests;
-
-        items.forEach(function(it) {
-          const amt = Number(it.price || 0) * Number(it.qty || 1);
-          const catU = String(it.category || "").toUpperCase();
-          const nameU = String(it.name || "").toUpperCase();
-          if (catU.indexOf("HOOKAH") !== -1 || nameU.indexOf("HOOKAH") !== -1) {
-            hookahSales += amt;
-          } else if (catU.indexOf("VIP") !== -1 || nameU.indexOf("BOTTLE") !== -1) {
-            bottleServiceSales += amt;
-            barSales += amt;
-          } else if (isFoodMenuItem(it)) {
-            foodSales += amt;
-          } else {
-            barSales += amt;
-          }
-        });
-
-        const pm = String(o.payment_method || "CARD").toUpperCase();
-        const totPaid = Number(o.total_amount || (ordNet + ordTax + ordGrat + ordFee));
-        if (pm === "CASH") {
-          cashCollected += totPaid;
-        } else if (pm === "SPLIT" && Array.isArray(o.split_payments)) {
-          o.split_payments.forEach(function(sp) {
-            if (String(sp.tender || "").toUpperCase() === "CASH") cashCollected += Number(sp.amount || 0);
-            else creditCardsCollected += Number(sp.amount || 0);
-          });
-        } else if (pm === "CARD" || pm === "CREDIT" || pm === "DEBIT") {
-          creditCardsCollected += totPaid;
-        }
-      });
-
-      let paidOuts = 0, paidIns = 0, compsTotal = 0, voidsTotal = 0, noSalesCount = 0;
-      shiftAudits.forEach(function(a) {
-        const act = String(a.action_type || a.audit_type || "").toUpperCase();
-        const amt = Math.abs(Number(a.amount_affected || a.amount || 0));
-        if (act === "CASH_PAID_OUT") paidOuts += amt;
-        else if (act === "CASH_PAID_IN") paidIns += amt;
-        else if (act === "COMP_DISC") compsTotal += amt;
-        else if (act === "VOID_TICKET" || act === "VOID_ITEM") voidsTotal += amt;
-        else if (act === "NO_SALE") noSalesCount += 1;
-      });
-      if (noSalesCount === 0 && shiftNoSaleCount > 0) noSalesCount = shiftNoSaleCount;
-
-      const totalRevenue = Number((netSales + taxCollected + gratuityTotal + serviceFeesTotal + paidIns).toFixed(2));
-      const cashDueToHouse = Number((cashCollected + paidIns - paidOuts).toFixed(2));
-
-  const _matrixCfg = getCarbonReportMatrixConfig();
-  const _customCatTotals = {};
-  (_matrixCfg.customCategories || []).forEach(function(c) {
-    if (c && c.enabled !== false) _customCatTotals[c.id] = 0;
-  });
-  if (Array.isArray(closedMine) && (_matrixCfg.customCategories || []).length) {
-    closedMine.forEach(function(o) {
-      const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
-      items.forEach(function(it) {
-        const amt = Number(it.price || 0) * Number(it.qty || 1);
-        const hay = (String(it.category || "") + " " + String(it.name || "")).toUpperCase();
-        (_matrixCfg.customCategories || []).forEach(function(c) {
-          if (c && c.enabled !== false && c.matchToken && hay.indexOf(String(c.matchToken).toUpperCase()) !== -1) {
-            _customCatTotals[c.id] = (_customCatTotals[c.id] || 0) + amt;
-          }
-        });
-      });
-    });
-  }
+   
   const _metricMap = {
     total_revenue: totalRevenue,
     gross_sales: grossSales,
@@ -6189,16 +3963,7 @@ async function printShiftCashOutThermalReport() {
   window.print();
     }
 
-    const _step10OrigShiftReport = runStaffShiftCheckoutReport;
-    runStaffShiftCheckoutReport = async function(bypassPinGate) {
-      const res = await _step10OrigShiftReport(bypassPinGate);
-      if (currentUser && !(await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out"))) {
-        if (bypassPinGate || isCurrentUserMgmt() || isInstallerSessionActive) {
-          await printShiftCashOutThermalReport();
-        }
-      }
-      return res;
-    };
+ 
     const _cp2OrigConfirmGate = confirmReportsPinGate;
     confirmReportsPinGate = function() {
       const target = pendingExecGateTarget;
@@ -6211,20 +3976,7 @@ async function printShiftCashOutThermalReport() {
           document.getElementById("reports-gate-pin-error").classList.remove("hidden");
           return showCarbonToast("🔒 Manager, Owner, or Installer PIN required.", "error");
         }
-        closeReportsPinGateModal();
-        if (target === "STAFF_SHIFT_CASHOUT") {
-          runStaffShiftCheckoutReport(true);
-        } else if (target === "CHANGE_STATION" && pendingStationTargetVal) {
-          _cp2OrigSetStation(pendingStationTargetVal);
-          const sel = document.getElementById("terminal-station-select");
-          if (sel) sel.value = pendingStationTargetVal;
-          syncKdsTabVisibility();
-          pendingStationTargetVal = "";
-        }
-        return;
-      }
-      _cp2OrigConfirmGate();
-    };
+   
 
     // 4. Unified Sub-Groups (Apps, Desserts, Custom) + NA_BEV + "+ Add Menu Button" + Ring-Time App Sync
     function getUnifiedSubgroupListForCat(catVal) {
@@ -6348,49 +4100,8 @@ async function printShiftCashOutThermalReport() {
       return res;
     };
 
-    const _c4OrigCreateItem = createMenuItem;
-    createMenuItem = async function() {
-      const addedName = String((document.getElementById("add-item-name") || {}).value || "").trim().toLowerCase();
-      const catVal = String((document.getElementById("add-item-cat") || {}).value || "").trim().toUpperCase();
-      const subVal = String((document.getElementById("add-item-subcat") || {}).value || "").trim().toUpperCase();
-      const res = await _c4OrigCreateItem();
-      if (addedName) {
-        const match = menuItems.slice().reverse().find(function(m) { return String(m.name || "").trim().toLowerCase() === addedName; });
-        if (match && match.id) {
-          const patch = { subcategory: subVal || catVal, subgroup_name: subVal || catVal };
-          if (catVal === "NA_BEV") { patch.category = "NA_BEV"; patch.pour_oz = 0; patch.department = "BAR"; }
-          await safeUpdateWithColumnFallback("menu_items", "id", match.id, patch);
-          await rehydrateMenuAndModifiersLive();
-        }
-      }
-      return res;
-    };
+ 
 
-    const _c4OrigOpenEditItem = openEditMenuItemModal;
-    openEditMenuItemModal = function(itemId) {
-      _c4OrigOpenEditItem(itemId);
-      const item = menuItems.find(function(m) { return String(m.id) === String(itemId); });
-      if (!item) return;
-      const catSel = document.getElementById("modal-edit-cat");
-      const rawCat = String(item.category || "").toUpperCase();
-      if (catSel && (rawCat === "NA_BEV" || rawCat === "KITCHEN")) catSel.value = rawCat;
-      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat", String(item.subcategory || item.subgroup_name || "").toUpperCase());
-    };
-
-    const _c4OrigCommitEditItem = commitFullMenuItemEdit;
-    commitFullMenuItemEdit = async function() {
-      const itemId = (document.getElementById("modal-edit-id") || {}).value;
-      const catVal = String((document.getElementById("modal-edit-cat") || {}).value || "").trim().toUpperCase();
-      const subVal = String((document.getElementById("modal-edit-subcat") || {}).value || "").trim().toUpperCase();
-      const res = await _c4OrigCommitEditItem();
-      if (itemId) {
-        const patch = { subcategory: subVal || catVal, subgroup_name: subVal || catVal };
-        if (catVal === "NA_BEV") { patch.category = "NA_BEV"; patch.pour_oz = 0; patch.department = "BAR"; }
-        await safeUpdateWithColumnFallback("menu_items", "id", itemId, patch);
-        await rehydrateMenuAndModifiersLive();
-      }
-      return res;
-    };
 
     // 5. EOD Closed-Check Purge Filter & Scheduled Timer
     const _cp2OrigLoadOpenTabs = loadOpenTabs;
@@ -6611,8 +4322,7 @@ async function printShiftCashOutThermalReport() {
             });
          
 
-      const staffOpts = staffList.filter(function(s) { return s.is_active !== false && isSalesRingAuthorized(s); })
-        .map(function(s) { return '<option value="' + s.id + '">' + escHtml(s.full_name) + '</option>'; }).join("");
+    
 
       const zones2dHtml = activeSections.map(function(sec, zIdx) {
         const isBarZone = zIdx === 0 || String(sec.zone || "").toUpperCase().indexOf("BAR") !== -1;
@@ -6662,67 +4372,7 @@ async function printShiftCashOutThermalReport() {
       if (wipePanel) wipePanel.classList.toggle("hidden", !canSeeInstaller);
     }
 
-    async function mountInstallerStudioPanel() {
-      const enginesView = document.getElementById("view-engines");
-      const wipePanel = document.getElementById("slice1-wipe-cutover-panel");
-      if (!enginesView || !wipePanel || document.getElementById("carbon-installer-studio-card")) return;
-
-      const card = document.createElement("div");
-      card.id = "carbon-installer-studio-card";
-      card.className = "hidden titanium-panel rounded-2xl p-6 border-2 border-emerald-500/60 space-y-5";
-      card.innerHTML =
-        '<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">' +
-          '<div>' +
-            '<span class="px-2.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-[10px] font-black uppercase">🛠️ REHG Installer Studio (PIN 1985)</span>' +
-            '<h3 class="text-xl font-black text-white mt-1">Venue Profile Builder, Brand Logo, EOD Purge & Upgrade Entitlements</h3>' +
-            '<p class="text-xs text-slate-400">Multi-tenant provisioning — zero hardcoded venue skins. Hidden from floor staff & managers.</p>' +
-          '</div>' +
-          '<button type="button" onclick="saveInstallerVenueStudio()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase shadow-lg">💾 Save Full Venue Setup</button>' +
-        '</div>' +
-        '<div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs bg-slate-950 border border-slate-800 rounded-xl p-3.5">' +
-          '<div><label class="block text-[10px] font-bold uppercase text-sky-400 mb-1">Switch Existing Venue</label><select id="inst-venue-picker" onchange="switchInstallerVenueSelect(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold"></select></div>' +
-          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">New Client Slug (e.g. ELEVEN11_ATL)</label><input id="inst-new-slug" type="text" placeholder="VENUE_SLUG" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-mono uppercase font-bold" /></div>' +
-          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">New Client Display Name</label><input id="inst-new-name" type="text" placeholder="Client Lounge Name" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /></div>' +
-          '<div class="flex items-end"><button type="button" onclick="createAndSwitchClientVenue()" class="w-full py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-black uppercase">➕ Create & Switch Venue</button></div>' +
-        '</div>' +
-        '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">' +
-          '<div><label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Active Venue Display Name</label><input id="inst-venue-name" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /></div>' +
-          '<div><label class="block text-[10px] font-bold uppercase text-rose-400 mb-1">Daily Closed-Check Purge Time</label><div class="flex gap-1.5"><input id="inst-purge-time" type="time" value="05:00" class="no-touch-kb flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold" /><button type="button" onclick="runScheduledVenueEodPurge(true)" class="px-2.5 py-2 rounded-lg bg-rose-500/20 border border-rose-500/50 text-rose-300 font-black">🧹 Purge Now</button></div></div>' +
-          '<div><label class="block text-[10px] font-bold uppercase text-emerald-400 mb-1">Guardrails: Bar % / Food %</label><div class="grid grid-cols-2 gap-1.5"><input id="inst-bar-target" type="number" step="0.5" value="14" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /><input id="inst-food-target" type="number" step="0.5" value="22" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-white font-bold" /></div></div>' +
-          '<div><label class="block text-[10px] font-bold uppercase text-sky-400 mb-1">Bind This Screen Station</label><select id="inst-station-bind" onchange="setTerminalStationId(this.value);document.getElementById(\'terminal-station-select\').value=this.value;" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold"><option value="MAIN_BAR_WELL_1">Main Bar Well #1</option><option value="MAIN_BAR_WELL_2">Main Bar Well #2</option><option value="SERVICE_VIP_WELL">Service & VIP Well</option><option value="FLOOR_POS_1">Floor Dining POS #1</option><option value="PATIO_BAR">Patio Express Bar</option><option value="KITCHEN_KDS_DISPLAY">🍳 Kitchen KDS Screen (BOH)</option><option value="SERVICE_BAR_KDS_DISPLAY">🍸 Service Bar KDS Screen</option></select></div>' +
-        '</div>' +
-        '<div class="space-y-2 text-xs">' +
-          '<div class="text-[10px] font-black uppercase tracking-wider rehg-gold">Paid Upgrade & Cartridge Entitlements (`public.venue_entitlements`)</div>' +
-          '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">' +
-            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-bar" class="w-4 h-4 accent-amber-400" /><span class="font-bold text-amber-300">🟡 Carbon Bar</span></label>' +
-            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-kitchen" class="w-4 h-4 accent-emerald-400" /><span class="font-bold text-emerald-300">🟢 Carbon Kitchen</span></label>' +
-            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-loss" class="w-4 h-4 accent-rose-400" /><span class="font-bold text-rose-300">🔴 Carbon Loss</span></label>' +
-            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-feeder" class="w-4 h-4 accent-sky-400" /><span class="font-bold text-sky-300">🔵 Feeder + 2D Map</span></label>' +
-            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-portal" class="w-4 h-4 accent-yellow-400" /><span class="font-bold rehg-gold">👑 Sovereign Portal</span></label>' +
-            '<label class="flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5 cursor-pointer"><input type="checkbox" id="inst-ent-push" class="w-4 h-4 accent-teal-400" /><span class="font-bold text-teal-300">📱 Shift Push</span></label>' +
-          '</div>' +
-        '</div>' +
-        '</div>' +
-        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-950 border border-amber-500/30 rounded-xl p-3">' +
-          '<label class="flex items-center justify-between gap-2 cursor-pointer font-bold text-rose-300">' +
-            '<span>🔓 Staff Access: No Sale / Drawer</span>' +
-            '<input type="checkbox" id="inst-lock-nosale" checked class="w-4 h-4 accent-emerald-400" />' +
-          '</label>' +
-          '<label class="flex items-center justify-between gap-2 cursor-pointer font-bold text-purple-300">' +
-            '<span>✂️ Staff Access: Split Check</span>' +
-            '<input type="checkbox" id="inst-lock-splitcheck" checked class="w-4 h-4 accent-emerald-400" />' +
-          '</label>' +
-        '</div>' +
-        '<div class="space-y-1.5 text-xs">' +
-        '<div class="space-y-1.5 text-xs">' +
-          '<label class="block text-[10px] font-black uppercase text-emerald-400">🗺️ Venue Floor-Plan Zones & VIP Booths (One Zone per Line: `Zone Title | Seat 1, Seat 2, VIP Booth 1`)</label>' +
-          '<textarea id="inst-floor-lines" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white font-mono text-[11px]"></textarea>' +
-        '</div>';
-
-      enginesView.insertBefore(card, wipePanel);
-      await hydrateInstallerStudioFields();
-      syncInstallerStudioVisibility();
-    }
+  
 
     async function hydrateInstallerStudioFields() {
       const picker = document.getElementById("inst-venue-picker");
@@ -6879,14 +4529,7 @@ async function printShiftCashOutThermalReport() {
         mobile_push_enabled: Boolean((document.getElementById("inst-ent-push") || {}).checked),
         ingestion_source: "CARBON_POS_LIVE"
       };
-      const { error: entErr } = await db.from("venue_entitlements").upsert(entPayload, { onConflict: "venue_id" });
-      if (entErr) await safeUpdateWithColumnFallback("venue_entitlements", "venue_id", VENUE_ID, entPayload);
-      venueEntitlements = Object.assign({}, venueEntitlements, entPayload);
-
-      upgradeCommModalsToInternalHub();
-      if (currentActiveView === "engines") await loadExecutionEngines();
-      showCarbonToast("✅ Venue Profile, Logo, Purge Time, Floor Plan & Entitlements saved!", "ok");
-    }
+     
 
     // 9. Z-REPORT GAS/WEBHOOK CORS-SAFE DISPATCH + INSTANT EMAIL CLIENT FALLBACK
     dispatchWebhookIfConfigured = async function(payloadObj) {
@@ -6982,68 +4625,9 @@ async function printShiftCashOutThermalReport() {
       syncCrossSuiteAndStripeAnchors();
     };
 
-    const _c4OrigSealZTape = sealNightlyZTapeAndDispatch;
-    sealNightlyZTapeAndDispatch = async function() {
-      const recipients = Array.isArray(zReportEmailRecipients) ? zReportEmailRecipients.slice() : [];
-      const toSealIds = (recentClosedChecksList || []).map(function(o) { return o.id; }).filter(Boolean);
-      const res = await _c4OrigSealZTape();
+    
 
-      const latestEod = await fetchScopedOrFallback("eod_reports", "closed_at", false, 1);
-      const justSealed = latestEod && latestEod[0] && latestEod[0].closed_at && (Date.now() - new Date(latestEod[0].closed_at).getTime() < 25000);
-      if (justSealed) {
-        for (const oid of toSealIds) {
-          await safeUpdateWithColumnFallback("orders", "id", oid, { ztape_sealed: true });
-        }
-        await loadOpenTabs();
-        let edgeDelivered = false;
-        try {
-          const fnRes = await db.functions.invoke("pos-alert-dispatch", {
-            body: {
-              event: "NIGHTLY_ZTAPE_SEALED",
-              venue_id: VENUE_ID,
-              venue_code: VENUE_CODE,
-              recipient_emails: recipients,
-              snapshot: latestReportSnapshot
-            }
-          });
-          if (fnRes && !fnRes.error) edgeDelivered = true;
-        } catch (_) {}
-
-        const hasRelay = Boolean(venueAlertSettings && (venueAlertSettings.gas_relay_url || venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url));
-        if (!hasRelay && !edgeDelivered && recipients.length && latestReportSnapshot) {
-          openFormattedZTapeMailtoFallback(latestReportSnapshot, recipients);
-        }
-      }
-      return res;
-    };
-
-    const _cp2OrigInitOS = initCarbonOS;
-    initCarbonOS = async function() {
-      const emailInp = document.getElementById("alert-emails");
-      if (emailInp) emailInp.placeholder = "Z-Report Emails (e.g. Mricks@rehgexec.com, gm@venue.com)";
-      await _cp2OrigInitOS();
-      await loadVipReservationsLive();
-      upgradeCommModalsToInternalHub();
-      await mountInstallerStudioPanel();
-      applyDynamicVenueLogo();
-      syncSlice1ScopeUi();
-      syncSubCatOptionsForForm("add-item-cat", "add-item-subcat");
-      syncSubCatOptionsForForm("modal-edit-cat", "modal-edit-subcat");
-      syncCrossSuiteAndStripeAnchors();
-    };
-
-    ensureModChatRealtime();
-    scrubLegacySampleUiHooks();
-    initCarbonOS();
-    function getCloseoutEmailRecipients() {
-      const inp = document.getElementById("zreport-auto-emails");
-      const rawFromInput = inp ? String(inp.value || "").trim() : "";
-      const saved = rawFromInput || localStorage.getItem("carbon_zreport_emails_" + VENUE_CODE) || (venueRecord && venueRecord.zreport_emails) || "";
-      return String(saved)
-        .split(/[,\s;]+/)
-        .map(function(e) { return e.trim(); })
-        .filter(function(e) { return e.indexOf("@") !== -1; });
-    }
+  
 
     async function saveCloseoutEmailRecipients(rawVal) {
       const cleaned = String(rawVal || "")
@@ -7198,14 +4782,7 @@ async function printShiftCashOutThermalReport() {
       }
     }
 
-    if (typeof runNightlyEodCloseout === "function") {
-      const _step11OrigEod = runNightlyEodCloseout;
-      runNightlyEodCloseout = async function() {
-        const res = await _step11OrigEod();
-        await autoSendZReportOnCloseout();
-        return res;
-      };
-    }
+
 
     (function hydrateSavedZReportEmailField() {
       const inp = document.getElementById("zreport-auto-emails");
