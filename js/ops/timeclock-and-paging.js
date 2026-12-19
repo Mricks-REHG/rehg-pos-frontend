@@ -832,3 +832,117 @@ async function printShiftCashOutThermalReport() {
       }
       _cp2OrigConfirmGate();
     };
+ <button onclick="confirmReportsPinGate()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wide">✓ Verify Executive PIN</button>
+    </div>
+ const _c2OrigConfirmExecGate = confirmReportsPinGate;
+    confirmReportsPinGate = function() {
+      const wasVault = pendingExecGateTarget === "CHARGEBACK_VAULT";
+      _c2OrigConfirmExecGate();
+      if (wasVault && reportsUnlockedApprover) {
+        document.getElementById("closed-checks-modal").classList.remove("hidden");
+        switchClosedChecksVaultTab("VAULT");
+      }
+    };
+
+    // 6. FULL INTERNAL COMM HUB + MOBILE SHIFT PUSH — LOCKED AS PAID UPGRADE BY DEFAULT
+    function isCommHubUnlocked() {
+      const e = venueEntitlements || {};
+      if (e.comm_hub_enabled === true || e.mobile_push_enabled === true) return true;
+      if (venueRecord && venueRecord.comm_hub_enabled === true) return true;
+      return localStorage.getItem("carbon_comm_hub_" + VENUE_CODE) === "1";
+    }
+
+    function promptCommHubUpgradeGate() {
+      if (isInstallerSessionActive) {
+        switchTab("engines");
+        return showCarbonToast("🛠️ Check '💬 Comm Hub + Push' in Installer Studio and click Save to enable.", "warn");
+      }
+         function maybeFireMobileShiftPushNotification(titleTxt, bodyTxt) {
+      if (!isCommHubUnlocked() || !currentUser || !activeShiftRecord) return;
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification(titleTxt, { body: bodyTxt }); } catch (_) {}
+      }
+    }
+
+    async function enableClockedInDevicePush() {
+      if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
+      if (!("Notification" in window)) {
+        return showCarbonToast("Browser notifications not supported on this device.", "warn");
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        showCarbonToast("📱 Shift Push paired! Alerts buzz while clocked in & auto-mute at clock-out.", "ok");
+      } else {
+        showCarbonToast("Notification permission declined on device.", "warn");
+      }
+    }
+       function syncCommHubHeaderButtons() {
+      const unlocked = isCommHubUnlocked();
+      const modBtn = document.getElementById("page-mod-btn");
+      const bbBtn = document.getElementById("page-barback-btn");
+      if (modBtn) {
+        modBtn.textContent = unlocked ? "💬 Shift Comm Hub" : "🔒 Shift Comm Hub";
+        modBtn.className = (modBtn.classList.contains("hidden") ? "hidden " : "") +
+          (unlocked
+            ? "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition"
+            : "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-slate-400 border border-slate-700 hover:border-amber-500/40 transition");
+      }
+      if (bbBtn) {
+        bbBtn.textContent = unlocked ? "🧊 Barback / Supplies" : "🔒 Barback Hub";
+        bbBtn.className = (bbBtn.classList.contains("hidden") ? "hidden " : "") +
+          (unlocked
+            ? "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-300 border border-sky-500/40 hover:bg-sky-500/25 transition"
+            : "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-slate-400 border border-slate-700 hover:border-sky-500/40 transition");
+      }
+      const instChk = document.getElementById("inst-ent-push");
+      if (instChk && instChk.nextElementSibling) {
+        instChk.nextElementSibling.textContent = "💬 Comm Hub + Push";
+      }
+    }
+      
+    function upgradeCommModalsToInternalHub() {
+      const instChk = document.getElementById("inst-ent-push");
+      if (instChk) {
+        const isChecked = Boolean(instChk.checked);
+        venueEntitlements.mobile_push_enabled = isChecked;
+        venueEntitlements.comm_hub_enabled = isChecked;
+        localStorage.setItem("carbon_comm_hub_" + VENUE_CODE, isChecked ? "1" : "0");
+        safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { comm_hub_enabled: isChecked });
+      } else if (isCommHubUnlocked()) {
+        venueEntitlements.mobile_push_enabled = true;
+        venueEntitlements.comm_hub_enabled = true;
+      }
+          function playInternalHubChime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+   const smsLink = document.getElementById("page-mod-native-sms-link");
+      if (smsLink) {
+        const pushBtn = document.createElement("button");
+        pushBtn.type = "button";
+        pushBtn.id = "internal-hub-push-pair-btn";
+        pushBtn.onclick = enableClockedInDevicePush;
+        pushBtn.className = "w-full py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-black text-xs uppercase";
+        pushBtn.textContent = "📱 Pair Shift Push (Auto-Mutes Off Shift)";
+        smsLink.replaceWith(pushBtn);
+      }
+      const modTitle = document.querySelector("#page-mod-modal h3");
+      if (modTitle) modTitle.textContent = "💬 Internal Shift Comm Hub (MOD & Logged-In Team)";
+      const modSub = document.querySelector("#page-mod-modal p");
+      if (modSub) modSub.textContent = "100% internal in-app Realtime messaging across clocked-in terminals (zero external SMS)";
+      const bbSub = document.querySelector("#page-barback-modal p");
+      if (bbSub) bbSub.textContent = "Routes internally to clocked-in Barback & MOD screens with Well ID";
+      syncCommHubHeaderButtons();
+    }   
