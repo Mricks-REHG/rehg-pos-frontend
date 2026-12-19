@@ -643,3 +643,192 @@ openModPageModal = async function() {
       </div>
     </div>
   </div>
+  const badge = document.getElementById("ui-mode-badge");
+      await loadTimeclockAndAudits();
+  if (typeof loadTimeclockAndAudits === "function") {
+    await loadTimeclockAndAudits();
+  }
+   const autoClaimedTipTotal = ccTipVal + (activePaymentMethod !== "CASH" ? totals.autoGrat : 0);
+      if (autoClaimedTipTotal > 0 && currentUser && activeShiftRecord && activeShiftRecord.id && activeShiftRecord.id !== "OWNER-AUTO") {
+        const updatedCc = Number(activeShiftRecord.cc_tips || 0) + autoClaimedTipTotal;
+        await safeUpdateWithColumnFallback("timeclock_shifts", "id", activeShiftRecord.id, { cc_tips: updatedCc });
+        activeShiftRecord.cc_tips = updatedCc;
+        updateShiftBadge();
+      }
+      updateShiftBadge();
+  function updateShiftBadge() {
+      const badge = document.getElementById("active-shift-badge");
+      const timerLabel = document.getElementById("shift-timer-label");
+      const ccBox = document.getElementById("declare-cc-tips");
+      if (!badge) return;
+      if (activeShiftRecord) {
+        const started = activeShiftRecord.clock_in ? new Date(activeShiftRecord.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "LIVE";
+        badge.textContent = "● Clocked In (" + started + ")";
+        badge.className = "px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-xs font-black text-emerald-300";
+        if (timerLabel) timerLabel.textContent = "Active shift started at " + started + " @ " + fmt(activeShiftRecord.hourly_rate) + "/hr.";
+        if (ccBox) ccBox.value = Number(activeShiftRecord.cc_tips || 0).toFixed(2);
+      } else {
+        badge.textContent = "Status: Off Shift";
+        badge.className = "px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300";
+        if (timerLabel) timerLabel.textContent = "Tap below to start your paid shift on this terminal.";
+        if (ccBox) ccBox.value = "0.00";
+      }
+    }
+ // 3. Lock Shift Cash-Out & Shift Report behind Manager/Owner PIN (while checking Open Checks first)
+    const _cp2OrigStaffShiftReport = runStaffShiftCheckoutReport;
+    runStaffShiftCheckoutReport = async function(bypassPinGate) {
+      if (!currentUser) return showCarbonToast("Log in first.", "warn");
+      if (await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out")) return;
+      if (!bypassPinGate && !isCurrentUserMgmt() && !isInstallerSessionActive) {
+        openExecutivePinModal(
+          "STAFF_SHIFT_CASHOUT",
+          "Shift Checkout Governance",
+          "🔒 Manager PIN Required for Shift Cash-Out",
+          "Ask a Manager, MOD, or Owner to enter their 4-digit PIN to run " + escHtml(currentUser.full_name) + "'s Shift Cash-Out."
+        );
+        return;
+      }
+      return await _cp2OrigStaffShiftReport();
+    };
+
+    triggerTerminalShiftCashOut = async function() {
+      await runStaffShiftCheckoutReport(false);
+    };
+async function printShiftCashOutThermalReport() {
+      if (!currentUser) return;
+      const sh = await fetchActiveShiftForUser(currentUser) || activeShiftRecord;
+      const sinceIso = (sh && sh.clock_in) ? sh.clock_in : computeReportDateBounds("TODAY").start.toISOString();
+      const sinceMs = new Date(sinceIso).getTime();
+      const normName = String(currentUser.full_name || "").trim().toLowerCase();
+
+      const [allOrders, allAudits] = await Promise.all([
+        fetchScopedOrFallback("orders", "created_at", false, 400),
+        fetchScopedOrFallback("governance_audits", "created_at", false, 300)
+      ]);
+
+      const closedMine = (allOrders || []).filter(function(o) {
+        if (String(o.status || "").trim().toUpperCase() !== "CLOSED") return false;
+        const tMs = o.created_at ? new Date(o.created_at).getTime() : Date.now();
+        if (!isNaN(sinceMs) && tMs < sinceMs) return false;
+        return (currentUser.id && o.staff_id === currentUser.id) || String(o.staff_name || "").trim().toLowerCase() === normName;
+      });
+
+      const shiftAudits = (allAudits || []).filter(function(a) {
+        const tMs = a.created_at ? new Date(a.created_at).getTime() : Date.now();
+        if (!isNaN(sinceMs) && tMs < sinceMs) return false;
+        const req = String(a.requested_by || a.staff_name || "").trim().toLowerCase();
+        const app = String(a.approved_by || a.approver_name || "").trim().toLowerCase();
+        return req === normName || app === normName || isCurrentUserMgmt();
+      });
+
+      let grossSales = 0, netSales = 0, taxCollected = 0, ccTipsEntered = 0, gratuityTotal = 0, serviceFeesTotal = 0;
+      let foodSales = 0, barSales = 0, bottleServiceSales = 0, hookahSales = 0;
+      let cashCollected = 0, creditCardsCollected = 0, guestCount = 0;
+
+      closedMine.forEach(function(o) {
+        const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
+        const lineGross = items.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
+        const ordGross = Number(o.gross_subtotal || lineGross || o.subtotal || o.total_retail || 0);
+        const ordNet = Number(o.subtotal || o.total_retail || Math.max(0, ordGross - Number(o.discount_amount || 0)));
+        const ordTax = Number(o.tax || o.tax_amount || 0);
+        const ordTip = Number(o.cc_tip || o.tip_amount || 0);
+        const ordGrat = Number(o.auto_grat || 0);
+        const ordFee = Number(o.service_fee || 0);
+        const ordGuests = Number(o.guest_count_stated || o.guest_count || 1) || 1;
+
+        grossSales += ordGross;
+        netSales += ordNet;
+        taxCollected += ordTax;
+        ccTipsEntered += ordTip;
+        gratuityTotal += ordGrat;
+        serviceFeesTotal += ordFee;
+        guestCount += ordGuests;
+
+        items.forEach(function(it) {
+          const amt = Number(it.price || 0) * Number(it.qty || 1);
+          const catU = String(it.category || "").toUpperCase();
+          const nameU = String(it.name || "").toUpperCase();
+          if (catU.indexOf("HOOKAH") !== -1 || nameU.indexOf("HOOKAH") !== -1) {
+            hookahSales += amt;
+          } else if (catU.indexOf("VIP") !== -1 || nameU.indexOf("BOTTLE") !== -1) {
+            bottleServiceSales += amt;
+            barSales += amt;
+          } else if (isFoodMenuItem(it)) {
+            foodSales += amt;
+          } else {
+            barSales += amt;
+          }
+        });
+
+        const pm = String(o.payment_method || "CARD").toUpperCase();
+        const totPaid = Number(o.total_amount || (ordNet + ordTax + ordGrat + ordFee));
+        if (pm === "CASH") {
+          cashCollected += totPaid;
+        } else if (pm === "SPLIT" && Array.isArray(o.split_payments)) {
+          o.split_payments.forEach(function(sp) {
+            if (String(sp.tender || "").toUpperCase() === "CASH") cashCollected += Number(sp.amount || 0);
+            else creditCardsCollected += Number(sp.amount || 0);
+          });
+        } else if (pm === "CARD" || pm === "CREDIT" || pm === "DEBIT") {
+          creditCardsCollected += totPaid;
+        }
+      });
+
+      let paidOuts = 0, paidIns = 0, compsTotal = 0, voidsTotal = 0, noSalesCount = 0;
+      shiftAudits.forEach(function(a) {
+        const act = String(a.action_type || a.audit_type || "").toUpperCase();
+        const amt = Math.abs(Number(a.amount_affected || a.amount || 0));
+        if (act === "CASH_PAID_OUT") paidOuts += amt;
+        else if (act === "CASH_PAID_IN") paidIns += amt;
+        else if (act === "COMP_DISC") compsTotal += amt;
+        else if (act === "VOID_TICKET" || act === "VOID_ITEM") voidsTotal += amt;
+        else if (act === "NO_SALE") noSalesCount += 1;
+      });
+      if (noSalesCount === 0 && shiftNoSaleCount > 0) noSalesCount = shiftNoSaleCount;
+
+      const totalRevenue = Number((netSales + taxCollected + gratuityTotal + serviceFeesTotal + paidIns).toFixed(2));
+      const cashDueToHouse = Number((cashCollected + paidIns - paidOuts).toFixed(2));
+
+  const _matrixCfg = getCarbonReportMatrixConfig();
+  const _customCatTotals = {};
+  (_matrixCfg.customCategories || []).forEach(function(c) {
+    if (c && c.enabled !== false) _customCatTotals[c.id] = 0;
+  });
+  if (Array.isArray(closedMine) && (_matrixCfg.customCategories || []).length) {
+    closedMine.forEach(function(o) {
+      const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
+      items.forEach(function(it) {
+        const amt = Number(it.price || 0) * Number(it.qty || 1);
+        const hay = (String(it.category || "") + " " + String(it.name || "")).toUpperCase();
+        (_matrixCfg.customCategories || []).forEach(function(c) {
+          if (c && c.enabled !== false && c.matchToken && hay.indexOf(String(c.matchToken).toUpperCase()) !== -1) {
+            _customCatTotals[c.id] = (_customCatTotals[c.id] || 0) + amt;
+          }
+        });
+      });
+    });
+  }
+     const _step10OrigShiftReport = runStaffShiftCheckoutReport;
+    runStaffShiftCheckoutReport = async function(bypassPinGate) {
+      const res = await _step10OrigShiftReport(bypassPinGate);
+      if (currentUser && !(await checkStaffOpenChecksBlocker(currentUser, "Running Shift Cash-Out"))) {
+        if (bypassPinGate || isCurrentUserMgmt() || isInstallerSessionActive) {
+          await printShiftCashOutThermalReport();
+        }
+      }
+      return res;
+    };
+       closeReportsPinGateModal();
+        if (target === "STAFF_SHIFT_CASHOUT") {
+          runStaffShiftCheckoutReport(true);
+        } else if (target === "CHANGE_STATION" && pendingStationTargetVal) {
+          _cp2OrigSetStation(pendingStationTargetVal);
+          const sel = document.getElementById("terminal-station-select");
+          if (sel) sel.value = pendingStationTargetVal;
+          syncKdsTabVisibility();
+          pendingStationTargetVal = "";
+        }
+        return;
+      }
+      _cp2OrigConfirmGate();
+    };
