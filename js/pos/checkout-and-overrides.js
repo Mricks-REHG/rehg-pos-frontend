@@ -1486,3 +1486,19 @@ async function confirmManagerOverride(isBio) {
   if (typeof loadTimeclockAndAudits === "function") await loadTimeclockAndAudits();
   showCarbonToast("🛡️ Override approved & logged under " + approverName, "ok");
 }
+async function notifyCheckClosedEnergizer(orderObj, itemsArr) {
+  if (!orderObj) return;
+  const resolvedItems = Array.isArray(itemsArr)
+    ? itemsArr
+    : (Array.isArray(orderObj.items) ? orderObj.items : []);
+
+  if (
+    typeof window.CarbonTrojanEnergizer !== "undefined" &&
+    window.CarbonTrojanEnergizer &&
+    typeof window.CarbonTrojanEnergizer.energizeClosedCheck === "function"
+  ) {
+    await window.CarbonTrojanEnergizer.energizeClosedCheck(orderObj, resolvedItems);
+  }
+}
+
+window.notifyCheckClosedEnergizer = notifyCheckClosedEnergizer;
