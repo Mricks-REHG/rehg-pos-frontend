@@ -964,6 +964,7 @@ function switchTab(tabName) {
   }
 if (tabName === "engines") {
     if (typeof renderPosGatedModuleCards === "function") renderPosGatedModuleCards();
+    if (typeof loadVenueModuleEntitlements === "function") loadVenueModuleEntitlements();
     if (typeof loadExecutionEngines === "function") loadExecutionEngines();
   }
   if (tabName === "redbook") {
