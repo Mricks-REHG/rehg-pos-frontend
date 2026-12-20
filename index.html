@@ -440,6 +440,14 @@
           </div>
 
           <button type="button" onclick="initiateCheckoutFlow()" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition">💳 PAY / CASH OUT CHECK</button>
+        <button
+  type="button"
+  id="btn-close-credit-card"
+  onclick="openCloseCreditCardTab(typeof currentOrder !== 'undefined' && currentOrder ? currentOrder.id : '')"
+  class="w-full py-2.5 rounded-xl text-xs font-black bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 transition"
+>
+  💳 CLOSE CREDIT CARD (TIP & FINAL CLOSE)
+</button>
         </div>
       </div>
     </div>
