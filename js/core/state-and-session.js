@@ -911,7 +911,10 @@ function switchTab(tabName) {
     if (typeof renderHouseAccountsUi === "function") renderHouseAccountsUi();
     if (typeof renderGiftCardsVault === "function") renderGiftCardsVault();
   }
-  if (tabName === "engines" && typeof loadExecutionEngines === "function") loadExecutionEngines();
+if (tabName === "engines") {
+    if (typeof renderPosGatedModuleCards === "function") renderPosGatedModuleCards();
+    if (typeof loadExecutionEngines === "function") loadExecutionEngines();
+  }
   if (tabName === "redbook") {
     const rbDate = document.getElementById("rb-business-date");
     if (rbDate && !rbDate.value && typeof toLocalIsoDateStr === "function") rbDate.value = toLocalIsoDateStr(new Date());
