@@ -7,15 +7,17 @@ const _safeV = _rawV && !/^\d+(\.\d+)*$/.test(_rawV.trim()) ? _rawV.trim() : nul
 const _rawUrlVenue = (_params.get("venue") || _params.get("venue_id") || _safeV || "").trim();
 const _rawStoredVenue = (localStorage.getItem("carbon_pos_venue_code") || localStorage.getItem("rehg_pos_venue_id") || "").trim();
 
-const _resolvedRaw = (_rawUrlVenue || _rawStoredVenue || "CARBON_HQ").toUpperCase();
-const VENUE_CODE = _resolvedRaw === "ELEVEN11_ATL" ? "CARBON_HQ" : _resolvedRaw;
+const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "CARBON_HQ").toUpperCase();
 localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CARBON_HQ_UUID = "11111111-1111-1111-1111-111111111111";
 let VENUE_ID = UUID_REGEX.test(VENUE_CODE)
-  ? VENUE_CODE
-  : (localStorage.getItem("carbon_pos_venue_uuid_" + VENUE_CODE) || (VENUE_CODE === "CARBON_HQ" ? CARBON_HQ_UUID : null));
+  ? VENUE_CODE.toLowerCase()
+  : (localStorage.getItem("carbon_pos_venue_uuid_" + VENUE_CODE) || localStorage.getItem("carbon_active_venue_uuid") || null);
+if (VENUE_ID && UUID_REGEX.test(VENUE_ID)) {
+  VENUE_ID = VENUE_ID.toLowerCase();
+  localStorage.setItem("carbon_active_venue_uuid", VENUE_ID);
+}
 
 const DEFAULT_TAX_BUCKETS = [
   { id: "STATE_TAX", name: "State Tax", rate_pct: 6.0, applies_to: "ALL_TAXABLE", is_non_taxable: false },
@@ -157,6 +159,7 @@ function getCategoryBucketMapping(catName, itemOrSubgroup) {
   }
   return { code: cUpper || "UNCATEGORIZED", label: catName || "No Sales Category Assigned", report_category: catName || "No Sales Category Assigned", revenue_center: "Bar", sub_groups: [] };
 }
+
 function normalizeCategoryCode(rawName) {
   return String(rawName || "")
     .trim()
@@ -210,7 +213,7 @@ async function persistCustomCategoriesAndSync(eventKind, detailObj) {
     localStorage.setItem("carbon_custom_cats_" + VENUE_CODE, JSON.stringify(customVenueCategories || []));
   } catch (_) {}
 
-  if (typeof UUID_REGEX !== "undefined" && UUID_REGEX.test(String(VENUE_ID || "")) && typeof safeUpdateWithColumnFallback === "function") {
+  if (UUID_REGEX.test(String(VENUE_ID || "")) && typeof safeUpdateWithColumnFallback === "function") {
     await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
       custom_categories: customVenueCategories,
       updated_at: new Date().toISOString()
@@ -350,6 +353,7 @@ function renderDynamicCategoryButtons() {
 window.addDynamicCategory = addDynamicCategory;
 window.deleteDynamicCategory = deleteDynamicCategory;
 window.renderDynamicCategoryButtons = renderDynamicCategoryButtons;
+
 function normalizeCarbonSku(rawSku, opts) {
   const o = opts || {};
   const venuePart = String(o.venueCode || VENUE_CODE || "VENUE")
@@ -407,7 +411,7 @@ async function saveVenueSubgroup(categoryOrDept, subGroupName) {
   try {
     localStorage.setItem("carbon_subgroups_" + String(VENUE_CODE || "DEFAULT"), JSON.stringify(store));
   } catch (_) {}
-  if (typeof UUID_REGEX !== "undefined" && UUID_REGEX.test(String(VENUE_ID || "")) && typeof safeUpdateWithColumnFallback === "function") {
+  if (UUID_REGEX.test(String(VENUE_ID || "")) && typeof safeUpdateWithColumnFallback === "function") {
     await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
       custom_subgroups: store,
       updated_at: new Date().toISOString()
@@ -419,28 +423,32 @@ async function saveVenueSubgroup(categoryOrDept, subGroupName) {
   return normalizedSub;
 }
 
-function getCarbonAddonEntitlements() {
-  const defaults = {
-    bar: false,
-    kitchen: false,
-    feeder: false,
-    loss: false
-  };
-  const src = (typeof venueEntitlements !== "undefined" && venueEntitlements) ||
-    (typeof venueRecord !== "undefined" && venueRecord && venueRecord.entitlements) ||
-    {};
+function normalizeEntitlementMap(rawEnt) {
+  const src = rawEnt && typeof rawEnt === "object" ? rawEnt : {};
+  const bar = Boolean(src.bar_engine_enabled || src.bar_engine_active || src.bar_enabled || src.bar || src.carbon_bar || src.diy_bar);
+  const kitchen = Boolean(src.kitchen_engine_enabled || src.kitchen_engine_active || src.kitchen_enabled || src.kitchen || src.carbon_kitchen || src.diy_kitchen);
+  const feeder = Boolean(src.feeder_engine_enabled || src.feeder_engine_active || src.feeder_enabled || src.feeder || src.carbon_feeder || src.diy_feeder);
+  const loss = Boolean(src.loss_engine_enabled || src.loss_engine_active || src.loss_enabled || src.loss || src.carbon_loss || src.diy_loss);
+  const portal = Boolean(src.sovereign_portal_enabled || src.portal_active || src.portal_enabled);
+  const push = Boolean(src.mobile_push_enabled || src.comm_hub_enabled);
   return {
-    bar: Boolean(src.bar || src.carbon_bar || src.diy_bar),
-    kitchen: Boolean(src.kitchen || src.carbon_kitchen || src.diy_kitchen),
-    feeder: Boolean(src.feeder || src.carbon_feeder || src.diy_feeder),
-    loss: Boolean(src.loss || src.carbon_loss || src.diy_loss),
-    fullBoat: Boolean(
-      (src.bar || src.carbon_bar) &&
-      (src.kitchen || src.carbon_kitchen) &&
-      (src.feeder || src.carbon_feeder) &&
-      (src.loss || src.carbon_loss)
-    ) || defaults.bar
+    bar,
+    kitchen,
+    feeder,
+    loss,
+    portal,
+    push,
+    fullBoat: Boolean(bar && kitchen && feeder && loss)
   };
+}
+
+function getCarbonAddonEntitlements() {
+  const mergedRaw = Object.assign(
+    {},
+    (typeof venueRecord !== "undefined" && venueRecord && venueRecord.entitlements) || {},
+    (typeof venueEntitlements !== "undefined" && venueEntitlements) || {}
+  );
+  return normalizeEntitlementMap(mergedRaw);
 }
 
 function applyCarbonAddonVisibility() {
@@ -457,18 +465,26 @@ function applyCarbonAddonVisibility() {
 window.normalizeCarbonSku = normalizeCarbonSku;
 window.getVenueSubgroupsStore = getVenueSubgroupsStore;
 window.saveVenueSubgroup = saveVenueSubgroup;
+window.normalizeEntitlementMap = normalizeEntitlementMap;
 window.getCarbonAddonEntitlements = getCarbonAddonEntitlements;
 window.applyCarbonAddonVisibility = applyCarbonAddonVisibility;
 // ZERO-400 SAFE SUPABASE TABLE FETCHER & SCHEMA-TOLERANT WRITER
 async function resolveVenueUuidSafe() {
-  if (UUID_REGEX.test(String(VENUE_ID || ""))) return VENUE_ID;
-  for (const col of ["venue_code", "code"]) {
+  if (UUID_REGEX.test(String(VENUE_ID || ""))) {
+    VENUE_ID = String(VENUE_ID).toLowerCase();
+    localStorage.setItem("carbon_active_venue_uuid", VENUE_ID);
+    return VENUE_ID;
+  }
+  const cleanCode = String(VENUE_CODE || "").trim();
+  const slugLower = cleanCode.toLowerCase();
+  for (const col of ["slug", "tenant_slug", "venue_code", "code"]) {
     try {
-      const res = await db.from("venues").select("id").eq(col, VENUE_CODE).limit(1);
+      const res = await db.from("venues").select("id").ilike(col, slugLower).limit(1);
       const foundId = !res.error && Array.isArray(res.data) && res.data[0] ? String(res.data[0].id || "") : "";
       if (UUID_REGEX.test(foundId)) {
-        VENUE_ID = foundId;
+        VENUE_ID = foundId.toLowerCase();
         localStorage.setItem("carbon_pos_venue_uuid_" + VENUE_CODE, VENUE_ID);
+        localStorage.setItem("carbon_active_venue_uuid", VENUE_ID);
         return VENUE_ID;
       }
     } catch (_) {}
@@ -502,7 +518,7 @@ async function fetchScopedOrFallback(tableName, orderCol, ascending, limitCnt) {
       return res2.data.filter((r) => {
         if (!r || !r.venue_id) return true;
         const rv = String(r.venue_id);
-        return rv === scopeVal || rv.toUpperCase() === VENUE_CODE;
+        return rv.toLowerCase() === scopeVal.toLowerCase() || rv.toUpperCase() === VENUE_CODE;
       });
     }
     return [];
@@ -735,6 +751,7 @@ let latestReportSnapshot = null;
 let idleSecondsRemaining = 120;
 let lastHourlyPulseStamp = "";
 let realtimeSub = null;
+let realtimeSubVenueKey = "";
 let toastTimer = null;
 
 function showCarbonToast(msg, type) {
@@ -895,16 +912,17 @@ async function initCarbonOS() {
 
   try {
     await resolveVenueUuidSafe();
-    const [venueRes, staffRows, menuRows, modRows, liqRows, foodRows, dryRows, entRes, alertRes, pagesRows, haRows, gcRows] = await Promise.all([
-      db.from("venues").select("*").eq("id", VENUE_ID).maybeSingle(),
+    const [venueRes, staffRows, menuRows, modRows, liqRows, foodRows, dryRows, entRes, modEntRes, alertRes, pagesRows, haRows, gcRows] = await Promise.all([
+      UUID_REGEX.test(String(VENUE_ID || "")) ? db.from("venues").select("*").eq("id", VENUE_ID).maybeSingle() : Promise.resolve({ data: null }),
       fetchScopedOrFallback("staff_users", null, true, 300),
       fetchScopedOrFallback("menu_items", "speed_screen_priority", true, 500),
       fetchScopedOrFallback("modifier_groups", null, true, 200),
       fetchScopedOrFallback("liquor_inventory", null, true, 300),
       fetchScopedOrFallback("food_inventory", null, true, 300),
       fetchScopedOrFallback("dry_goods_inventory", null, true, 300),
-      db.from("venue_entitlements").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
-      db.from("venue_alert_settings").select("*").eq("venue_id", VENUE_ID).maybeSingle(),
+      UUID_REGEX.test(String(VENUE_ID || "")) ? db.from("venue_entitlements").select("*").eq("venue_id", VENUE_ID).maybeSingle() : Promise.resolve({ data: null }),
+      db.from("venue_module_entitlements").select("*").eq("venue_id", VENUE_ID || VENUE_CODE).maybeSingle(),
+      UUID_REGEX.test(String(VENUE_ID || "")) ? db.from("venue_alert_settings").select("*").eq("venue_id", VENUE_ID).maybeSingle() : Promise.resolve({ data: null }),
       fetchScopedOrFallback("floor_pages_log", "created_at", false, 25),
       fetchScopedOrFallback("house_accounts", "client_name", true, 200),
       fetchScopedOrFallback("gift_cards", "created_at", false, 200)
@@ -945,6 +963,9 @@ async function initCarbonOS() {
     giftCardsList = gcRows || [];
 
     if (entRes && entRes.data) venueEntitlements = Object.assign(venueEntitlements, entRes.data);
+    if (modEntRes && modEntRes.data) venueEntitlements = Object.assign(venueEntitlements, modEntRes.data);
+    if (typeof applyCarbonAddonVisibility === "function") applyCarbonAddonVisibility();
+
     if (alertRes && alertRes.data) {
       venueAlertSettings = alertRes.data;
       if (typeof populateAlertSettingsForm === "function") populateAlertSettingsForm();
@@ -982,8 +1003,14 @@ async function initCarbonOS() {
 }
 
 function setupRealtimeSubscriptions() {
-  if (realtimeSub) return;
-  realtimeSub = db.channel("carbon-pos-qa-live")
+  const scopeKey = String(VENUE_ID || VENUE_CODE || "DEFAULT").toLowerCase();
+  if (realtimeSub && realtimeSubVenueKey === scopeKey) return;
+  if (realtimeSub && typeof db.removeChannel === "function") {
+    try { db.removeChannel(realtimeSub); } catch (_) {}
+    realtimeSub = null;
+  }
+  realtimeSubVenueKey = scopeKey;
+  realtimeSub = db.channel("carbon-pos-qa-live-" + scopeKey)
     .on("postgres_changes", { event: "*", schema: "public", table: "prep_tickets" }, () => {
       if (typeof loadPrepTickets === "function") loadPrepTickets();
     })
@@ -995,7 +1022,7 @@ function setupRealtimeSubscriptions() {
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, (payload) => {
       const row = payload.new;
-      if (!row || (row.venue_id && String(row.venue_id) !== String(VENUE_ID))) return;
+      if (!row || (row.venue_id && String(row.venue_id).toLowerCase() !== String(VENUE_ID || "").toLowerCase())) return;
       const src = String(row.order_source || row.payment_method || "").toUpperCase();
       if (["DOORDASH", "UBEREATS", "OTHER_DELIVERY"].includes(src) && typeof handleRealtimeDeliveryOrderArrival === "function") {
         handleRealtimeDeliveryOrderArrival(row);
@@ -1004,12 +1031,12 @@ function setupRealtimeSubscriptions() {
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "delivery_orders" }, (payload) => {
       const dRow = payload.new;
-      if (!dRow || (dRow.venue_id && String(dRow.venue_id) !== String(VENUE_ID))) return;
+      if (!dRow || (dRow.venue_id && String(dRow.venue_id).toLowerCase() !== String(VENUE_ID || "").toLowerCase())) return;
       if (typeof ingestWebhookDeliveryRecord === "function") ingestWebhookDeliveryRecord(dRow);
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "floor_pages_log" }, (payload) => {
       const row = payload.new;
-      if (!row || row.venue_id !== VENUE_ID) return;
+      if (!row || String(row.venue_id || "").toLowerCase() !== String(VENUE_ID || "").toLowerCase()) return;
       floorPagesList.unshift(row);
       if (typeof isCurrentUserMgmt === "function" && isCurrentUserMgmt()) {
         showCarbonToast("📟 [" + row.station_id + "] " + row.sender_name + ": " + row.reason_code + (row.custom_msg ? " — " + row.custom_msg : ""), "warn");
@@ -1027,3 +1054,4 @@ function setupRealtimeSubscriptions() {
     })
     .subscribe();
 }
+
