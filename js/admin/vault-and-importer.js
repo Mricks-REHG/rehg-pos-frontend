@@ -490,16 +490,26 @@ async function commitBulkImport() {
           (String(r.department || "").toUpperCase() === "FOOD" ||
             (typeof isFoodMenuItem === "function" && isFoodMenuItem({ category: cat, name })));
         const dept = ownerOnly ? "OWNER_SKIN" : isFood ? "FOOD" : "BAR";
+        const subRaw = String(r.subcategory || r.subgroup_name || cat).trim().toUpperCase();
+        if (subRaw && typeof saveVenueSubgroup === "function") {
+          await saveVenueSubgroup(dept, subRaw);
+        }
+        const skuCode = typeof normalizeCarbonSku === "function"
+          ? normalizeCarbonSku(r.sku_code || r.sku, { venueCode: VENUE_CODE, department: dept, category: cat, name })
+          : String(r.sku_code || "").trim();
         const modGroupsArr = String(r.modifier_group || r.modifier_groups || "")
           .split(/[;|,]/)
           .map((x) => x.trim())
           .filter(Boolean);
         const payload = {
           venue_id: VENUE_ID,
+          sku_code: skuCode,
           name,
           department: dept,
           kds_station: isFood ? "KITCHEN" : "SERVICE_BAR",
           category: cat,
+          subcategory: subRaw,
+          subgroup_name: subRaw,
           price: parseFloat(String(r.price || r.retail_price || "0").replace(/[^0-9.-]/g, "")) || 0,
           wholesale_cogs:
             parseFloat(String(r.wholesale_cogs || r.cogs || "0").replace(/[^0-9.-]/g, "")) || 0,
@@ -526,10 +536,15 @@ async function commitBulkImport() {
         const sizeLbl = String(r.bottle_size_label || r.size || "1L").toUpperCase();
         const oz = sizeLbl === "750ML" ? 25.36 : sizeLbl === "1.75L" ? 59.17 : 33.81;
         const btls = parseFloat(r.bottles_on_hand || "0") || 0;
+        const spiritCat = String(r.spirit_category || r.category || "SPIRITS").toUpperCase();
+        const skuCode = typeof normalizeCarbonSku === "function"
+          ? normalizeCarbonSku(r.sku_code || r.sku, { venueCode: VENUE_CODE, department: "BAR", category: spiritCat, name: bName })
+          : String(r.sku_code || "").trim();
         const { error } = await safeInsertWithColumnFallback("liquor_inventory", {
           venue_id: VENUE_ID,
+          sku_code: skuCode,
           bottle_name: bName,
-          spirit_category: String(r.spirit_category || r.category || "SPIRITS").toUpperCase(),
+          spirit_category: spiritCat,
           bottle_size_label: sizeLbl,
           bottle_size_oz: oz,
           bottles_on_hand: btls,
@@ -548,10 +563,13 @@ async function commitBulkImport() {
         const qty = parseFloat(r.on_hand_qty || r.qty || "0") || 0;
         const par = parseFloat(r.par_level || r.par || "0") || 0;
         const cost = parseFloat(String(r.unit_cogs || r.cogs || "0").replace(/[^0-9.-]/g, "")) || 0;
+        const skuCode = typeof normalizeCarbonSku === "function"
+          ? normalizeCarbonSku(r.sku_code || r.sku, { venueCode: VENUE_CODE, department: vType === "FOOD" ? "FOOD" : "DRY", category: vType, name: nm })
+          : String(r.sku_code || "").trim();
         if (vType === "FOOD") {
           const { error } = await safeInsertWithColumnFallback("food_inventory", {
             venue_id: VENUE_ID,
-            sku_code: String(r.sku_code || "").trim(),
+            sku_code: skuCode,
             item_name: nm,
             category: "FOOD",
             uom: r.unit_type || r.unit || "portion",
@@ -564,7 +582,7 @@ async function commitBulkImport() {
           const { error } = await safeInsertWithColumnFallback("dry_goods_inventory", {
             venue_id: VENUE_ID,
             item_name: nm,
-            sku_code: String(r.sku_code || "").trim(),
+            sku_code: skuCode,
             category: vType,
             unit_type: r.unit_type || r.unit || "each",
             on_hand_qty: qty,
@@ -579,7 +597,7 @@ async function commitBulkImport() {
       for (const r of parsedBulkRows) {
         const desc = String(r.item_description || r.description || r.item_name || r.name || "").trim();
         if (!desc) continue;
-        const sku = String(r.sku || r.item_number || r.product_number || r.upc || "").trim();
+        const rawSku = String(r.sku || r.item_number || r.product_number || r.upc || "").trim();
         const packRaw = r.pack_size || r.pack || r.size || "1";
         const cases = Math.max(1, parseFloat(r.cases_qty || r.qty || "1") || 1);
         const casePrice =
@@ -600,6 +618,9 @@ async function commitBulkImport() {
             : looksDry
             ? "DRY_GOODS"
             : "FOOD";
+        const sku = typeof normalizeCarbonSku === "function"
+          ? normalizeCarbonSku(rawSku, { venueCode: VENUE_CODE, department: route, category: route, name: desc })
+          : rawSku;
 
         if (route === "LIQUOR") {
           const btlOz =
@@ -610,6 +631,7 @@ async function commitBulkImport() {
               : 33.81;
           const { error } = await safeInsertWithColumnFallback("liquor_inventory", {
             venue_id: VENUE_ID,
+            sku_code: sku,
             bottle_name: desc,
             spirit_category: "SPIRITS",
             bottle_size_label: parsedPack.bottleSizeLabel,
@@ -723,7 +745,6 @@ async function commitBulkImport() {
     showCarbonToast("Bulk sync error: " + (err.message || err), "error");
   }
 }
-
 function parseInlineModifiersText(txt) {
   return String(txt || "")
     .split(",")
@@ -1169,6 +1190,12 @@ async function createMenuItem() {
   const ownerOnly = catUpper === "OWNER_SKIN";
   const isFood = !ownerOnly && ["KITCHEN", "FOOD"].includes(catUpper);
   const department = ownerOnly ? "OWNER_SKIN" : isFood ? "FOOD" : "BAR";
+  if (subVal && typeof saveVenueSubgroup === "function") {
+    await saveVenueSubgroup(department, subVal);
+  }
+  const skuCode = typeof normalizeCarbonSku === "function"
+    ? normalizeCarbonSku(bottleName, { venueCode: VENUE_CODE, department, category, name })
+    : "";
   const pour_oz =
     isFood || catUpper === "NA_BEV"
       ? 0
@@ -1182,6 +1209,7 @@ async function createMenuItem() {
 
   const payload = {
     venue_id: VENUE_ID,
+    sku_code: skuCode,
     name,
     department,
     kds_station: isFood ? "KITCHEN" : "SERVICE_BAR",
@@ -1518,12 +1546,12 @@ async function hydrateInstallerStudioFields() {
     const el = document.getElementById(id);
     if (el) el.checked = Boolean(on);
   };
-  setChk("inst-ent-bar", e.bar_engine_enabled || e.bar_engine_active);
-  setChk("inst-ent-kitchen", e.kitchen_engine_enabled || e.kitchen_engine_active);
-  setChk("inst-ent-loss", e.loss_engine_enabled || e.loss_engine_active);
-  setChk("inst-ent-feeder", e.feeder_engine_enabled || e.feeder_engine_active);
+  setChk("inst-ent-bar", e.bar_engine_enabled || e.bar_engine_active || e.bar_enabled);
+  setChk("inst-ent-kitchen", e.kitchen_engine_enabled || e.kitchen_engine_active || e.kitchen_enabled);
+  setChk("inst-ent-loss", e.loss_engine_enabled || e.loss_engine_active || e.loss_enabled);
+  setChk("inst-ent-feeder", e.feeder_engine_enabled || e.feeder_engine_active || e.feeder_enabled);
   setChk("inst-ent-portal", e.sovereign_portal_enabled || e.portal_active);
-  setChk("inst-ent-push", e.mobile_push_enabled);
+  setChk("inst-ent-push", e.mobile_push_enabled || e.comm_hub_enabled);
 
   const floorArea = document.getElementById("inst-floor-lines");
   if (floorArea) {
@@ -1549,7 +1577,10 @@ function switchInstallerVenueSelect(slugVal) {
   if (!picker || !slugVal) return;
   const opt = picker.options[picker.selectedIndex];
   const uuid = opt ? opt.getAttribute("data-uuid") : "";
-  if (uuid) localStorage.setItem("carbon_pos_venue_uuid_" + slugVal.toUpperCase(), uuid);
+  if (uuid) {
+    localStorage.setItem("carbon_pos_venue_uuid_" + slugVal.toUpperCase(), uuid);
+    localStorage.setItem("carbon_active_venue_uuid", uuid);
+  }
   localStorage.setItem("carbon_pos_venue_code", slugVal.toUpperCase());
   window.location.search = "?v=" + encodeURIComponent(slugVal.toUpperCase());
 }
@@ -1582,6 +1613,7 @@ async function createAndSwitchClientVenue() {
   }
   if (vRow && vRow.id) {
     localStorage.setItem("carbon_pos_venue_uuid_" + rawSlug, vRow.id);
+    localStorage.setItem("carbon_active_venue_uuid", vRow.id);
     await db
       .from("venue_entitlements")
       .upsert({ venue_id: vRow.id, ingestion_source: "CARBON_POS_LIVE" }, { onConflict: "venue_id" });
@@ -1658,25 +1690,43 @@ async function saveInstallerVenueStudio() {
   if (subEl) subEl.textContent = vName + " • Guardrails: " + barTgt + "% Bar / " + foodTgt + "% Food";
   if (typeof applyDynamicVenueLogo === "function") applyDynamicVenueLogo();
 
+  const barOn = Boolean((document.getElementById("inst-ent-bar") || {}).checked);
+  const kitOn = Boolean((document.getElementById("inst-ent-kitchen") || {}).checked);
+  const lossOn = Boolean((document.getElementById("inst-ent-loss") || {}).checked);
+  const feedOn = Boolean((document.getElementById("inst-ent-feeder") || {}).checked);
+  const portOn = Boolean((document.getElementById("inst-ent-portal") || {}).checked);
+  const pushOn = Boolean((document.getElementById("inst-ent-push") || {}).checked);
+
   const entPayload = {
     venue_id: VENUE_ID,
-    bar_engine_enabled: Boolean((document.getElementById("inst-ent-bar") || {}).checked),
-    bar_engine_active: Boolean((document.getElementById("inst-ent-bar") || {}).checked),
-    kitchen_engine_enabled: Boolean((document.getElementById("inst-ent-kitchen") || {}).checked),
-    kitchen_engine_active: Boolean((document.getElementById("inst-ent-kitchen") || {}).checked),
-    loss_engine_enabled: Boolean((document.getElementById("inst-ent-loss") || {}).checked),
-    loss_engine_active: Boolean((document.getElementById("inst-ent-loss") || {}).checked),
-    feeder_engine_enabled: Boolean((document.getElementById("inst-ent-feeder") || {}).checked),
-    feeder_engine_active: Boolean((document.getElementById("inst-ent-feeder") || {}).checked),
-    sovereign_portal_enabled: Boolean((document.getElementById("inst-ent-portal") || {}).checked),
-    portal_active: Boolean((document.getElementById("inst-ent-portal") || {}).checked),
-    mobile_push_enabled: Boolean((document.getElementById("inst-ent-push") || {}).checked),
-    comm_hub_enabled: Boolean((document.getElementById("inst-ent-push") || {}).checked),
+    bar_engine_enabled: barOn,
+    bar_engine_active: barOn,
+    kitchen_engine_enabled: kitOn,
+    kitchen_engine_active: kitOn,
+    loss_engine_enabled: lossOn,
+    loss_engine_active: lossOn,
+    feeder_engine_enabled: feedOn,
+    feeder_engine_active: feedOn,
+    sovereign_portal_enabled: portOn,
+    portal_active: portOn,
+    mobile_push_enabled: pushOn,
+    comm_hub_enabled: pushOn,
     ingestion_source: "CARBON_POS_LIVE"
   };
 
   venueEntitlements = Object.assign({}, venueEntitlements || {}, entPayload);
   await db.from("venue_entitlements").upsert(entPayload, { onConflict: "venue_id" });
+  try {
+    await db.from("venue_module_entitlements").upsert({
+      venue_id: VENUE_ID,
+      bar_enabled: barOn,
+      kitchen_enabled: kitOn,
+      loss_enabled: lossOn,
+      feeder_enabled: feedOn,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "venue_id" });
+  } catch (_) {}
+  if (typeof applyCarbonAddonVisibility === "function") applyCarbonAddonVisibility();
   if (typeof upgradeCommModalsToInternalHub === "function") upgradeCommModalsToInternalHub();
   showCarbonToast("✅ Saved full venue setup for " + vName + "!", "ok");
 }
