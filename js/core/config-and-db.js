@@ -141,6 +141,81 @@ async function emitCarbonSuiteSyncEvent(eventKind, detailObj) {
       if (strippedAny) continue;
     }
     return res;
+         // =========================================================================
+    // TIMECLOCK, SHIFT CHECKOUT REPORT, MOD LIVE CELL SMS PAGING & BULK VAULT
+    // =========================================================================
+ 
+
+
+      const recentShifts = await fetchScopedOrFallback("timeclock_shifts", "clock_in", false, 8);
+      const shiftBox = document.getElementById("recent-shifts-list");
+      if (shiftBox) {
+        shiftBox.innerHTML = (recentShifts && recentShifts.length)
+          ? recentShifts.map(function(s) {
+              const inT = s.clock_in ? new Date(s.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--";
+              const outT = s.clock_out ? new Date(s.clock_out).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "ON SHIFT";
+              const totalTips = Number(s.cash_tips || s.declared_cash_tips || 0) + Number(s.cc_tips || 0);
+              const isAct = !s.clock_out;
+              return '<div class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 flex items-center justify-between">' +
+                '<div><span class="font-bold text-white">' + escHtml(s.staff_name) + '</span> <span class="text-slate-400">(' + escHtml(s.role_tier || s.staff_role || "Staff") + ')</span>' +
+                '<div class="text-[11px] text-slate-400">' + inT + " → " + outT + '</div></div>' +
+                '<div class="text-right font-bold ' + (isAct ? "text-emerald-400" : "text-amber-300") + '">' +
+                (isAct ? "● ACTIVE (" + fmt(s.cc_tips) + " CC)" : "Tips: " + fmt(totalTips)) + '</div></div>';
+            }).join("")
+          : '<p class="text-slate-500">No shifts logged yet.</p>';
+      }
+
+      const audits = await fetchScopedOrFallback("governance_audits", "created_at", false, 8);
+      const auditBox = document.getElementById("governance-audit-list");
+      if (auditBox) {
+        auditBox.innerHTML = (audits && audits.length)
+          ? audits.map(function(a) {
+              const t = a.created_at ? new Date(a.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+              const label = a.action_type || a.audit_type || "AUDIT";
+              const desc = a.summary || ((a.requested_by || a.staff_name || "") + " • Approved: " + (a.approved_by || a.approver_name || "") + " — " + (a.reason || ""));
+              return '<div class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 space-y-0.5">' +
+                '<div class="flex justify-between font-bold"><span class="text-rose-400">' + escHtml(label) + '</span><span class="text-slate-400">' + t + '</span></div>' +
+                '<div class="text-[11px] text-slate-300">' + escHtml(desc) + '</div></div>';
+            }).join("")
+          : '<p class="text-slate-500">No manager overrides recorded.</p>';
+      }
+    }
+          box.innerHTML = openTabsList.map(function(t) {
+        const amt = Number(t.total_amount || t.subtotal || t.total_retail || 0);
+        const ownerName = t.staff_name || getStaffNameById(t.staff_id);
+        const itemCount = Array.isArray(t.items) ? t.items.filter(function(i) { return !i.voided; }).length : 0;
+        const openedAt = t.created_at ? new Date(t.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+        return '<div class="rounded-xl bg-slate-950 border border-slate-800 p-3 flex flex-col justify-between gap-2">' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="font-black text-white text-xs">📌 ' + escHtml(t.tab_name || "Open Tab") + '</span>' +
+              '<span class="font-black text-amber-400">' + fmt(amt) + '</span>' +
+            '</div>' +
+            '<div class="text-[11px] text-slate-400 mt-1">Owner: <strong class="text-slate-200">' + escHtml(ownerName) + '</strong>' + (openedAt ? " • " + openedAt : "") + ' • ' + itemCount + ' item(s)</div>' +
+        const topItems = Object.values(itemMap).sort(function(a, b) { return b.rev - a.rev; }).slice(0, 6);
+      document.getElementById("eng-top-items").innerHTML = topItems.length
+        ? topItems.map(function(it) {
+            const mPct = it.rev > 0 ? (((it.rev - it.cogs) / it.rev) * 100).toFixed(0) : 100;
+            return '<div class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 flex items-center justify-between">' +
+              '<div><span class="font-bold text-white">' + it.qty + "x " + escHtml(it.name) + '</span><span class="text-[11px] text-slate-400 ml-2">COGS: ' + fmt(it.cogs) + '</span></div>' +
+              '<div><span class="font-black text-emerald-400">' + fmt(it.rev) + '</span><span class="text-[10px] text-slate-400 ml-1.5">(' + mPct + '% margin)</span></div></div>';
+          }).join("")
+        : '<p class="text-slate-500">0 closed checks recorded yet.</p>';
+
+      document.getElementById("eng-eod-history").innerHTML = (zReports && zReports.length)
+        ? zReports.map(function(z) {
+            const stamp = z.closed_at || z.created_at;
+            const dt = stamp ? new Date(stamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+            const closer = z.closed_by_staff || z.closed_by || "MOD";
+            const netDisp = z.net_sales !== undefined ? z.net_sales : z.net_margin;
+            const primeDisp = z.prime_cost_pct !== undefined ? Number(z.prime_cost_pct || 0).toFixed(1) + "% Prime" : ("COGS: " + Number(z.cogs_pct || 0).toFixed(1) + "%");
+            return '<div class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 space-y-0.5">' +
+              '<div class="flex justify-between font-bold"><span class="text-emerald-400">Z-Report • ' + dt + '</span><span class="text-white">Gross: ' + fmt(z.gross_sales) + '</span></div>' +
+              '<div class="text-[11px] text-slate-400">' + primeDisp + " • Net: " + fmt(netDisp) + " • Closed by " + escHtml(closer) + '</div></div>';
+          }).join("")
+        : '<p class="text-slate-500">0 EOD Z-Reports closed yet.</p>';
+    }
+
   }
   return await db.from(tableName).update(attemptPayload).eq(matchCol, matchVal);
 }
@@ -1368,6 +1443,10 @@ function openFormattedZTapeMailtoFallback(snap, recipientsArr) {
     });
     triggerLocalRefresh({ type: 'CHECK_CLOSED', id: savedOrderId, order: orderPayload });
   }
+   const subEl = document.getElementById("venue-subtitle");
+      if (subEl) subEl.textContent = vName + " • Guardrails: " + barTgt + "% Bar / " + foodTgt + "% Food";
+      applyDynamicVenueLogo();
+
 
  
     
