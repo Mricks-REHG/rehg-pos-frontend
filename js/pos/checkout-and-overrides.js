@@ -837,3 +837,482 @@ await emitCarbonSuiteSyncEvent("ORDER_CLOSED_RING", {
     subtotal: totals && totals.subtotal ? totals.subtotal : 0,
     tax: totals && totals.tax ? totals.tax : 0
   });
+     async function initiateCheckoutFlow() {
+      const liveItems = getActiveTicketItems();
+      const hasVoidedItems = (typeof ticket !== "undefined" && Array.isArray(ticket)) && ticket.some(function(i) { return Boolean(i && i.voided); });
+  if (liveItems.length === 0 && !hasVoidedItems) {
+    return showCarbonToast("Ring at least one item before closing check.", "warn");
+  }
+      const totals = getTicketTotals();
+
+      if (isOwnerSkinActive) {
+        await closeAndPushCheck({ gateway: "OWNER_SKIN_AT_COST", entry_mode: "OWNER_SKIN", auth_ref: "OWN-" + Date.now() });
+        return;
+      }
+
+      if (activePaymentMethod === "CASH") {
+        const cashGivenRaw = parseFloat((document.getElementById("cash-tendered-input") || {}).value || "0") || 0;
+        if (cashGivenRaw > 0 && cashGivenRaw + 0.001 < totals.total) {
+          return showCarbonToast("Cash tendered (" + fmt(cashGivenRaw) + ") is less than Total Due (" + fmt(totals.total) + ").", "error");
+        }
+        const changeDue = cashGivenRaw > totals.total ? Number((cashGivenRaw - totals.total).toFixed(2)) : 0;
+        await closeAndPushCheck({
+          gateway: "CASH_DRAWER",
+          entry_mode: "CASH",
+          auth_ref: "CASH-" + Date.now(),
+          cash_given: cashGivenRaw || totals.total,
+          change_due: changeDue
+        });
+        return;
+      }
+
+      if (activePaymentMethod === "HOUSE_ACCOUNT") {
+        const sel = document.getElementById("checkout-house-account-select");
+        const acctId = sel ? sel.value : "";
+        const acct = houseAccountsList.find(function(h) { return String(h.id) === String(acctId); });
+        if (!acct) return showCarbonToast("Select a valid House Account first.", "warn");
+
+        const spent = Number(acct.current_cycle_spent || 0);
+        const cap = Number(acct.monthly_allowance || 0);
+        const projected = Number((spent + totals.total).toFixed(2));
+
+    
+       
+
+      if (activePaymentMethod === "GIFT_CARD") {
+        const gc = await lookupGiftCardBalance();
+        if (!gc) return;
+        const curBal = Number(gc.current_balance || 0);
+        if (curBal + 0.001 < totals.total) {
+          return showCarbonToast("Gift Card balance (" + fmt(curBal) + ") is insufficient for Total Due (" + fmt(totals.total) + "). Use Split or reload card.", "error");
+        }
+        const remBal = Math.max(0, Number((curBal - totals.total).toFixed(2)));
+        await safeUpdateWithColumnFallback("gift_cards", "id", gc.id, {
+          current_balance: remBal,
+          updated_at: new Date().toISOString()
+        });
+        gc.current_balance = remBal;
+        renderGiftCardsVault();
+
+        await closeAndPushCheck({
+          gateway: "GIFT_CARD_VAULT",
+          entry_mode: "GIFT_CARD",
+          auth_ref: "GC-" + gc.card_code + "-REM-" + remBal.toFixed(2)
+        });
+        return;
+      }
+
+      if (activePaymentMethod === "DOORDASH" || activePaymentMethod === "UBEREATS" || activePaymentMethod === "OTHER_DELIVERY") {
+        const subApp = activePaymentMethod === "OTHER_DELIVERY"
+          ? document.getElementById("other-delivery-app-name").value
+          : activePaymentMethod;
+        const extRef = (document.getElementById("delivery-tender-order-ref") || {}).value || "";
+        activeOrderSource = activePaymentMethod;
+        await closeAndPushCheck({
+          gateway: "DELIVERY_MARKETPLACE",
+          entry_mode: subApp,
+          auth_ref: subApp + "-" + (extRef.trim() || String(Date.now()).slice(-6))
+        });
+        return;
+      }
+
+      const ccTipVal = Math.max(0, parseFloat(document.getElementById("ticket-cc-tip").value || "0"));
+      let cardPortion = totals.total;
+      if (activePaymentMethod === "SPLIT") {
+        const cashPart = Math.min(totals.total, Math.max(0, parseFloat(document.getElementById("split-cash-amt").value || "0")));
+        cardPortion = Math.max(0, totals.total - cashPart);
+      }
+         button onclick="clearTicketDiscount()" class="text-[10px] text-rose-400 hover:text-rose-200 font-black" title="Remove Discount">✕</button>
+            </div>
+          </div>
+           <!-- SPLIT TENDER PANEL -->
+          <div id="split-tender-row" class="hidden grid-cols-2 gap-2 bg-slate-950 border border-purple-500/40 rounded-xl p-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-emerald-300 uppercase">💵 Cash Portion ($)</label>
+              <input id="split-cash-amt" type="number" min="0" step="0.01" placeholder="0.00" oninput="syncSplitCardRemainder()" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-right text-xs font-black text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-sky-300 uppercase">💳 Card Remainder ($)</label>
+              <input id="split-card-amt" type="number" min="0" step="0.01" placeholder="0.00" readonly class="w-full mt-1 bg-slate-900/60 border border-slate-800 rounded-lg px-2 py-1 text-right text-xs font-black text-sky-300" />
+            </div>
+          </div>
+         
+          <!-- EXTENDED 8-TENDER PAYMENT SELECTOR -->
+          <div class="grid grid-cols-4 gap-1.5">
+            <button onclick="setPaymentMethod('CARD')" id="pay-btn-CARD" class="py-2 rounded-xl text-[11px] font-black bg-sky-500 text-slate-950 border border-sky-400 transition">💳 Card</button>
+            <button onclick="setPaymentMethod('CASH')" id="pay-btn-CASH" class="py-2 rounded-xl text-[11px] font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">💵 Cash</button>
+            <button onclick="setPaymentMethod('SPLIT')" id="pay-btn-SPLIT" class="py-2 rounded-xl text-[11px] font-bold bg-slate-900 text-purple-300 border border-purple-500/40 hover:border-purple-400 transition">➗ Split</button>
+            <button onclick="setPaymentMethod('HOUSE_ACCOUNT')" id="pay-btn-HOUSE_ACCOUNT" class="py-2 rounded-xl text-[11px] font-bold bg-slate-900 text-amber-300 border border-amber-500/40 hover:border-amber-400 transition">🏛️ House Acct</button>
+            <button onclick="setPaymentMethod('GIFT_CARD')" id="pay-btn-GIFT_CARD" class="py-2 rounded-xl text-[11px] font-bold bg-slate-900 text-emerald-300 border border-emerald-500/40 hover:border-emerald-400 transition">🎁 Gift Card</button>
+            <button onclick="setPaymentMethod('DOORDASH')" id="pay-btn-DOORDASH" class="py-2 rounded-xl text-[11px] font-bold bg-slate-900 text-rose-300 border border-rose-500/40 hover:border-rose-400 transition">🛵 DoorDash</button>
+            <button onclick="setPaymentMethod('UBEREATS')" id="pay-btn-UBEREATS" class="py-2 rounded-xl text-[11px] font-bold bg-slate-900 text-lime-300 border border-lime-500/40 hover:border-lime-400 transition">🥡 UberEats</button>
+            <button onclick="setPaymentMethod('OTHER_DELIVERY')" id="pay-btn-OTHER_DELIVERY" class="py-2 rounded-xl text-[11px] font-bold bg-slate-900 text-orange-300 border border-orange-500/40 hover:border-orange-400 transition">📦 Other App</button>
+          </div>
+
+          <!-- CASH QUICK-TENDER DENOMINATION & CHANGE DUE CALCULATOR -->
+          <div id="cash-tender-panel" class="hidden rounded-xl bg-slate-950 border border-emerald-500/50 p-3 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">💵 Quick Cash Denominations</span>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" onclick="applyCashQuickDenom('EXACT')" class="px-2 py-1 rounded bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-black text-[11px]">Exact Cash</button>
+                <button type="button" onclick="applyCashQuickDenom(5)" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white font-bold text-[11px]">$5</button>
+                <button type="button" onclick="applyCashQuickDenom(10)" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white font-bold text-[11px]">$10</button>
+                <button type="button" onclick="applyCashQuickDenom(20)" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white font-bold text-[11px]">$20</button>
+                <button type="button" onclick="applyCashQuickDenom(50)" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white font-bold text-[11px]">$50</button>
+                <button type="button" onclick="applyCashQuickDenom(100)" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white font-bold text-[11px]">$100</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 items-center">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase">Custom Cash Tendered ($)</label>
+                <input id="cash-tendered-input" type="number" min="0" step="0.01" placeholder="0.00" oninput="recalcCashChangeDue()" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-right text-sm font-black text-white" />
+              </div>
+              <div class="rounded-lg bg-emerald-950/60 border border-emerald-500/60 p-2 text-right">
+                <div class="text-[9px] font-black uppercase text-emerald-300">CHANGE DUE TO GUEST</div>
+                <div id="cash-change-due-display" class="text-lg font-black text-emerald-400">$0.00</div>
+              </div>
+            </div>
+          </div>
+         
+          <!-- HOUSE ACCOUNT MONTHLY AUTO-RESET SELECTOR -->
+          <div id="house-account-panel" class="hidden rounded-xl bg-slate-950 border border-amber-500/40 p-3 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-black uppercase text-amber-400">🏛️ House Account (Resets 1st of Month)</span>
+              <span id="house-acct-cycle-label" class="text-[10px] font-mono text-slate-400">Cycle: --</span>
+            </div>
+            <select id="checkout-house-account-select" onchange="refreshSelectedHouseAccountMeta()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-bold"></select>
+            <div id="house-acct-balance-meta" class="flex justify-between text-[11px] text-slate-300">
+              <span>Cycle Spent: $0.00</span>
+              <span class="text-emerald-400 font-bold">Remaining Allowance: $0.00</span>
+            </div>
+          </div>
+
+          <!-- GIFT CARD BALANCE LOOKUP / DEDUCT -->
+          <div id="gift-card-panel" class="hidden rounded-xl bg-slate-950 border border-emerald-500/40 p-3 space-y-2 text-xs">
+            <div class="flex items-center gap-2">
+              <input id="gift-card-code-input" type="text" placeholder="Gift Card Code (e.g. GC-1001)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold uppercase" />
+              <button type="button" onclick="lookupGiftCardBalance()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-black">Lookup</button>
+            </div>
+            <div id="gift-card-balance-meta" class="text-[11px] text-slate-400">Enter card number to verify or deduct balance.</div>
+          </div>
+
+          <!-- 3RD-PARTY DELIVERY TENDER REFERENCE -->
+          <div id="delivery-tender-panel" class="hidden rounded-xl bg-slate-950 border border-orange-500/40 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <select id="other-delivery-app-name" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold">
+              <option value="GRUBHUB">Grubhub</option>
+              <option value="POSTMATES">Postmates</option>
+              <option value="CAVIAR">Caviar / Slice</option>
+              <option value="DIRECT_ONLINE">Direct Online</option>
+            </select>
+            <input id="delivery-tender-order-ref" type="text" placeholder="App Order #XXXX" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-white font-mono font-bold" />
+          </div>
+
+          <!-- CC TIP INPUT -->
+          <div id="cc-tip-row" class="flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
+            <span class="text-xs font-bold text-emerald-400">💳 CC Tip (Auto-Claimed to Shift):</span>
+            <input id="ticket-cc-tip" type="number" min="0" step="0.01" placeholder="0.00" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-right text-xs font-black text-white" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+          <button onclick="createOrUpdateHouseAccount()" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">👑 Create / Update House Account (Owner PIN Required)</button>
+        <div id="admin-house-accounts-list" class="space-y-1.5 text-xs max-h-44 overflow-y-auto"></div>
+      </div>
+           <button onclick="issueVenueGiftCard()" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase">🎁 Issue / Reload Gift Card</button>
+        <div id="admin-gift-cards-list" class="space-y-1.5 text-xs max-h-44 overflow-y-auto"></div>
+      </div>
+    </div>
+          <!-- MODAL 13: HARD OPEN-CHECKS CLOCK-OUT / SHIFT REPORT BLOCKER -->
+  <div id="open-checks-blocker-modal" class="hidden fixed inset-0 z-[95] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="titanium-panel rounded-2xl max-w-md w-full p-6 space-y-4 border-2 border-rose-500">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider text-rose-400">Hard Checkout Guardrail</span>
+          <h3 class="text-lg font-black text-white">🛑 Open Checks Must Be Closed First</h3>
+        </div>
+        <button onclick="document.getElementById('open-checks-blocker-modal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <p id="open-checks-blocker-desc" class="text-xs text-slate-300 leading-relaxed">Servers, Bottle Girls, and Bartenders cannot clock out or run a shift report while holding open checks.</p>
+      <div id="open-checks-blocker-list" class="space-y-1.5 max-h-52 overflow-y-auto text-xs"></div>
+      <button onclick="document.getElementById('open-checks-blocker-modal').classList.add('hidden');if(currentUser){switchTab('terminal');}" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">← Return to Terminal & Close / Transfer Tabs</button>
+    </div>
+  </div>
+
+    // Role Governance Matrices
+    const OVERRIDE_TIERS = ["Manager", "MOD", "Admin", "Owner"];
+    const REPORT_EXECUTIVE_TIERS = ["MANAGER", "ADMIN", "OWNER"];
+    const SALES_RING_ROLES = ["OWNER", "ADMIN", "MANAGER", "MOD", "BARTENDER", "SERVER", "BOTTLE GIRL", "BOTTLE_GIRL", "CASHIER"];
+    const OPEN_CHECK_BLOCKED_ROLES = ["SERVER", "BARTENDER", "BOTTLE GIRL", "BOTTLE_GIRL"];
+const REPORT_MANAGER_TIERS = ["MANAGER", "ADMIN", "OWNER", "MOD"];
+const OWNER_ONLY_TIERS = ["OWNER"];
+const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
+    const EXTENSION_STRIPE_LINKS = {
+      PORTAL: "https://buy.stripe.com/7sY3cneLDe1i6S94aT5Ne0n",
+      BAR: "https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06",
+      KITCHEN: "https://buy.stripe.com/6oU3cn9rj9L2foFfTB5Ne05",
+      LOSS: "https://buy.stripe.com/6oU8wH46Z6yQ2BT6j15Ne08",
+      FEEDER: "https://buy.stripe.com/3cI6oz0UN1ewekB9vd5Ne07"
+    };
+    const USD = "\x24";
+
+    function fmt(val) {
+      return USD + Number(val || 0).toFixed(2);
+    }
+
+    function escHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&" + "amp;")
+        .replace(/</g, "&" + "lt;")
+        .replace(/>/g, "&" + "gt;")
+        .replace(/\x22/g, "&" + "quot;");
+    }
+
+      document.getElementById("view-lockscreen").classList.add("hidden");
+      const nav = document.getElementById("main-nav");
+      nav.classList.remove("hidden");
+      nav.classList.add("flex");
+      const pill = document.getElementById("active-staff-pill");
+      pill.classList.remove("hidden");
+      pill.classList.add("flex");
+      document.getElementById("page-mod-btn").classList.remove("hidden");
+      document.getElementById("page-barback-btn").classList.remove("hidden");
+      document.getElementById("delivery-stream-btn").classList.remove("hidden");
+
+      document.getElementById("tab-terminal").classList.remove("hidden");
+      document.getElementById("tab-kds").classList.remove("hidden");
+      document.getElementById("tab-redbook").classList.remove("hidden");
+      document.getElementById("tab-reports").classList.remove("hidden");
+
+    function getActiveGatewayMode() {
+      return (venueAlertSettings && venueAlertSettings.payment_gateway_mode) || "STRIPE_CARBON";
+    }
+
+    const _c2OrigOpenClosed = openClosedChecksModal;
+    openClosedChecksModal = async function() {
+      await _c2OrigOpenClosed();
+      activeClosedChecksTab = "SHIFT";
+      const inp = document.getElementById("closed-check-search-input");
+      if (inp) inp.value = "";
+      switchClosedChecksVaultTab("SHIFT");
+    };
+
+    async function loadHistoricalChargebackVault() {
+      const rows = await fetchScopedOrFallback("orders", "created_at", false, 1000);
+      chargebackVaultRows = (rows || []).filter(function(o) {
+        const st = String(o.status || "").toUpperCase();
+        return st === "CLOSED" || st === "VOIDED" || st === "CHARGEBACK" || Number(o.discount_amount || 0) > 0;
+      });
+      renderHistoricalChargebackVault();
+    }
+
+    function renderHistoricalChargebackVault() {
+      const box = document.getElementById("closed-checks-modal-list");
+      if (!box) return;
+      const dateFilter = String((document.getElementById("cc-vault-date-input") || {}).value || "").trim();
+      const q = String((document.getElementById("cc-vault-query-input") || {}).value || "").trim().toLowerCase().replace(/^#/, "");
+
+      const matches = chargebackVaultRows.filter(function(o) {
+        if (dateFilter) {
+          const rowIso = o.created_at ? toLocalIsoDateStr(new Date(o.created_at)) : "";
+          if (rowIso !== dateFilter) return false;
+        }
+        if (!q) return true;
+        const hay = [
+          String(o.check_number || ""),
+          String(o.tab_name || ""),
+          String(o.staff_name || ""),
+          String(o.processor_ref || ""),
+          String(o.payment_method || ""),
+          String(o.status || "")
+        ].join(" ").toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+   function switchClosedChecksVaultTab(mode) {
+      activeClosedChecksTab = mode === "VAULT" ? "VAULT" : "SHIFT";
+      const tabShift = document.getElementById("cc-tab-shift");
+      const tabVault = document.getElementById("cc-tab-vault");
+      const shiftBar = document.getElementById("cc-shift-filter-bar");
+      const vaultBar = document.getElementById("cc-vault-filter-bar");
+
+      if (tabShift) tabShift.className = activeClosedChecksTab === "SHIFT"
+        ? "px-3 py-1.5 rounded-lg font-black bg-sky-500 text-slate-950"
+        : "px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-slate-300 border border-slate-700";
+      if (tabVault) tabVault.className = activeClosedChecksTab === "VAULT"
+        ? "px-3 py-1.5 rounded-lg font-black bg-amber-500 text-slate-950"
+        : "px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-amber-300 border border-amber-500/40";
+
+      if (shiftBar) shiftBar.classList.toggle("hidden", activeClosedChecksTab !== "SHIFT");
+      if (vaultBar) {
+        vaultBar.classList.toggle("hidden", activeClosedChecksTab !== "VAULT");
+        vaultBar.classList.toggle("flex", activeClosedChecksTab === "VAULT");
+      }
+
+    function filterAndRenderClosedChecks() {
+      const box = document.getElementById("closed-checks-modal-list");
+      if (!box) return;
+      const rawQ = String((document.getElementById("closed-check-search-input") || {}).value || "").trim().toLowerCase().replace(/^#/, "");
+      const list = (recentClosedChecksList || []).filter(function(c) {
+        if (!rawQ) return true;
+        const hay = [
+          String(c.check_number || ""),
+          String(c.tab_name || ""),
+          String(c.staff_name || ""),
+          String(c.payment_method || "")
+        ].join(" ").toLowerCase();
+        return hay.indexOf(rawQ) !== -1;
+      });
+      const cntEl = document.getElementById("closed-check-search-count");
+      if (cntEl) cntEl.textContent = list.length + " check(s)";
+function openCashExpenseModal(mode) {
+  const dir = String(mode || "PAID_OUT").toUpperCase() === "PAID_IN" ? "PAID_IN" : "PAID_OUT";
+  const dirEl = document.getElementById("cash-expense-direction");
+  const titleEl = document.getElementById("cash-expense-modal-title");
+  const amtEl = document.getElementById("cash-expense-amount");
+  const reasonEl = document.getElementById("cash-expense-reason");
+  const pinEl = document.getElementById("cash-expense-pin");
+  const modalEl = document.getElementById("cash-expense-modal");
+
+  if (dirEl) dirEl.value = dir;
+  if (titleEl) {
+    titleEl.textContent = dir === "PAID_IN" ? "Cash Paid-In" : "Cash Paid-Out";
+  }
+  if (amtEl) amtEl.value = "";
+  if (reasonEl) reasonEl.value = "";
+  if (pinEl) pinEl.value = "";
+  if (modalEl) modalEl.classList.remove("hidden");
+  if (amtEl) setTimeout(() => amtEl.focus(), 20);
+}
+
+function closeCashExpenseModal() {
+  const modalEl = document.getElementById("cash-expense-modal");
+  if (modalEl) modalEl.classList.add("hidden");
+}
+
+async function confirmCashExpenseEntry() {
+  const dirEl = document.getElementById("cash-expense-direction");
+  const amtEl = document.getElementById("cash-expense-amount");
+  const reasonEl = document.getElementById("cash-expense-reason");
+  const pinEl = document.getElementById("cash-expense-pin");
+
+  const dir = String(dirEl ? dirEl.value : "PAID_OUT").toUpperCase() === "PAID_IN" ? "PAID_IN" : "PAID_OUT";
+  const actionType = dir === "PAID_IN" ? "CASH_PAID_IN" : "CASH_PAID_OUT";
+  const amount = Number(amtEl ? amtEl.value : 0);
+  const reason = String(reasonEl ? reasonEl.value : "").trim();
+  const pinVal = String(pinEl ? pinEl.value : "").trim();
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("Enter a valid dollar amount greater than $0.00.", "warn");
+    }
+    return;
+  }
+
+  if (pinVal) {
+    const mgr = pinVal === "2424"
+      ? { full_name: "Michael Ricks (Master Override)", role_tier: "Owner" }
+      : (typeof staffList !== "undefined" && Array.isArray(staffList)
+          ? staffList.find((s) => String(s.pin_code) === pinVal)
+          : null);
+
+
+  const staffWho = typeof currentUser !== "undefined" && currentUser && currentUser.full_name ? currentUser.full_name : "Terminal";
+  const noteText = reason || (dir === "PAID_IN" ? "Cash Paid-In" : "Cash Paid-Out");
+  const station = typeof terminalStationId !== "undefined" ? terminalStationId : "POS";
+
+  if (typeof safeInsertWithColumnFallback === "function") {
+    await safeInsertWithColumnFallback("governance_audits", {
+      venue_id: typeof VENUE_ID !== "undefined" ? VENUE_ID : null,
+      audit_type: actionType,
+      action_type: actionType,
+      severity: "WARNING",
+      staff_name: staffWho,
+      approver_name: approverName,
+      requested_by: staffWho,
+      approved_by: approverName,
+      approver_tier: approverTier,
+      reason: noteText,
+      amount_affected: amount,
+      summary: actionType + " $" + amount.toFixed(2) + " at " + station + " by " + staffWho + " (Auth: " + approverName + ") - " + noteText
+    });
+  }
+
+  closeCashExpenseModal();
+
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast(
+      (dir === "PAID_IN" ? "Cash Paid-In ($" : "Cash Paid-Out ($") + amount.toFixed(2) + ") logged!",
+      "success"
+    );
+  }
+}
+  <!-- MODAL 10B: OWNER / ADMIN / MANAGER CASH PAID-IN & PAID-OUT -->
+  <div id="cash-expense-modal" class="hidden fixed inset-0 z-[86] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="titanium-panel rounded-2xl max-w-md w-full p-6 space-y-4 border border-amber-500/50">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider text-amber-400">Owner / Admin / Manager Drawer Expense</span>
+          <h3 id="cash-expense-modal-title" class="text-lg font-black text-white">💵 Cash Expense</h3>
+        </div>
+        <button type="button" onclick="closeCashExpenseModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <input type="hidden" id="cash-expense-direction" value="PAID_OUT" />
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Amount ($)</label>
+          <input id="cash-expense-amount" type="number" min="0.01" step="0.01" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-black" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Reason / Payee / Expense Note</label>
+          <input id="cash-expense-reason" type="text" placeholder="e.g. Ice / Vendor Drop / Change Bank" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-amber-400 uppercase mb-1">Owner / Admin / Manager PIN</label>
+          <input id="cash-expense-pin" type="password" maxlength="4" placeholder="4-Digit Executive PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-black" />
+        </div>
+      </div>
+      <button type="button" onclick="confirmCashExpenseEntry()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">✓ Authorize & Log Cash Entry</button>
+    </div>
+    <!-- COMP / DISCOUNT % OR $ CONTROLS -->
+      <div id="override-comp-wrap" class="hidden space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <label class="block text-[11px] font-bold text-amber-400 uppercase">Comp / Discount Mode</label>
+          <div class="flex gap-1 text-[10px] font-black">
+            <button type="button" id="comp-mode-pct" onclick="setCompDiscountMode('PCT')" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950">% Percent</button>
+            <button type="button" id="comp-mode-amt" onclick="setCompDiscountMode('AMT')" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300">$ Dollar</button>
+          </div>
+        </div>
+        <div id="comp-pct-presets" class="grid grid-cols-4 gap-1.5 text-xs font-black">
+          <button type="button" onclick="applyQuickCompPreset(10)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300">10%</button>
+          <button type="button" onclick="applyQuickCompPreset(20)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300">20%</button>
+          <button type="button" onclick="applyQuickCompPreset(50)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300">50%</button>
+          <button type="button" onclick="applyQuickCompPreset(100)" class="py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200">100%</button>
+        </div>
+        <input id="override-comp-amount" type="number" min="0" step="0.01" placeholder="Enter % (e.g. 20) — Blank = 100% Comp" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-bold" />
+      </div>
+
+      <div id="override-transfer-wrap" class="hidden">
+        <label class="block text-[11px] font-bold text-sky-400 uppercase mb-1">Transfer Tab To Employee</label>
+        <select id="override-transfer-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"></select>
+      </div>
+<!-- MODAL 2: MANAGER OVERRIDE (COMP % / $, VOID TICKET, VOID SINGLE POST-SEND ITEM, REOPEN CHECK, TRANSFER) -->
+  <div id="override-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[85] flex items-center justify-center p-4">
+    <div class="titanium-panel rounded-2xl max-w-md w-full p-6 space-y-4 border border-amber-500/40">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-black text-amber-400">🔒 Manager Override Required</h3>
+        <button onclick="closeOverrideModal()" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-300">Action: <strong id="override-action-label" class="text-white">--</strong></p>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Mandatory Reason Code</label>
+        <select id="override-reason-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+          <option value="Spill / Remake">Spill / Bar Remake</option>
+          <option value="Guest Recovery">Guest Service Recovery</option>
+          <option value="VIP Host Comp">VIP Host / Promoter Allocation</option>
+          <option value="Server Ring Error">Server / Bartender Ring Error</option>
+          <option value="Post-Send Item Void">Post-Send Kitchen/Bar Void</option>
+          <option value="Tender Adjustment / Reopen">Closed Check Reopen / Tender Fix</option>
+          <option value="Check Transfer">Approved Check Transfer</option>
+        </select>
+      </div>
+   
