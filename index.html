@@ -129,7 +129,8 @@
 
       <div class="text-center">
         <div class="mb-3 flex justify-center">
-          <img id="lockscreen-venue-logo-img" alt="Venue Logo" onerror="handleVenueLogoError()" class="hidden max-h-20 max-w-[220px] rounded-xl object-contain border border-slate-800 bg-slate-950/80 px-3 py-1.5 shadow-lg" />
+          <img id="lockscreen-venue-logo-img" alt="Screensaver Venue Logo" data-branding-target="screensaver" onerror="handleVenueLogoError()" class="hidden max-h-20 max-w-[220px] rounded-xl object-contain border border-slate-800 bg-slate-950/80 px-3 py-1.5 shadow-lg" />
+<span data-branding-target="screensaver" class="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mt-1">Screensaver / Lockscreen Branding Only</span>
         </div>
         <div class="inline-block px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wider uppercase mb-2">
           Two-Tier Timeclock & Register Access
@@ -1647,9 +1648,11 @@
         <button type="button" onclick="applyModQuickChip('Guest / VIP Assistance Needed')" class="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/50 text-purple-200">🥂 Guest / VIP Assistance</button>
         <button type="button" onclick="applyModQuickChip('86 / Low Stock Alert')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-200">📦 86 / Low Stock</button>
       </div>
-      <div id="mod-chat-thread-list" class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2 max-h-52 overflow-y-auto text-xs">
-        <div class="text-slate-500 text-center py-2">No live MOD chat messages yet.</div>
-      </div>
+      <!-- /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat moved to March Communication Hub
+<div id="mod-chat-thread-list" class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2 max-h-52 overflow-y-auto text-xs">
+  <div class="text-slate-500 text-center py-2">No live MOD chat messages yet.</div>
+</div>
+*/ -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
         <button type="button" onclick="dispatchModPage(false)" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase">📲 Fire Relay & Floor Page</button>
         <a id="page-mod-native-sms-link" href="sms:" onclick="dispatchModPage(true)" class="w-full py-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-black text-xs uppercase text-center flex items-center justify-center">💬 1-Tap Native Cell SMS</a>
