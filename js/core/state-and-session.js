@@ -47,6 +47,75 @@ function isSalesRingAuthorized(user) {
   return SALES_RING_ROLES.some((allowed) => r === allowed || r.indexOf(allowed) !== -1);
 }
 
+// Unified POS-Energized Module Gate: Subscription Entitlement + Role/PIN Permission
+function getVenueModuleAccess(moduleKey, user) {
+  const modU = String(moduleKey || "").trim().toUpperCase();
+  const activeUser = user !== undefined ? user : currentUser;
+  const entMap = typeof normalizeEntitlementMap === "function"
+    ? normalizeEntitlementMap(Object.assign(
+        {},
+        (typeof venueRecord !== "undefined" && venueRecord && venueRecord.entitlements) || {},
+        (typeof venueEntitlements !== "undefined" && venueEntitlements) || {}
+      ))
+    : {
+        bar: Boolean(venueEntitlements && (venueEntitlements.bar_engine_enabled || venueEntitlements.bar_engine_active || venueEntitlements.bar_enabled)),
+        kitchen: Boolean(venueEntitlements && (venueEntitlements.kitchen_engine_enabled || venueEntitlements.kitchen_engine_active || venueEntitlements.kitchen_enabled)),
+        feeder: Boolean(venueEntitlements && (venueEntitlements.feeder_engine_enabled || venueEntitlements.feeder_engine_active || venueEntitlements.feeder_enabled)),
+        loss: Boolean(venueEntitlements && (venueEntitlements.loss_engine_enabled || venueEntitlements.loss_engine_active || venueEntitlements.loss_enabled)),
+        portal: Boolean(venueEntitlements && (venueEntitlements.sovereign_portal_enabled || venueEntitlements.portal_active)),
+        push: Boolean(venueEntitlements && (venueEntitlements.mobile_push_enabled || venueEntitlements.comm_hub_enabled))
+      };
+
+  const subscribed = modU === "BAR"
+    ? entMap.bar
+    : modU === "KITCHEN"
+    ? entMap.kitchen
+    : modU === "FEEDER"
+    ? entMap.feeder
+    : modU === "LOSS"
+    ? entMap.loss
+    : modU === "PORTAL"
+    ? entMap.portal
+    : false;
+
+  const isPrivileged = Boolean(isInstallerSessionActive || (activeUser && isCurrentUserMgmt()));
+  const roleUpper = activeUser ? getNormalizedRole(activeUser).toUpperCase() : "";
+
+  let rolePermitted = isPrivileged;
+  if (!rolePermitted && activeUser) {
+    if (modU === "KITCHEN") rolePermitted = ["CHEF", "EXEC CHEF", "SOUS CHEF", "LINE COOK", "PREP", "BARTENDER", "SERVER"].some((k) => roleUpper.indexOf(k) !== -1);
+    else if (modU === "BAR") rolePermitted = ["BARTENDER", "BARBACK", "SERVER", "BOTTLE GIRL", "BOTTLE_GIRL"].some((k) => roleUpper.indexOf(k) !== -1);
+    else if (modU === "FEEDER") rolePermitted = ["HOST", "PROMOTER", "MARKETING", "VIP"].some((k) => roleUpper.indexOf(k) !== -1);
+    else if (modU === "LOSS") rolePermitted = ["MOD", "MANAGER", "ADMIN", "OWNER", "INSTALLER"].includes(roleUpper);
+  }
+
+  return {
+    module: modU,
+    subscribed,
+    rolePermitted,
+    unlocked: Boolean(isInstallerSessionActive || (subscribed && rolePermitted))
+  };
+}
+
+function isModuleEnabledForVenue(moduleKey, user) {
+  return getVenueModuleAccess(moduleKey, user).unlocked;
+}
+
+function syncUnifiedModuleAccess() {
+  if (typeof applyCarbonAddonVisibility === "function") applyCarbonAddonVisibility();
+  document.querySelectorAll("[data-pos-module]").forEach((el) => {
+    const mod = el.getAttribute("data-pos-module");
+    const access = getVenueModuleAccess(mod);
+    el.dataset.subscribed = String(access.subscribed);
+    el.dataset.rolePermitted = String(access.rolePermitted);
+    el.classList.toggle("module-gated-locked", !access.unlocked);
+  });
+}
+
+window.getVenueModuleAccess = getVenueModuleAccess;
+window.isModuleEnabledForVenue = isModuleEnabledForVenue;
+window.syncUnifiedModuleAccess = syncUnifiedModuleAccess;
+
 function getStaffNameById(staffId) {
   if (!staffId) return "Unassigned";
   const found = staffList.find((s) => s.id === staffId);
@@ -98,6 +167,7 @@ function syncSlice1ScopeUi() {
       : "px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase";
   }
 
+  syncUnifiedModuleAccess();
   if (typeof syncInstallerStudioVisibility === "function") {
     syncInstallerStudioVisibility();
   }
@@ -134,7 +204,6 @@ function updatePinDots() {
     }
   }
 }
-
 async function fetchActiveShiftForUser(user) {
   if (!user) return null;
   const normName = String(user.full_name || "").trim().toLowerCase();
@@ -508,6 +577,7 @@ async function loginStaff(user, fastResume) {
     if (el) el.classList.remove("hidden");
   });
   syncKdsTabVisibility();
+  syncUnifiedModuleAccess();
 
   if (isCurrentUserMgmt()) {
     ["tab-loader", "tab-engines"].forEach((id) => {
@@ -1093,3 +1163,5 @@ document.addEventListener("focusin", (e) => {
   const kb = document.getElementById("carbon-touch-keyboard");
   if (kb) kb.classList.remove("hidden");
 });
+
+Install **Part 1** of `js/core/state-and-session.js` and confirm when ready for the next step.
