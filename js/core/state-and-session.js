@@ -928,7 +928,70 @@ if (tabName === "engines") {
     }
   }
 }
+function getVenueModuleAccess(moduleKey) {
+  const key = String(moduleKey || "").trim().toUpperCase();
+  const entSource =
+    (typeof activeVenueEntitlements !== "undefined" && activeVenueEntitlements) ||
+    (typeof state !== "undefined" && state && state.entitlements) ||
+    {};
 
+  const flagMap = {
+    BAR: Boolean(entSource.bar_enabled ?? entSource.bar ?? false),
+    KITCHEN: Boolean(entSource.kitchen_enabled ?? entSource.kitchen ?? false),
+    FEEDER: Boolean(entSource.feeder_enabled ?? entSource.feeder ?? false),
+    LOSS: Boolean(entSource.loss_enabled ?? entSource.loss ?? false),
+    PORTAL: Boolean(entSource.portal_enabled ?? entSource.portal ?? true)
+  };
+
+  const subscribed = Object.prototype.hasOwnProperty.call(flagMap, key) ? flagMap[key] : false;
+  const role = String(
+    (typeof currentUser !== "undefined" && currentUser && (currentUser.role || currentUser.access_level)) || ""
+  ).toUpperCase();
+
+  let rolePermitted = subscribed;
+  if (role) {
+    if (/OWNER|ADMIN|GM|EXECUTIVE|MASTER/.test(role)) {
+      rolePermitted = subscribed;
+    } else if (key === "KITCHEN") {
+      rolePermitted = subscribed && /KITCHEN|CHEF|BOH|FOH|BARTENDER|SERVER|MOD|MANAGER/.test(role);
+    } else if (key === "BAR") {
+      rolePermitted = subscribed && /BAR|BARTENDER|FOH|MOD|MANAGER/.test(role);
+    } else if (key === "FEEDER") {
+      rolePermitted = subscribed && /MARKETING|HOST|VIP|MOD|MANAGER/.test(role);
+    } else if (key === "LOSS") {
+      rolePermitted = subscribed && /MOD|MANAGER|LOSS/.test(role);
+    }
+  }
+
+  return {
+    module: key,
+    subscribed,
+    rolePermitted,
+    unlocked: Boolean(subscribed && rolePermitted)
+  };
+}
+
+function isModuleEnabledForVenue(moduleKey) {
+  return Boolean(getVenueModuleAccess(moduleKey).unlocked);
+}
+
+function syncUnifiedModuleAccess() {
+  const gatedNodes = document.querySelectorAll("[data-pos-module]");
+  gatedNodes.forEach((node) => {
+    const mod = String(node.getAttribute("data-pos-module") || "").trim().toUpperCase();
+    if (!mod || mod === "PORTAL") return;
+    const access = getVenueModuleAccess(mod);
+    node.setAttribute("data-module-unlocked", access.unlocked ? "true" : "false");
+  });
+
+  if (typeof renderPosGatedModuleCards === "function") {
+    renderPosGatedModuleCards();
+  }
+}
+
+window.getVenueModuleAccess = getVenueModuleAccess;
+window.isModuleEnabledForVenue = isModuleEnabledForVenue;
+window.syncUnifiedModuleAccess = syncUnifiedModuleAccess;
 function getSelectedWipeScopes() {
   return [
     "wipe-scope-orders",
