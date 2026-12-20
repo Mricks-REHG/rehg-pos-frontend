@@ -416,12 +416,21 @@
             </div>
           </div>
 
-          <div id="gift-card-panel" class="hidden rounded-xl bg-slate-950 border border-emerald-500/40 p-3 space-y-2 text-xs">
-            <div class="flex items-center gap-2">
-              <input id="gift-card-code-input" type="text" placeholder="Gift Card Code (e.g. GC-1001)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold uppercase" />
-              <button type="button" onclick="lookupGiftCardBalance()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-black">Lookup</button>
-            </div>
-            <div id="gift-card-balance-meta" class="text-[11px] text-slate-400">Enter card number to verify or deduct balance.</div>
+         <div id="gift-card-panel" class="hidden rounded-xl bg-slate-950 border border-emerald-500/40 p-3 space-y-2 text-xs">
+  <div class="flex items-center gap-2">
+    <input
+      id="gift-card-code-input"
+      type="text"
+      autocomplete="off"
+      placeholder="Swipe gift card or enter code (e.g. GC-1001)"
+      oninput="handleGiftCardSwipeInput(this.value)"
+      class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono font-bold uppercase"
+    />
+    <button type="button" onclick="lookupGiftCardBalance()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-black">Lookup</button>
+  </div>
+  <p id="gift-card-swipe-status" class="text-[11px] font-mono text-emerald-300">Ready for swipe or scan</p>
+  <div id="gift-card-balance-meta" class="text-[11px] text-slate-400">Enter card number to verify or deduct balance.</div>
+</div>
           </div>
 
           <div id="delivery-tender-panel" class="hidden rounded-xl bg-slate-950 border border-orange-500/40 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1764,7 +1773,51 @@
       </div>
     </div>
   </div>
+<div
+  id="close-cc-tip-modal"
+  class="hidden fixed inset-0 z-[72] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+>
+  <div class="titanium-panel rounded-2xl max-w-sm w-full p-5 space-y-4 border border-sky-500/50 text-slate-100">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <span class="text-[10px] font-black uppercase tracking-wider text-sky-400">Final Card Closeout</span>
+        <h3 class="text-lg font-black text-white">💳 Close Credit Card Check</h3>
+      </div>
+      <span id="close-cc-order-id" class="text-xs font-mono text-slate-400"></span>
+    </div>
 
+    <div class="space-y-1.5 text-xs">
+      <label for="close-cc-tip-input" class="block text-[10px] font-bold uppercase text-emerald-400">
+        Credit Card Tip ($)
+      </label>
+      <input
+        id="close-cc-tip-input"
+        type="number"
+        step="0.01"
+        min="0"
+        placeholder="0.00"
+        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-right text-sm font-black text-white"
+      />
+    </div>
+
+    <div class="flex items-center justify-end gap-2 pt-1">
+      <button
+        type="button"
+        onclick="document.getElementById('close-cc-tip-modal').classList.add('hidden')"
+        class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        onclick="finalizeCloseCreditCardCheck()"
+        class="flex-1 py-2.5 px-4 rounded-xl text-xs font-black uppercase bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+      >
+        Enter Tip & Final Close
+      </button>
+    </div>
+  </div>
+</div>
   <!-- MODAL 9: CLOSED CHECKS DRAWER -->
   <div id="closed-checks-modal" class="hidden fixed inset-0 z-[75] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="titanium-panel rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-sky-500/50">
