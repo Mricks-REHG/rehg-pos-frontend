@@ -3114,8 +3114,12 @@ function buildCarbonZReportEmailPayload(snapshot) {
     snap.venue_id || (typeof VENUE_ID !== "undefined" ? VENUE_ID : "") || ""
   ).trim();
   const resolvedVenueCode = String(
-    snap.venue_code || (typeof VENUE_CODE !== "undefined" ? VENUE_CODE : "") || "DEFAULT"
+    snap.venue_code || (typeof VENUE_CODE !== "undefined" ? VENUE_CODE : "") || "CARBON_HQ"
   ).trim();
+  const customCats = typeof customVenueCategories !== "undefined" && Array.isArray(customVenueCategories)
+    ? customVenueCategories.slice()
+    : [];
+  const subgroups = typeof getVenueSubgroupsStore === "function" ? getVenueSubgroupsStore() : {};
 
   return {
     from: "reports@rehgcarbon.com",
@@ -3126,6 +3130,8 @@ function buildCarbonZReportEmailPayload(snapshot) {
     snapshot: Object.assign({}, snap, {
       venue_id: resolvedVenueId,
       venue_code: resolvedVenueCode,
+      custom_categories: customCats,
+      subgroups_store: subgroups,
       sender_email: "reports@rehgcarbon.com"
     })
   };
