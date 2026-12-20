@@ -432,7 +432,6 @@
   <p id="gift-card-swipe-status" class="text-[11px] font-mono text-emerald-300">Ready for swipe or scan</p>
   <div id="gift-card-balance-meta" class="text-[11px] text-slate-400">Enter card number to verify or deduct balance.</div>
 </div>
-          </div>
 
           <div id="delivery-tender-panel" class="hidden rounded-xl bg-slate-950 border border-orange-500/40 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
             <select id="other-delivery-app-name" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-bold">
@@ -2031,7 +2030,9 @@
   <script>
     (function bootCarbonTerminal() {
       if (typeof scrubLegacySampleUiHooks === "function") scrubLegacySampleUiHooks();
-      if (typeof ensureModChatRealtime === "function") ensureModChatRealtime();
+     /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat deferred to March Communication Hub
+if (typeof ensureModChatRealtime === "function") ensureModChatRealtime();
+*/
       if (typeof initCarbonOS === "function") initCarbonOS();
     })();
   </script>
