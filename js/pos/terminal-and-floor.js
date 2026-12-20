@@ -252,6 +252,97 @@ function setMenuCategory(cat) {
     renderMenuGrid();
   }
 }
+function parseCardSwipeTrack(rawSwipeOrInput) {
+  const raw = String(rawSwipeOrInput || "").trim();
+  const track1Match = raw.match(/%B?(\d{10,24})\^/);
+  const track2Match = raw.match(/;(\d{10,24})=/);
+  const digitsOnly = raw.replace(/\D+/g, "");
+  const cardNumber = (track1Match && track1Match[1]) || (track2Match && track2Match[1]) || digitsOnly;
+  return {
+    raw,
+    cardNumber,
+    last4: cardNumber.length >= 4 ? cardNumber.slice(-4) : cardNumber,
+    isSwipe: Boolean(track1Match || track2Match || raw.includes("%") || raw.includes(";"))
+  };
+}
+
+async function openCloseCreditCardTab(orderId) {
+  const targetOrder =
+    (typeof activeOrders !== "undefined" && Array.isArray(activeOrders)
+      ? activeOrders.find((o) => String(o.id) === String(orderId))
+      : null) ||
+    (typeof currentOrder !== "undefined" ? currentOrder : null);
+  if (!targetOrder) {
+    if (typeof showCarbonToast === "function") showCarbonToast("No active credit card check selected.", "warn");
+    return;
+  }
+  const modal = document.getElementById("close-cc-tip-modal");
+  const orderRefEl = document.getElementById("close-cc-order-id");
+  const tipInput = document.getElementById("close-cc-tip-input");
+  if (orderRefEl) orderRefEl.textContent = String(targetOrder.id || "");
+  if (tipInput) {
+    tipInput.value = Number(targetOrder.cc_tip || targetOrder.tip_amount || 0).toFixed(2);
+    tipInput.focus();
+  }
+  if (modal) modal.classList.remove("hidden");
+}
+
+async function finalizeCloseCreditCardCheck() {
+  const orderRefEl = document.getElementById("close-cc-order-id");
+  const tipInput = document.getElementById("close-cc-tip-input");
+  const modal = document.getElementById("close-cc-tip-modal");
+  const targetId = orderRefEl ? orderRefEl.textContent.trim() : "";
+  const tipAmount = Math.max(0, Number(tipInput ? tipInput.value : 0) || 0);
+
+  const targetOrder =
+    (typeof activeOrders !== "undefined" && Array.isArray(activeOrders)
+      ? activeOrders.find((o) => String(o.id) === String(targetId))
+      : null) ||
+    (typeof currentOrder !== "undefined" ? currentOrder : null);
+  if (!targetOrder) return;
+
+  const baseTotal = Number(targetOrder.total_due || targetOrder.total || 0);
+  targetOrder.cc_tip = Number(tipAmount.toFixed(2));
+  targetOrder.tip_amount = Number(tipAmount.toFixed(2));
+  targetOrder.final_total = Number((baseTotal + targetOrder.cc_tip).toFixed(2));
+  targetOrder.status = "CLOSED";
+  targetOrder.closed_at = new Date().toISOString();
+
+  if (typeof UUID_REGEX !== "undefined" && UUID_REGEX.test(String(targetOrder.id || "")) && typeof safeUpdateWithColumnFallback === "function") {
+    await safeUpdateWithColumnFallback("orders", "id", targetOrder.id, {
+      cc_tip: targetOrder.cc_tip,
+      tip_amount: targetOrder.tip_amount,
+      final_total: targetOrder.final_total,
+      status: "CLOSED",
+      closed_at: targetOrder.closed_at
+    });
+  }
+
+  if (modal) modal.classList.add("hidden");
+  if (typeof renderTicket === "function") renderTicket();
+  if (typeof refreshCarbonReports === "function") await refreshCarbonReports();
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast("💳 Credit card check closed with $" + targetOrder.cc_tip.toFixed(2) + " tip.", "ok");
+  }
+}
+
+function handleGiftCardSwipeInput(rawValue) {
+  const parsed = parseCardSwipeTrack(rawValue);
+  const cardNumEl = document.getElementById("gift-card-number-input");
+  const badgeEl = document.getElementById("gift-card-swipe-status");
+  if (cardNumEl && parsed.cardNumber) cardNumEl.value = parsed.cardNumber;
+  if (badgeEl) {
+    badgeEl.textContent = parsed.cardNumber
+      ? (parsed.isSwipe ? "Swiped Card •••• " : "Card •••• ") + parsed.last4
+      : "Ready for swipe or scan";
+  }
+  return parsed;
+}
+
+window.parseCardSwipeTrack = parseCardSwipeTrack;
+window.openCloseCreditCardTab = openCloseCreditCardTab;
+window.finalizeCloseCreditCardCheck = finalizeCloseCreditCardCheck;
+window.handleGiftCardSwipeInput = handleGiftCardSwipeInput;
 function isManagerOrHigherRole(user) {
   if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) return true;
   const targetUser = user || (typeof currentUser !== "undefined" ? currentUser : null);
