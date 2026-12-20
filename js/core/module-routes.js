@@ -122,6 +122,21 @@
     );
   }
 
+  function triggerModuleSync(moduleKey) {
+    const cleanKey = String(moduleKey || "").trim().toUpperCase();
+    if (!cleanKey) return;
+    if (
+      typeof window.CarbonTrojanEnergizer !== "undefined" &&
+      window.CarbonTrojanEnergizer &&
+      typeof window.CarbonTrojanEnergizer.energize === "function"
+    ) {
+      window.CarbonTrojanEnergizer.energize(
+        { type: "MODULE_ROUTE_ACTIVE", module: cleanKey },
+        cleanKey
+      );
+    }
+  }
+
   function promptModuleUpgrade(moduleKey) {
     const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
     const cfg = getModuleRouteConfig(cleanKey);
@@ -179,6 +194,7 @@
       return false;
     }
     applyModulePwaManifest(cfg.key);
+    triggerModuleSync(cfg.key);
     window.location.href = buildModuleAppUrl(cfg.key);
     return true;
   }
@@ -189,6 +205,7 @@
       const route = MODULE_ROUTE_DEFS[key].routePath;
       if (path.endsWith(route) || path.includes(route + "/")) {
         applyModulePwaManifest(key);
+        triggerModuleSync(key);
         return key;
       }
     }
