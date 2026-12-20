@@ -1566,4 +1566,577 @@ const _c4OrigSealZTape = sealNightlyZTapeAndDispatch;
             </button>
           </div>
         </div>
+function getCarbonReportEmailConfig() {
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  const recRaw = localStorage.getItem("carbon_report_recipients_" + venueKey) || localStorage.getItem("carbon_report_recipients") || "";
+  const senderRaw = localStorage.getItem("carbon_report_sender_" + venueKey) || localStorage.getItem("carbon_report_sender") || "";
+  const webhookRaw = localStorage.getItem("carbon_report_webhook_url_" + venueKey) || localStorage.getItem("carbon_report_webhook_url") || "";
+  const recipients = Array.isArray(window.CARBON_REPORT_RECIPIENTS) && window.CARBON_REPORT_RECIPIENTS.length
+    ? window.CARBON_REPORT_RECIPIENTS.map((e) => String(e).trim()).filter(Boolean)
+    : recRaw.split(/[;,\s]+/).map((e) => e.trim()).filter(Boolean);
+  return {
+    recipients,
+    sender: String(window.CARBON_REPORT_SENDER || senderRaw || "").trim(),
+    webhookUrl: String(window.CARBON_REPORT_WEBHOOK_URL || webhookRaw || "").trim()
+  };
+}
+
+function setCarbonReportEmailConfig(cfg) {
+  const opts = cfg && typeof cfg === "object" ? cfg : {};
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  if (opts.recipients !== undefined) {
+    const list = Array.isArray(opts.recipients)
+      ? opts.recipients.map((e) => String(e).trim()).filter(Boolean)
+      : String(opts.recipients || "").split(/[;,\s]+/).map((e) => e.trim()).filter(Boolean);
+    window.CARBON_REPORT_RECIPIENTS = list;
+    localStorage.setItem("carbon_report_recipients_" + venueKey, list.join(", "));
+  }
+  if (opts.sender !== undefined) {
+    const s = String(opts.sender || "").trim();
+    window.CARBON_REPORT_SENDER = s;
+    localStorage.setItem("carbon_report_sender_" + venueKey, s);
+  }
+  if (opts.webhookUrl !== undefined) {
+    const u = String(opts.webhookUrl || "").trim();
+    window.CARBON_REPORT_WEBHOOK_URL = u;
+    localStorage.setItem("carbon_report_webhook_url_" + venueKey, u);
+  }
+  return getCarbonReportEmailConfig();
+}
+
+async function sendCarbonReportEmail(payload) {
+  const data = payload && typeof payload === "object" ? payload : {};
+  const cfg = typeof getCarbonReportEmailConfig === "function"
+    ? getCarbonReportEmailConfig()
+    : { recipients: [], sender: "", webhookUrl: "" };
+  const recipients = Array.isArray(data.recipients) && data.recipients.length
+    ? data.recipients
+    : (Array.isArray(cfg.recipients) ? cfg.recipients : []);
+  const sender = String(data.sender || cfg.sender || "").trim();
+  const rawWebhook = String(data.webhookUrl || cfg.webhookUrl || "").trim();
+  const isValidHttpUrl = (u) => {
+    if (!/^https?:\/\//i.test(u)) return false;
+    try {
+      const parsed = new URL(u);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch (e) {
+      return false;
+    }
+  };
+  const webhookUrl = isValidHttpUrl(rawWebhook) ? rawWebhook : "";
+  const subject = String(data.subject || "REHG Carbon Shift / Z-Report").trim();
+  const textBody = String(data.textBody || "").trim();
+  const htmlBody = String(data.htmlBody || "").trim();
+
+  if (!recipients.length) {
+    return { ok: false, reason: "no_recipients" };
+  }
+
+  const bodyPayload = {
+    venue_id: typeof VENUE_ID !== "undefined" ? VENUE_ID : null,
+    venue_code: typeof VENUE_CODE !== "undefined" ? VENUE_CODE : null,
+    sender,
+    recipients,
+    subject,
+    text: textBody,
+    html: htmlBody,
+    summary: data.summary || {}
+  };
+
+  if (webhookUrl) {
+    try {
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyPayload)
+      });
+      if (typeof showCarbonToast === "function") {
+        showCarbonToast(
+          res.ok
+            ? "Shift report dispatched to " + recipients.length + " recipient(s)."
+            : "Report webhook returned HTTP " + res.status + ".",
+          res.ok ? "success" : "warn"
+        );
+      }
+      return { ok: res.ok, status: res.status, recipients };
+    } catch (err) {
+      if (typeof showCarbonToast === "function") {
+        showCarbonToast("Report webhook failed; opening mail client fallback.", "warn");
+      }
+    }
+  } else if (typeof showCarbonToast === "function") {
+    showCarbonToast("No report email webhook configured; opening mail client for " + recipients.length + " recipient(s).", "warn");
+  }
+
+  const mailtoUrl = "mailto:" + encodeURIComponent(recipients.join(","))
+    + "?subject=" + encodeURIComponent(subject)
+    + "&body=" + encodeURIComponent(textBody || subject);
+  if (typeof window.open === "function") {
+    window.open(mailtoUrl, "_blank", "noopener,noreferrer");
+  }
+  return { ok: false, fallback: "mailto", reason: webhookUrl ? "webhook_failed" : "no_webhook", recipients };
+}
+
+window.getCarbonReportEmailConfig = getCarbonReportEmailConfig;
+window.setCarbonReportEmailConfig = setCarbonReportEmailConfig;
+window.sendCarbonReportEmail = sendCarbonReportEmail;
+
+function sanitizeCarbonOrderPatch(patchObj) {
+  const allowedKeys = new Set([
+    "status", "payment_method", "subtotal", "gross_subtotal", "total_retail",
+    "discount_amount", "tax", "tax_amount", "cc_tip", "tip_amount",
+    "auto_grat", "service_fee", "total_amount", "guest_count_stated",
+    "guest_count", "split_payments", "items", "closed_at", "updated_at", "notes"
+  ]);
+  const clean = {};
+  if (!patchObj || typeof patchObj !== "object") return clean;
+  Object.keys(patchObj).forEach((k) => {
+    if (!allowedKeys.has(k)) return;
+    const v = patchObj[k];
+    if (v !== undefined) clean[k] = v;
+  });
+  return clean;
+}
+window.sanitizeCarbonOrderPatch = sanitizeCarbonOrderPatch;
+
+
+function getCarbonReportMatrixConfig() {
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  const raw = localStorage.getItem("carbon_report_matrix_" + venueKey) || localStorage.getItem("carbon_report_matrix") || "";
+  const defaults = {
+    customItems: [],
+    customCategories: [],
+    matrixRows: [
+      { key: "total_revenue", label: "Total Revenue", section: "SUMMARY", enabled: true },
+      { key: "gross_sales", label: "Gross Sales", section: "SALES", enabled: true },
+      { key: "net_sales", label: "Net Sales", section: "SALES", enabled: true },
+      { key: "tax_collected", label: "Tax Collected", section: "SALES", enabled: true },
+      { key: "gratuity_total", label: "Gratuity", section: "SALES", enabled: true },
+      { key: "service_fee_total", label: "Service Fees", section: "SALES", enabled: true },
+      { key: "closed_checks", label: "Closed Checks", section: "ACTIVITY", enabled: true },
+      { key: "guest_count", label: "Guest Count", section: "ACTIVITY", enabled: true },
+      { key: "comps_total", label: "Comps", section: "AUDITS", enabled: true },
+      { key: "voids_total", label: "Voids", section: "AUDITS", enabled: true },
+      { key: "no_sales_count", label: "No Sales", section: "AUDITS", enabled: true },
+      { key: "paid_ins", label: "Paid Ins", section: "CASH", enabled: true },
+      { key: "paid_outs", label: "Paid Outs", section: "CASH", enabled: true },
+      { key: "cash_collected", label: "Cash Collected", section: "TENDERS", enabled: true },
+      { key: "credit_cards_collected", label: "Credit Cards Collected", section: "TENDERS", enabled: true },
+      { key: "cc_tips_entered", label: "Credit Card Tips Entered", section: "TENDERS", enabled: true },
+      { key: "cash_due_to_house", label: "Cash Due To The House", section: "TENDERS", enabled: true }
+    ]
+  };
+  if (!raw) return defaults;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      customItems: Array.isArray(parsed.customItems) ? parsed.customItems : [],
+      customCategories: Array.isArray(parsed.customCategories) ? parsed.customCategories : [],
+      matrixRows: Array.isArray(parsed.matrixRows) && parsed.matrixRows.length ? parsed.matrixRows : defaults.matrixRows
+    };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function saveCarbonReportMatrixConfig(nextCfg) {
+  if (!canEditCarbonReportMatrix()) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("Only Installer or Owner can modify Z-report items, categories, or matrix.", "warn");
+    }
+    return getCarbonReportMatrixConfig();
+  }
+  const venueKey = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "DEFAULT";
+  const cur = getCarbonReportMatrixConfig();
+  const merged = {
+    customItems: Array.isArray(nextCfg && nextCfg.customItems) ? nextCfg.customItems : cur.customItems,
+    customCategories: Array.isArray(nextCfg && nextCfg.customCategories) ? nextCfg.customCategories : cur.customCategories,
+    matrixRows: Array.isArray(nextCfg && nextCfg.matrixRows) && nextCfg.matrixRows.length ? nextCfg.matrixRows : cur.matrixRows
+  };
+  localStorage.setItem("carbon_report_matrix_" + venueKey, JSON.stringify(merged));
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast("Z-report matrix & items saved.", "success");
+  }
+  return merged;
+}
+
+function addCarbonZReportItem(item) {
+  const cfg = getCarbonReportMatrixConfig();
+  const entry = {
+    id: "item_" + Date.now(),
+    label: String((item && item.label) || "Custom Item").trim(),
+    section: String((item && item.section) || "CUSTOM").trim().toUpperCase(),
+    amount: Number((item && item.amount) || 0),
+    enabled: item && item.enabled !== undefined ? Boolean(item.enabled) : true
+  };
+  cfg.customItems.push(entry);
+  return saveCarbonReportMatrixConfig(cfg);
+}
+
+function addCarbonZReportCategory(cat) {
+  const cfg = getCarbonReportMatrixConfig();
+  const token = String((cat && (cat.matchToken || cat.category || cat.name)) || "").trim().toUpperCase();
+  const label = String((cat && (cat.label || cat.name || cat.matchToken)) || "Custom Category").trim();
+  const entry = {
+    id: "cat_" + Date.now(),
+    label,
+    matchToken: token,
+    section: String((cat && cat.section) || "CATEGORIES").trim().toUpperCase(),
+    enabled: cat && cat.enabled !== undefined ? Boolean(cat.enabled) : true
+  };
+  cfg.customCategories.push(entry);
+  return saveCarbonReportMatrixConfig(cfg);
+}
+
+function upsertCarbonReportMatrixRow(row) {
+  const cfg = getCarbonReportMatrixConfig();
+  const key = String((row && row.key) || ("custom_" + Date.now())).trim();
+  const existingIdx = cfg.matrixRows.findIndex((r) => r.key === key);
+  const cleanRow = {
+    key,
+    label: String((row && row.label) || key).trim(),
+    section: String((row && row.section) || "CUSTOM").trim().toUpperCase(),
+    value: row && row.value !== undefined ? Number(row.value) : undefined,
+    enabled: row && row.enabled !== undefined ? Boolean(row.enabled) : true
+  };
+  if (existingIdx >= 0) {
+    cfg.matrixRows[existingIdx] = Object.assign({}, cfg.matrixRows[existingIdx], cleanRow);
+  } else {
+    cfg.matrixRows.push(cleanRow);
+  }
+  return saveCarbonReportMatrixConfig(cfg);
+}
+
+window.canEditCarbonReportMatrix = canEditCarbonReportMatrix;
+window.getCarbonReportMatrixConfig = getCarbonReportMatrixConfig;
+window.saveCarbonReportMatrixConfig = saveCarbonReportMatrixConfig;
+window.addCarbonZReportItem = addCarbonZReportItem;
+window.addCarbonZReportCategory = addCarbonZReportCategory;
+window.upsertCarbonReportMatrixRow = upsertCarbonReportMatrixRow;
+
+
+window.openCashExpenseModal = openCashExpenseModal;
+window.closeCashExpenseModal = closeCashExpenseModal;
+window.confirmCashExpenseEntry = confirmCashExpenseEntry;
+
+
+
+
+  const missingFns = fnChecks.filter(function(name) {
+    return typeof window[name] !== "function";
+  });
+  const report = {
+    venueCode: typeof VENUE_CODE !== "undefined" ? VENUE_CODE : null,
+    stationId: typeof terminalStationId !== "undefined" ? terminalStationId : null,
+    activeCategory: typeof activeMenuCategory !== "undefined" ? activeMenuCategory : null,
+    activeSubgroup: typeof activeMenuSubgroup !== "undefined" ? activeMenuSubgroup : null,
+    menuItemCount: Array.isArray(menuItems) ? menuItems.length : 0,
+    subgroupCount: Array.isArray(menuSubgroupsList) ? menuSubgroupsList.length : 0,
+    missingFunctions: missingFns,
+    ok: missingFns.length === 0
+  };
+  console.table([report]);
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast(
+      report.ok
+        ? "✅ Patch verification passed (" + report.menuItemCount + " menu items)."
+        : "⚠️ Missing functions: " + missingFns.join(", "),
+      report.ok ? "ok" : "warn"
+    );
+  }
+  return report;
+}
+ if (typeof sendCarbonReportEmail === "function") {
+    const _staffLabel = currentUser && currentUser.full_name ? currentUser.full_name : "Staff";
+    const _bizDate = new Date().toISOString().slice(0, 10);
+    const _summaryObj = {
+      business_date: _bizDate,
+      staff_name: _staffLabel,
+      gross_sales: Number(grossSales || 0),
+      net_sales: Number(netSales || 0),
+      tax_collected: Number(taxCollected || 0),
+      gratuity_total: Number(gratuityTotal || 0),
+      service_fee_total: Number(serviceFeeTotal || 0),
+      paid_ins: Number(paidIns || 0),
+      paid_outs: Number(paidOuts || 0),
+      cash_collected: Number(cashCollected || 0),
+      credit_cards_collected: Number(creditCardsCollected || 0),
+      cc_tips_entered: Number(ccTipsEntered || 0),
+      cash_due_to_house: Number(cashDueToHouse || 0),
+      total_revenue: Number(totalRevenue || 0),
+      closed_checks: Array.isArray(closedMine) ? closedMine.length : 0,
+      guest_count: Number(guestCount || 0)
+    };
+   function syncZReportRecipientsFromSettings() {
+      const raw = (venueAlertSettings && (venueAlertSettings.z_report_emails || venueAlertSettings.recipient_emails)) || "";
+      zReportEmailRecipients = String(raw).split(",").map(function(e) { return e.trim(); }).filter(Boolean);
+      renderZReportEmailChips();
+    }
+
+    function renderZReportEmailChips() {
+      const box = document.getElementById("zt-email-chips");
+      if (!box) return;
+      if (!zReportEmailRecipients.length) {
+        box.innerHTML = '<span class="text-[10px] text-slate-500">No recipients added yet — add Owner/GM/Accounting emails above.</span>';
+        return;
+      }
+      box.innerHTML = zReportEmailRecipients.map(function(em, idx) {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-sky-200 text-[10px] font-bold">' +
+          escHtml(em) +
+          ' <button type="button" onclick="removeZReportEmailRecipient(' + idx + ')" class="text-rose-400 hover:text-white font-black">✕</button>' +
+        '</span>';
+      }).join("");
+    }
+
+    async function addZReportEmailRecipient() {
+      const inp = document.getElementById("zt-email-add-input");
+      if (!inp || !inp.value.trim()) return;
+      inp.value.split(",").map(function(x) { return x.trim(); }).filter(Boolean).forEach(function(em) {
+        if (!zReportEmailRecipients.includes(em)) zReportEmailRecipients.push(em);
+      });
+      inp.value = "";
+      renderZReportEmailChips();
+      const joined = zReportEmailRecipients.join(", ");
+      if (document.getElementById("alert-emails")) document.getElementById("alert-emails").value = joined;
+      await safeUpdateWithColumnFallback("venue_alert_settings", "venue_id", VENUE_ID, {
+        recipient_emails: joined,
+        z_report_emails: joined
+      });
+    }
+
+    async function removeZReportEmailRecipient(idx) {
+      zReportEmailRecipients.splice(idx, 1);
+      renderZReportEmailChips();
+      const joined = zReportEmailRecipients.join(", ");
+      if (document.getElementById("alert-emails")) document.getElementById("alert-emails").value = joined;
+      await safeUpdateWithColumnFallback("venue_alert_settings", "venue_id", VENUE_ID, {
+        recipient_emails: joined,
+        z_report_emails: joined
+      });
+    }
+
+    function populateAlertSettingsForm() {
+      if (!venueAlertSettings) return;
+      document.getElementById("alert-pulse-enabled").checked = Boolean(venueAlertSettings.hourly_pulse_enabled);
+      document.getElementById("alert-win-start").value = String(venueAlertSettings.active_window_start || "16:00").slice(0, 5);
+      document.getElementById("alert-win-end").value = String(venueAlertSettings.active_window_end || "03:00").slice(0, 5);
+      document.getElementById("alert-single-limit").value = Number(venueAlertSettings.single_override_limit || 50);
+      document.getElementById("alert-shift-ceiling").value = Number(venueAlertSettings.shift_override_ceiling || 250);
+      document.getElementById("alert-channel").value = venueAlertSettings.alert_channel || "BOTH";
+      document.getElementById("alert-mod-phone").value = venueAlertSettings.mod_phone_numbers || venueAlertSettings.mod_phone || "";
+      document.getElementById("alert-barback-phone").value = venueAlertSettings.barback_phone || "";
+      document.getElementById("alert-phones").value = venueAlertSettings.owner_phone || venueAlertSettings.recipient_phones || "";
+      document.getElementById("alert-emails").value = venueAlertSettings.z_report_emails || venueAlertSettings.recipient_emails || "";
+      document.getElementById("alert-webhook").value = venueAlertSettings.sms_webhook_url || venueAlertSettings.webhook_url || "";
+      if (document.getElementById("alert-gas-relay")) {
+        document.getElementById("alert-gas-relay").value = venueAlertSettings.gas_relay_url || "";
+      }
+      document.getElementById("cfg-payment-gateway-mode").value = venueAlertSettings.payment_gateway_mode || "STRIPE_CARBON";
+      document.getElementById("cfg-stripe-pub-key").value = venueAlertSettings.stripe_publishable_key || "";
+      document.getElementById("cfg-custom-bank-url").value = venueAlertSettings.custom_bank_gateway_url || "";
+      document.getElementById("cfg-custom-terminal-id").value = venueAlertSettings.custom_merchant_terminal_id || "";
+      toggleGatewayConfigFields();
+    }
+   <button onclick="fireManualHourlyPulse()" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 text-xs font-bold">⚡ Test Hourly Pulse</button>
+          <button onclick="saveVenueAlertSettings()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">💾 Save Routing & Gateway</button>
+        </div>
+   async function saveCloseoutEmailRecipients(rawVal) {
+      const cleaned = String(rawVal || "")
+        .split(/[,\s;]+/)
+        .map(function(e) { return e.trim(); })
+        .filter(function(e) { return e.indexOf("@") !== -1; })
+        .join(", ");
+      localStorage.setItem("carbon_zreport_emails_" + VENUE_CODE, cleaned);
+      if (UUID_REGEX.test(String(VENUE_ID || ""))) {
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+          zreport_emails: cleaned,
+          updated_at: new Date().toISOString()
+        });
+      }
+      if (cleaned) showCarbonToast("📧 Saved Z-Report closeout recipients: " + cleaned, "ok");
+    }
+
+    async function buildExpandedZReportData() {
+      const [ordersRows, auditsRows] = await Promise.all([
+        fetchScopedOrFallback("orders", "created_at", false, 500),
+        fetchScopedOrFallback("governance_audits", "created_at", false, 400)
+      ]);
+      const closed = (ordersRows || []).filter(function(o) { return String(o.status || "").toUpperCase() === "CLOSED"; });
+      let grossSales = 0, netSales = 0, taxCollected = 0, ccTips = 0, gratuity = 0, serviceFees = 0;
+      let foodSales = 0, barSales = 0, bottleServiceSales = 0, hookahSales = 0;
+      let cashCollected = 0, cardCollected = 0, guestCount = 0;
+
+      closed.forEach(function(o) {
+        const items = Array.isArray(o.items) ? o.items.filter(function(i) { return !i.voided; }) : [];
+        const lineGross = items.reduce(function(s, i) { return s + Number(i.price || 0) * Number(i.qty || 1); }, 0);
+        const g = Number(o.gross_subtotal || lineGross || o.subtotal || o.total_retail || 0);
+        const n = Number(o.subtotal || o.total_retail || Math.max(0, g - Number(o.discount_amount || 0)));
+        const tx = Number(o.tax || o.tax_amount || 0);
+        const tp = Number(o.cc_tip || o.tip_amount || 0);
+        const gr = Number(o.auto_grat || 0);
+        const sf = Number(o.service_fee || 0);
+
+        grossSales += g;
+        netSales += n;
+        taxCollected += tx;
+        ccTips += tp;
+        gratuity += gr;
+        serviceFees += sf;
+        guestCount += Number(o.guest_count_stated || o.guest_count || 1) || 1;
+
+        items.forEach(function(it) {
+          const amt = Number(it.price || 0) * Number(it.qty || 1);
+          const catU = String(it.category || "").toUpperCase();
+          const nameU = String(it.name || "").toUpperCase();
+          if (catU.indexOf("HOOKAH") !== -1 || nameU.indexOf("HOOKAH") !== -1) {
+            hookahSales += amt;
+          } else if (catU.indexOf("VIP") !== -1 || nameU.indexOf("BOTTLE") !== -1) {
+            bottleServiceSales += amt;
+            barSales += amt;
+          } else if (isFoodMenuItem(it)) {
+            foodSales += amt;
+          } else {
+            barSales += amt;
+          }
+        });
+        function renderManagerOpenChecks() {
+      const box = document.getElementById("mgr-open-checks-list");
+      const badge = document.getElementById("mgr-open-checks-badge");
+      if (badge) badge.textContent = openTabsList.length + " Open";
+      if (!box) return;
+
+      if (!openTabsList.length) {
+        box.innerHTML = '<div class="col-span-full text-slate-500 py-2">No open checks across the venue right now.</div>';
+        return;
+      }
+          '</div>' +
+          '<button onclick="managerRecallCheck(\'' + t.id + '\')" class="w-full py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-[11px] uppercase transition">⚡ Recall to Register</button>' +
+        '</div>';
+      }).join("");
+    }
+
+    function managerRecallCheck(tabId) {
+      switchTab("terminal");
+      recallOpenTab(tabId);
+    }
+    function isCartridgeUnlocked(key) {
+      const e = venueEntitlements || {};
+      if (key === "LOSS") return Boolean(e.loss_engine_enabled || e.loss_engine_active);
+      if (key === "KITCHEN") return Boolean(e.kitchen_engine_enabled || e.kitchen_engine_active);
+      if (key === "BAR") return Boolean(e.bar_engine_enabled || e.bar_engine_active);
+      if (key === "FEEDER") return Boolean(e.feeder_engine_enabled || e.feeder_engine_active);
+      if (key === "PORTAL") return Boolean(e.sovereign_portal_enabled || e.portal_active);
+      return false;
+    }
+ active: isCartridgeUnlocked("KITCHEN"),
+          title: "CARBON | KITCHEN",
+          border: "border-emerald-500/40",
+          accent: "text-emerald-400",
+          subdomain: "https://kitchen.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          labelDomain: "kitchen.rehgexec.com",
+          checkout: EXTENSION_STRIPE_LINKS.KITCHEN,
+          unlockedHtml:
+            '<div class="text-xs text-slate-200 space-y-1">' +
+              '<div>Layer-1 & To-Go Units Burned: <strong>' + pkgUnits + ' units</strong> (' + pkgCogs + ')</div>' +
+              '<div class="text-[11px] text-amber-300 font-bold">Low-Par BOH SKUs: ' + (lowDry.length ? lowDry.map(function(d) { return escHtml(d.item_name) + " (" + d.on_hand_qty + ")"; }).join(", ") : "None") + '</div>' +
+            '</div>',
+          lockedTeaser: "🔒 LOCKED — " + pkgUnits + " BOH & To-Go disposables tracked silently (" + periodLbl + ")."
+        },
+        {
+          active: isCartridgeUnlocked("LOSS"),
+          title: "CARBON | LOSS",
+          border: "border-rose-500/40",
+          accent: "text-rose-400",
+          subdomain: "https://loss.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          labelDomain: "loss.rehgexec.com",
+          checkout: EXTENSION_STRIPE_LINKS.LOSS,
+          unlockedHtml:
+            '<div class="text-xs text-slate-200 space-y-1">' +
+              '<div>Model A vs. Model B Variance: <strong class="text-rose-400">' + phantomVar + ' gap(s)</strong></div>' +
+              '<div>Packaging COGS (' + periodLbl + '): <strong>' + pkgCogs + '</strong> • Comps/Voids: <strong>' + cvCount + ' (' + cvAmt + ')</strong></div>' +
+            '</div>',
+          lockedTeaser: "🔒 LOCKED — " + cvCount + " Override(s) (" + cvAmt + ") & No-Sale telemetry captured (" + periodLbl + ")."
+        },
+        {
+          active: isCartridgeUnlocked("PORTAL"),
+          title: "CARBON | SOVEREIGN PORTAL",
+          border: "border-yellow-500/40",
+          accent: "rehg-gold",
+          subdomain: "https://portal.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          labelDomain: "portal.rehgexec.com",
+          checkout: EXTENSION_STRIPE_LINKS.PORTAL,
+          unlockedHtml: '<div class="text-xs text-slate-200">Executive Governance, MOD Red Book & Nightly Z-Tape Cloud Vault live-synced.</div>',
+          lockedTeaser: "🔒 LOCKED — Sync nightly Z-Reports, Red Book logs & role-isolated Owner/GM PIN dashboards."
+        }
+      ];
+  const cards = [
+        {
+          active: isCartridgeUnlocked("BAR"),
+          title: "CARBON | BAR",
+          border: "border-amber-500/40",
+          accent: "text-amber-400",
+          subdomain: "https://bar.rehgexec.com?v=" + encodeURIComponent(VENUE_ID),
+          labelDomain: "bar.rehgexec.com",
+          checkout: EXTENSION_STRIPE_LINKS.BAR,
+          unlockedHtml:
+            '<div class="text-xs text-slate-200 space-y-1">' +
+              '<div><strong>' + ozDepleted + ' oz</strong> depleted (' + periodLbl + ') • Pour Burn: <strong class="text-amber-300">' + liqCogs + '</strong></div>' +
+              '<div class="text-[11px] text-rose-300 font-bold">Low-Par Bottles: ' + (lowLiq.length ? lowLiq.map(function(b) { return escHtml(b.bottle_name) + " (" + b.bottles_on_hand + " btl)"; }).join(", ") : "None") + '</div>' +
+            '</div>',
+          lockedTeaser: "🔒 LOCKED — " + ozDepleted + " oz silently depleted across " + closedCount + " closed checks (" + periodLbl + ")."
+        },
+        {
+          function renderModularCartridgeDock(rollup, closedCount) {
+      const grid = document.getElementById("cartridge-dock-grid");
+      if (!grid) return;
+      const r = rollup || {};
+      const periodLbl = r.period || "DAILY";
+      const ozDepleted = Number(r.liquor_oz_depleted || 0).toFixed(1);
+      const liqCogs = fmt(r.liquor_cogs_burned || 0);
+      const pkgUnits = Number(r.total_packaging_units || 0);
+      const pkgCogs = fmt(r.total_packaging_cogs || 0);
+      const phantomVar = Number(r.phantom_guest_variance || 0);
+      const cvCount = Number(r.comp_void_count || 0);
+      const cvAmt = fmt(r.comp_void_dollars || 0);
+      const lowLiq = Array.isArray(r.low_par_liquor) ? r.low_par_liquor : [];
+      const lowDry = Array.isArray(r.low_par_dry_goods) ? r.low_par_dry_goods : [];
+
+    function formatStripeUrlWithRef(rawUrl) {
+      const base = String(rawUrl || "").split("?")[0];
+      const sep = base.indexOf("?") === -1 ? "?" : "&";
+      return base + sep + "client_reference_id=" + encodeURIComponent(VENUE_ID);
+    }
+
+    function syncCrossSuiteAndStripeAnchors() {
+      document.querySelectorAll('a[href*="rehgexec.com"]').forEach(function(a) {
+        a.href = formatSuiteUrlWithParams(a.href);
+      });
+      document.querySelectorAll('a[href*="buy.stripe.com"]').forEach(function(a) {
+        a.href = formatStripeUrlWithRef(a.href);
+      });
+    }
+
+    function formatSuiteUrlWithParams(rawUrl) {
+      const base = String(rawUrl || "").split("?")[0];
+      const sep = base.indexOf("?") === -1 ? "?" : "&";
+      return base + sep + "v=" + encodeURIComponent(VENUE_ID) + "&venue=" + encodeURIComponent(VENUE_CODE);
+    }
+            const _cp3OrigRenderRptCarts = renderReportsExtensionCartridges;
+    renderReportsExtensionCartridges = function(snap) {
+      _cp3OrigRenderRptCarts(snap);
+      syncCrossSuiteAndStripeAnchors();
+    };
+           async function autoSendZReportOnCloseout() {
+      const zData = await buildExpandedZReportData();
+      const recipients = getCloseoutEmailRecipients();
+      const csvRows = Object.keys(zData).map(function(k) {
+        return '"' + String(k).replace(/"/g, '""') + '","' + String(zData[k]).replace(/"/g, '""') + '"';
+      }).join("\n");
+            
+    (function hydrateSavedZReportEmailField() {
+      const inp = document.getElementById("zreport-auto-emails");
+      const saved = localStorage.getItem("carbon_zreport_emails_" + VENUE_CODE) || (venueRecord && venueRecord.zreport_emails) || "";
+      if (inp && saved) inp.value = saved;
+    })();
+   
 
