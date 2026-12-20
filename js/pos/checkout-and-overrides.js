@@ -723,15 +723,6 @@ async function closeAndPushCheck(paymentMeta) {
   if (typeof runSilentMicroDepletion === "function") {
     await runSilentMicroDepletion(orderId, itemsSnapshot, activeOrderMode, guestCountStated, modelBGuests);
   }
-  if (typeof emitCarbonSuiteSyncEvent === "function") {
-    await emitCarbonSuiteSyncEvent("ORDER_CLOSED_RING", {
-      order_id: orderId || null,
-      tab_name: tabName,
-      total: totals.total,
-      subtotal: totals.subtotal,
-      tax: totals.tax
-    });
-  }
   if (window.CarbonTrojanEnergizer && typeof window.CarbonTrojanEnergizer.energizeClosedCheck === "function") {
     await window.CarbonTrojanEnergizer.energizeClosedCheck(
       {
