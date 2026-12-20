@@ -3106,5 +3106,5 @@ if (_dynCatOrigRefreshReports) {
         }
       );
     }
-  };
+  };}
 window.computeDynamicCategoryRollup = computeDynamicCategoryRollup;
