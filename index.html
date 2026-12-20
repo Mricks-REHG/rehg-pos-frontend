@@ -839,7 +839,16 @@
         <input id="zreport-auto-emails" type="text" placeholder="Z-Report Emails (comma-separated)" onchange="saveCloseoutEmailRecipients(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold w-64" />
       </div>
     </div>
-
+<div id="pos-gated-modules-panel" class="titanium-panel rounded-2xl p-5 border border-emerald-500/30 space-y-3">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div>
+      <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">POS-Energized Modules • Subscription + Role Gated</span>
+      <h3 class="text-sm font-black uppercase text-white mt-0.5">📱 Dedicated App URLs & Home-Screen Launchers</h3>
+    </div>
+    <button type="button" onclick="renderPosGatedModuleCards()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">↻ Refresh Access</button>
+  </div>
+  <div id="pos-gated-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+</div>
     <div id="slice1-wipe-cutover-panel" class="titanium-panel rounded-2xl p-5 border-2 border-amber-500/50 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div>
