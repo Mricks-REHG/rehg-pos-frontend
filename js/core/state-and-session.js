@@ -172,7 +172,58 @@ function syncSlice1ScopeUi() {
     syncInstallerStudioVisibility();
   }
 }
+async function loadVenueModuleEntitlements() {
+  const venueUuid =
+    (typeof window.CarbonTrojanEnergizer !== "undefined" &&
+      window.CarbonTrojanEnergizer &&
+      typeof window.CarbonTrojanEnergizer.getVenueId === "function" &&
+      window.CarbonTrojanEnergizer.getVenueId()) ||
+    (typeof VENUE_ID !== "undefined" ? String(VENUE_ID || "").trim() : "");
 
+  const sb =
+    (typeof db !== "undefined" && db) ||
+    (typeof state !== "undefined" && state && (state.sbClient || state.sb)) ||
+    null;
+
+  if (!sb || !venueUuid) {
+    if (typeof syncUnifiedModuleAccess === "function") syncUnifiedModuleAccess();
+    return null;
+  }
+
+  try {
+    const { data, error } = await sb
+      .from("venue_entitlements")
+      .select("*")
+      .eq("venue_id", venueUuid)
+      .maybeSingle();
+
+    if (!error && data) {
+      if (typeof normalizeEntitlementMap === "function") {
+        const norm = normalizeEntitlementMap(data);
+        activeVenueEntitlements = Object.assign({}, data, {
+          bar_enabled: norm.bar,
+          kitchen_enabled: norm.kitchen,
+          loss_enabled: norm.loss,
+          feeder_enabled: norm.feeder,
+          portal_enabled: norm.portal,
+          push_enabled: norm.push
+        });
+      } else {
+        activeVenueEntitlements = data;
+      }
+      if (typeof state !== "undefined" && state) {
+        state.entitlements = activeVenueEntitlements;
+      }
+    }
+  } catch (_err) {}
+
+  if (typeof syncUnifiedModuleAccess === "function") {
+    syncUnifiedModuleAccess();
+  }
+  return typeof activeVenueEntitlements !== "undefined" ? activeVenueEntitlements : null;
+}
+
+window.loadVenueModuleEntitlements = loadVenueModuleEntitlements;
 function pressPin(digit) {
   if (enteredPin.length >= 4) return;
   enteredPin += digit;
