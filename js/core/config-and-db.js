@@ -157,7 +157,199 @@ function getCategoryBucketMapping(catName, itemOrSubgroup) {
   }
   return { code: cUpper || "UNCATEGORIZED", label: catName || "No Sales Category Assigned", report_category: catName || "No Sales Category Assigned", revenue_center: "Bar", sub_groups: [] };
 }
+function normalizeCategoryCode(rawName) {
+  return String(rawName || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
 
+function getAllActiveCategoryEntries() {
+  const builtIn = [
+    { code: "ALL", label: "⚡ ALL", builtIn: true },
+    { code: "BAR", label: "🍹 BAR", builtIn: true },
+    { code: "KITCHEN", label: "🍔 FOOD", builtIn: true },
+    { code: "NA_BEV", label: "🥤 NA BEV", builtIn: true },
+    { code: "VIP", label: "🍾 VIP", builtIn: true },
+    { code: "OWNER_SKIN", label: "👑 OWNER'S SKIN", builtIn: true },
+    { code: "FLOOR_MAP", label: "🪑 FLOOR MAP", builtIn: true }
+  ];
+  const customs = (Array.isArray(customVenueCategories) ? customVenueCategories : [])
+    .filter((c) => c && c.name)
+    .map((c) => {
+      const code = normalizeCategoryCode(c.code || c.name);
+      return {
+        code,
+        label: String(c.name).trim(),
+        builtIn: false,
+        department: String(c.department || "BAR").toUpperCase(),
+        report_category: String(c.report_category || c.name).trim(),
+        revenue_center: String(c.revenue_center || "Bar").trim()
+      };
+    })
+    .filter((c) => c.code && !builtIn.some((b) => b.code === c.code));
+
+  return { builtIn, customs };
+}
+
+async function triggerAutomaticReportingRefresh() {
+  try {
+    if (typeof currentActiveView !== "undefined" && currentActiveView === "reports" && typeof refreshCarbonReports === "function") {
+      await refreshCarbonReports();
+    } else if (typeof currentActiveView !== "undefined" && currentActiveView === "engines" && typeof loadExecutionEngines === "function") {
+      await loadExecutionEngines();
+    } else if (typeof latestReportSnapshot !== "undefined" && latestReportSnapshot && typeof refreshCarbonReports === "function") {
+      await refreshCarbonReports();
+    }
+  } catch (_) {}
+}
+
+async function persistCustomCategoriesAndSync(eventKind, detailObj) {
+  try {
+    localStorage.setItem("carbon_custom_cats_" + VENUE_CODE, JSON.stringify(customVenueCategories || []));
+  } catch (_) {}
+
+  if (typeof UUID_REGEX !== "undefined" && UUID_REGEX.test(String(VENUE_ID || "")) && typeof safeUpdateWithColumnFallback === "function") {
+    await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+      custom_categories: customVenueCategories,
+      updated_at: new Date().toISOString()
+    });
+  }
+
+  renderDynamicCategoryButtons();
+  if (typeof renderMenuGrid === "function") renderMenuGrid();
+  if (typeof emitCarbonSuiteSyncEvent === "function") {
+    await emitCarbonSuiteSyncEvent(eventKind, Object.assign({
+      custom_categories: customVenueCategories
+    }, detailObj || {}));
+  }
+  await triggerAutomaticReportingRefresh();
+}
+
+async function addDynamicCategory(rawName, deptOverride, reportBucketOverride) {
+  if (typeof isCurrentUserMgmt !== "function" || !isCurrentUserMgmt()) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("🔒 Manager, MOD, Admin, or Owner access required to add categories.", "error");
+    }
+    return null;
+  }
+
+  const cleanLabel = String(rawName || "").trim();
+  const code = normalizeCategoryCode(cleanLabel);
+  if (!cleanLabel || !code) {
+    if (typeof showCarbonToast === "function") showCarbonToast("Enter a valid category name.", "warn");
+    return null;
+  }
+
+  const reserved = ["ALL", "BAR", "KITCHEN", "FOOD", "NA_BEV", "VIP", "OWNER_SKIN", "FLOOR_MAP"];
+  if (reserved.includes(code)) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("'" + cleanLabel + "' uses a reserved system tab.", "warn");
+    }
+    return null;
+  }
+
+  if (!Array.isArray(customVenueCategories)) customVenueCategories = [];
+  const existsIdx = customVenueCategories.findIndex(
+    (c) => normalizeCategoryCode(c.code || c.name) === code || String(c.name || "").toLowerCase() === cleanLabel.toLowerCase()
+  );
+
+  const deptU = String(deptOverride || "BAR").toUpperCase();
+  const entry = {
+    code,
+    name: cleanLabel,
+    department: deptU,
+    report_category: String(reportBucketOverride || cleanLabel).trim(),
+    revenue_center: deptU === "FOOD" || deptU === "KITCHEN" ? "Dining Room" : "Bar",
+    sub_groups: []
+  };
+
+  if (existsIdx >= 0) {
+    customVenueCategories[existsIdx] = Object.assign({}, customVenueCategories[existsIdx], entry);
+  } else {
+    customVenueCategories.push(entry);
+  }
+
+  await persistCustomCategoriesAndSync("DYNAMIC_CATEGORY_ADDED", { category: entry });
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast("➕ Added category '" + cleanLabel + "' & updated reporting.", "ok");
+  }
+  return entry;
+}
+
+async function deleteDynamicCategory(codeOrName) {
+  if (typeof isCurrentUserMgmt !== "function" || !isCurrentUserMgmt()) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("🔒 Manager, MOD, Admin, or Owner access required to delete categories.", "error");
+    }
+    return false;
+  }
+
+  const targetCode = normalizeCategoryCode(codeOrName);
+  const targetLower = String(codeOrName || "").trim().toLowerCase();
+  if (!targetCode && !targetLower) return false;
+
+  const beforeLen = (customVenueCategories || []).length;
+  customVenueCategories = (customVenueCategories || []).filter((c) => {
+    const cCode = normalizeCategoryCode(c.code || c.name);
+    const cName = String(c.name || "").trim().toLowerCase();
+    return cCode !== targetCode && cName !== targetLower;
+  });
+
+  if (customVenueCategories.length === beforeLen) return false;
+
+  if (typeof activeMenuCategory !== "undefined" && normalizeCategoryCode(activeMenuCategory) === targetCode) {
+    if (typeof setMenuCategory === "function") setMenuCategory("ALL");
+  }
+
+  await persistCustomCategoriesAndSync("DYNAMIC_CATEGORY_DELETED", { deleted_category: codeOrName });
+  if (typeof showCarbonToast === "function") {
+    showCarbonToast("🗑️ Deleted category '" + codeOrName + "' & updated reporting.", "ok");
+  }
+  return true;
+}
+
+function renderDynamicCategoryButtons() {
+  const slot = document.getElementById("custom-category-buttons-slot");
+  if (!slot) return;
+  const canManage = typeof isCurrentUserMgmt === "function" && isCurrentUserMgmt();
+  const { customs } = getAllActiveCategoryEntries();
+
+  slot.innerHTML = customs
+    .map((c) => {
+      const isActive = typeof activeMenuCategory !== "undefined" && String(activeMenuCategory).toUpperCase() === c.code;
+      const btnCls = isActive
+        ? "cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-black bg-emerald-500 text-slate-950 transition"
+        : "cat-filter-btn py-2.5 px-2.5 rounded-xl text-xs font-bold bg-slate-900 text-amber-200 border border-amber-500/40 hover:border-amber-300 transition";
+      const delBtn = canManage
+        ? '<button type="button" onclick="event.stopPropagation();deleteDynamicCategory(\'' +
+          c.code.replace(/'/g, "\\'") +
+          '\')" title="Delete category ' +
+          escHtml(c.label) +
+          '" class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-950/80 hover:bg-rose-600 text-rose-200 hover:text-white text-[10px] font-black">✕</button>'
+        : "";
+      return (
+        '<div class="inline-flex items-center">' +
+        '<button type="button" id="cat-btn-' +
+        c.code +
+        '" onclick="setMenuCategory(\'' +
+        c.code.replace(/'/g, "\\'") +
+        '\')" class="' +
+        btnCls +
+        '">' +
+        escHtml(c.label) +
+        "</button>" +
+        delBtn +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+window.addDynamicCategory = addDynamicCategory;
+window.deleteDynamicCategory = deleteDynamicCategory;
+window.renderDynamicCategoryButtons = renderDynamicCategoryButtons;
 // ZERO-400 SAFE SUPABASE TABLE FETCHER & SCHEMA-TOLERANT WRITER
 async function resolveVenueUuidSafe() {
   if (UUID_REGEX.test(String(VENUE_ID || ""))) return VENUE_ID;
