@@ -3035,3 +3035,76 @@ window.upsertCarbonReportMatrixRow = upsertCarbonReportMatrixRow;
     "";
   if (inp && saved) inp.value = saved;
 })();
+function computeDynamicCategoryRollup(closedOrders, customCats) {
+  const map = {};
+  (Array.isArray(customCats) ? customCats : []).forEach((c) => {
+    if (!c || !c.name) return;
+    const code = String(c.code || c.name)
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    if (!code) return;
+    map[code] = {
+      code,
+      label: String(c.name).trim(),
+      report_category: String(c.report_category || c.name).trim(),
+      revenue_center: String(c.revenue_center || "Bar").trim(),
+      units: 0,
+      sales: 0,
+      cogs: 0
+    };
+  });
+
+  (closedOrders || []).forEach((o) => {
+    if (!o || String(o.status || "CLOSED").toUpperCase() !== "CLOSED") return;
+    (Array.isArray(o.items) ? o.items : []).forEach((ln) => {
+      if (!ln || ln.voided) return;
+      const code = String(ln.category || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "_")
+        .replace(/^_|_$/g, "");
+      if (!code || !map[code]) return;
+      const qty = Number(ln.qty || 1);
+      map[code].units += qty;
+      map[code].sales = Number((map[code].sales + Number(ln.price || 0) * qty).toFixed(2));
+      map[code].cogs = Number((map[code].cogs + Number(ln.cogs || ln.wholesale_cogs || 0) * qty).toFixed(2));
+    });
+  });
+
+  return Object.values(map);
+}
+
+const _dynCatOrigRefreshReports = typeof refreshCarbonReports === "function" ? refreshCarbonReports : null;
+if (_dynCatOrigRefreshReports) {
+  refreshCarbonReports = async function() {
+    await _dynCatOrigRefreshReports();
+    if (latestReportSnapshot) {
+      const allOrd = await fetchScopedOrFallback("orders", "created_at", false, 1000);
+      const startMs = reportWindowStartIso ? new Date(reportWindowStartIso).getTime() : 0;
+      const endMs = reportWindowEndIso ? new Date(reportWindowEndIso).getTime() : Date.now();
+      const closedInWin = (allOrd || []).filter((o) => {
+        if (String(o.status || "CLOSED").toUpperCase() !== "CLOSED") return false;
+        if (!o.created_at) return true;
+        const ms = new Date(o.created_at).getTime();
+        return (!startMs || ms >= startMs) && (!endMs || ms <= endMs);
+      });
+      const dynCats = computeDynamicCategoryRollup(
+        closedInWin,
+        typeof customVenueCategories !== "undefined" ? customVenueCategories : []
+      );
+      latestReportSnapshot.custom_categories =
+        typeof customVenueCategories !== "undefined" ? customVenueCategories.slice() : [];
+      latestReportSnapshot.dynamic_category_rollup = dynCats;
+      latestReportSnapshot.revenue_centers_summary = Object.assign(
+        {},
+        latestReportSnapshot.revenue_centers_summary || {},
+        {
+          custom_categories: latestReportSnapshot.custom_categories,
+          dynamic_category_rollup: dynCats
+        }
+      );
+    }
+  };
+window.computeDynamicCategoryRollup = computeDynamicCategoryRollup;
