@@ -1375,3 +1375,166 @@ function freezeScreenLock() {
       </div>
     </div>
   </div>
+                // --- SLICE 1: INSTALLER MODE (PIN 1985) + WIPE & RESET + GO-LIVE CUTOVER ---
+    let isInstallerSessionActive = false;
+    let activeTrainingSessionId = "";
+
+ 
+
+    const _slice1OrigSafeInsert = safeInsertWithColumnFallback;
+    safeInsertWithColumnFallback = async function(tableName, payloadObj) {
+      const row = Object.assign({}, payloadObj);
+      if (isInstallerSessionActive && !Object.prototype.hasOwnProperty.call(row, "is_training")) {
+        row.is_training = true;
+        row.training_session_id = activeTrainingSessionId || ("TRN-" + VENUE_CODE);
+      }
+      return await _slice1OrigSafeInsert(tableName, row);
+    };
+
+      if (scopes.includes("SHIFTS")) {
+        await wipeTableForActiveVenue("timeclock_shifts");
+        activeShiftRecord = null;
+      }
+
+      if (scopes.includes("MENU_MODS")) {
+        await wipeTableForActiveVenue("modifier_groups");
+        await wipeTableForActiveVenue("menu_items");
+        menuItems = [];
+        modifierGroups = [];
+      }
+
+      if (scopes.includes("STAFF_SCHEDULES")) {
+        await wipeTableForActiveVenue("venue_labor_schedules");
+        await wipeTableForActiveVenue("staff_users");
+        staffList = [];
+      }
+
+      if (scopes.includes("INV_REDBOOK_AUDIT")) {
+        await wipeTableForActiveVenue("inventory_depletion_log");
+        await wipeTableForActiveVenue("liquor_inventory");
+        await wipeTableForActiveVenue("food_inventory");
+        await wipeTableForActiveVenue("dry_goods_inventory");
+        await wipeTableForActiveVenue("mod_red_book_logs");
+        await wipeTableForActiveVenue("governance_audits");
+        await wipeTableForActiveVenue("eod_reports");
+        shiftNoSaleCount = 0;
+        localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, "0");
+        updateNoSaleBadge();
+      }
+
+      if (scopes.includes("MOD_CHAT_ALERTS")) {
+        await wipeTableForActiveVenue("mod_chat_messages");
+        await wipeTableForActiveVenue("floor_pages_log");
+        await wipeTableForActiveVenue("owner_alert_dispatches");
+        floorPagesList = [];
+      }
+
+      if (switchToLive) {
+        isInstallerSessionActive = false;
+        activeTrainingSessionId = "";
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+          is_training: false,
+          training_session_id: "",
+          next_check_number: 1001,
+          updated_at: new Date().toISOString()
+        });
+        if (venueRecord) {
+          venueRecord.is_training = false;
+          venueRecord.training_session_id = "";
+        }
+      }
+   const { error } = await safeInsertWithColumnFallback("menu_items", payload);
+      if (error) return showCarbonToast("Error adding item: " + error.message, "error");
+      await emitCarbonSuiteSyncEvent("MENU_ITEM_CREATED", payload);
+
+    // =========================================================================
+    // PILLAR 4: EXECUTION ENGINES, MULTI-EMAIL Z-REPORT RECIPIENTS & GAS RELAY
+    // =========================================================================
+    function toggleGatewayConfigFields() {
+      const mode = document.getElementById("cfg-payment-gateway-mode").value;
+      const stripeRow = document.getElementById("gateway-stripe-fields");
+      const bankRow = document.getElementById("gateway-ownerbank-fields");
+      if (stripeRow) stripeRow.classList.toggle("hidden", mode === "OWNER_BANK_MERCHANT");
+      if (bankRow) bankRow.classList.toggle("hidden", mode !== "OWNER_BANK_MERCHANT");
+    }
+                const _metricMap = {
+    total_revenue: totalRevenue,
+    gross_sales: grossSales,
+    net_sales: netSales,
+    tax_collected: taxCollected,
+    gratuity_total: gratuityTotal,
+    service_fee_total: serviceFeeTotal,
+    closed_checks: Array.isArray(closedMine) ? closedMine.length : 0,
+    guest_count: guestCount,
+    comps_total: compsTotal,
+    voids_total: voidsTotal,
+    no_sales_count: noSalesCount,
+    paid_ins: paidIns,
+    paid_outs: paidOuts,
+    cash_collected: cashCollected,
+    credit_cards_collected: creditCardsCollected,
+    cc_tips_entered: ccTipsEntered,
+    cash_due_to_house: cashDueToHouse
+  };
+
+      const zones2dHtml = activeSections.map(function(sec, zIdx) {
+        const isBarZone = zIdx === 0 || String(sec.zone || "").toUpperCase().indexOf("BAR") !== -1;
+        const isVipZone = String(sec.zone || "").toUpperCase().indexOf("VIP") !== -1 || String(sec.zone || "").toUpperCase().indexOf("BOOTH") !== -1;
+        const zoneShellCls = isVipZone
+          ? "rounded-2xl border-2 border-purple-500/50 bg-gradient-to-br from-purple-950/30 via-slate-950 to-slate-950 p-4"
+          : (isBarZone
+              ? "rounded-2xl border-2 border-sky-500/40 bg-slate-950/95 p-4"
+              : "rounded-2xl border border-emerald-500/30 bg-slate-950/80 p-4");
+
+        const gridCols = isBarZone ? "grid-cols-5 sm:grid-cols-10" : (isVipZone ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-4");
+
+        const nodes = (sec.seats || []).map(function(seatObj) {
+          const seatName = typeof seatObj === "string" ? seatObj : (seatObj.name || "Seat");
+          const minSpend = (typeof seatObj === "object" && seatObj.min_spend) ? Number(seatObj.min_spend) : (isVipZone ? 500 : 0);
+          const matchingTab = openTabsList.find(function(t) {
+            return (t.tab_name || "").toLowerCase().indexOf(seatName.toLowerCase()) === 0 ||
+                   (t.table_code || "").toLowerCase() === seatName.toLowerCase();
+          });
+          const activeRes = !matchingTab && (vipReservationsList || []).find(function(r) {
+            const st = String(r.status || "CONFIRMED").toUpperCase();
+            if (st === "SEATED" || st === "CANCELLED" || st === "COMPLETED") return false;
+            const tbl = String(r.table_name || r.booth_name || r.table_code || "").toLowerCase();
+            return tbl === seatName.toLowerCase();
+          });
+
+ 
+      const setVal = function(id, v) { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+      setVal("inst-venue-name", (venueRecord && venueRecord.name) || VENUE_CODE);
+      setVal("inst-purge-time", String((venueRecord && venueRecord.eod_purge_time) || localStorage.getItem("carbon_eod_purge_" + VENUE_CODE) || "05:00").slice(0, 5));
+      setVal("inst-bar-target", Number((venueRecord && venueRecord.target_pour_cost_pct) || 14));
+      setVal("inst-food-target", Number((venueRecord && venueRecord.target_food_cost_pct) || 22));
+      setVal("inst-station-bind", terminalStationId);
+
+      const e = venueEntitlements || {};
+      const setChk = function(id, on) { const el = document.getElementById(id); if (el) el.checked = Boolean(on); };
+      setChk("inst-ent-bar", e.bar_engine_enabled || e.bar_engine_active);
+      setChk("inst-ent-kitchen", e.kitchen_engine_enabled || e.kitchen_engine_active);
+      setChk("inst-ent-loss", e.loss_engine_enabled || e.loss_engine_active);
+      setChk("inst-ent-feeder", e.feeder_engine_enabled || e.feeder_engine_active);
+      setChk("inst-ent-portal", e.sovereign_portal_enabled || e.portal_active);
+      setChk("inst-ent-push", e.mobile_push_enabled);
+
+      const floorArea = document.getElementById("inst-floor-lines");
+      if (floorArea) {
+        const secs = (Array.isArray(floorSections) && floorSections.length) ? floorSections : DEFAULT_FLOOR_SECTIONS;
+        floorArea.value = secs.map(function(s) {
+          const names = (s.seats || []).map(function(x) { return typeof x === "string" ? x : x.name; }).join(", ");
+          return s.zone + " | " + names;
+        }).join("\n");
+      }
+    }
+
+    function switchInstallerVenueSelect(slugVal) {
+      const picker = document.getElementById("inst-venue-picker");
+      if (!picker || !slugVal) return;
+      const opt = picker.options[picker.selectedIndex];
+      const uuid = opt ? opt.getAttribute("data-uuid") : "";
+      if (uuid) localStorage.setItem("carbon_pos_venue_uuid_" + slugVal.toUpperCase(), uuid);
+      localStorage.setItem("carbon_pos_venue_code", slugVal.toUpperCase());
+      window.location.search = "?v=" + encodeURIComponent(slugVal.toUpperCase());
+    }
