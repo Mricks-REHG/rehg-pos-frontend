@@ -3108,3 +3108,35 @@ if (_dynCatOrigRefreshReports) {
     }
   };}
 window.computeDynamicCategoryRollup = computeDynamicCategoryRollup;
+function buildCarbonZReportEmailPayload(snapshot) {
+  const snap = snapshot || (typeof latestReportSnapshot !== "undefined" ? latestReportSnapshot : null) || {};
+  const resolvedVenueId = String(
+    snap.venue_id || (typeof VENUE_ID !== "undefined" ? VENUE_ID : "") || ""
+  ).trim();
+  const resolvedVenueCode = String(
+    snap.venue_code || (typeof VENUE_CODE !== "undefined" ? VENUE_CODE : "") || "DEFAULT"
+  ).trim();
+
+  return {
+    from: "reports@rehgcarbon.com",
+    replyTo: "reports@rehgcarbon.com",
+    venue_id: resolvedVenueId,
+    venue_code: resolvedVenueCode,
+    generated_at: new Date().toISOString(),
+    snapshot: Object.assign({}, snap, {
+      venue_id: resolvedVenueId,
+      venue_code: resolvedVenueCode,
+      sender_email: "reports@rehgcarbon.com"
+    })
+  };
+}
+
+const _zRepOrigSendEmail = typeof sendCarbonReportEmail === "function" ? sendCarbonReportEmail : null;
+if (_zRepOrigSendEmail) {
+  sendCarbonReportEmail = async function(customPayload) {
+    const payload = buildCarbonZReportEmailPayload(customPayload);
+    return await _zRepOrigSendEmail(payload);
+  };
+}
+
+window.buildCarbonZReportEmailPayload = buildCarbonZReportEmailPayload;
