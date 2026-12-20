@@ -1,4 +1,6 @@
 (function () {
+  const SYNC_SUITE_CHECKOUT_URL = "https://buy.stripe.com/fZuaEPgTL2iA7Wd7n55Ne10";
+
   const MODULE_ROUTE_DEFS = {
     BAR: {
       key: "BAR",
@@ -30,6 +32,33 @@
     }
   };
 
+  function safeEscape(val) {
+    const str = String(val == null ? "" : val);
+    return typeof escHtml === "function"
+      ? escHtml(str)
+      : str
+          .replace(/&/g, "&")
+          .replace(/</g, "<")
+          .replace(/>/g, ">")
+          .replace(/"/g, """)
+          .replace(/'/g, "'");
+  }
+
+  function resolveActiveVenueUuid() {
+    if (
+      typeof window.CarbonTrojanEnergizer !== "undefined" &&
+      window.CarbonTrojanEnergizer &&
+      typeof window.CarbonTrojanEnergizer.getVenueId === "function"
+    ) {
+      const fromBus = String(window.CarbonTrojanEnergizer.getVenueId() || "").trim();
+      if (fromBus) return fromBus;
+    }
+    if (typeof VENUE_ID !== "undefined" && String(VENUE_ID || "").trim()) {
+      return String(VENUE_ID).trim();
+    }
+    return "";
+  }
+
   function getModuleRouteConfig(moduleKey) {
     const k = String(moduleKey || "").trim().toUpperCase();
     return MODULE_ROUTE_DEFS[k] || null;
@@ -43,11 +72,21 @@
     if (typeof VENUE_CODE !== "undefined" && VENUE_CODE) {
       params.set("venue", String(VENUE_CODE).trim().toUpperCase());
     }
-    if (typeof VENUE_ID !== "undefined" && VENUE_ID) {
-      params.set("v", String(VENUE_ID).trim());
+    const venueUuid = resolveActiveVenueUuid();
+    if (venueUuid) {
+      params.set("v", venueUuid);
     }
     const qs = params.toString();
     return `${base}${cfg.routePath}${qs ? "?" + qs : ""}`;
+  }
+
+  function buildUpgradeCheckoutUrl(moduleKey) {
+    const baseUrl = SYNC_SUITE_CHECKOUT_URL;
+    const venueUuid = resolveActiveVenueUuid();
+    const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
+    const refTag = venueUuid ? `${venueUuid}__${cleanKey}` : cleanKey;
+    const sep = baseUrl.includes("?") ? "&" : "?";
+    return `${baseUrl}${sep}client_reference_id=${encodeURIComponent(refTag)}`;
   }
 
   function applyModulePwaManifest(moduleKey) {
@@ -78,19 +117,65 @@
       link.rel = "manifest";
       document.head.appendChild(link);
     }
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" }));
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" })
+    );
+  }
+
+  function promptModuleUpgrade(moduleKey) {
+    const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
+    const cfg = getModuleRouteConfig(cleanKey);
+    const label = cfg ? cfg.shortName : cleanKey;
+    const checkoutUrl = buildUpgradeCheckoutUrl(cleanKey);
+    const safeUrl = safeEscape(checkoutUrl);
+    const safeLabel = safeEscape(label);
+
+    const msg = `ACCESS DENIED — ${label} requires the $149/mo Sync POS Suite subscription for this engine (${checkoutUrl}).`;
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast(msg, "warn");
+    }
+
+    const grid = document.getElementById("pos-gated-modules-grid");
+    if (grid && grid.parentElement) {
+      let notice = document.getElementById("pos-module-upgrade-banner");
+      if (!notice) {
+        notice = document.createElement("div");
+        notice.id = "pos-module-upgrade-banner";
+        notice.className =
+          "col-span-full rounded-xl bg-amber-950/60 border border-amber-500/50 p-4 flex flex-wrap items-center justify-between gap-3 text-xs";
+        grid.parentElement.insertBefore(notice, grid);
+      }
+      notice.innerHTML =
+        '<div class="space-y-1">' +
+          '<div class="font-black uppercase text-amber-300">🔒 ACCESS DENIED — ' +
+            safeLabel +
+            " ($149/mo Sync POS Suite)</div>" +
+          '<div class="text-slate-300">Subscribe to the $149/mo Sync POS Suite for ' +
+            safeLabel +
+            " to enable real-time POS sync and module access.</div>" +
+        "</div>" +
+        '<a href="' +
+          safeUrl +
+          '" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black uppercase">↗ Subscribe $149/mo</a>';
+    }
+
+    if (typeof openExecutivePinModal === "function") {
+      openExecutivePinModal(
+        "UPGRADE_" + cleanKey,
+        "Module Entitlement & Role Gate",
+        `🔒 ACCESS DENIED • ${safeLabel}`,
+        `This venue does not currently have active access to <strong>${safeLabel}</strong>. Activate the <strong>$149/mo Sync POS Suite</strong> subscription at <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="underline text-amber-300">${safeUrl}</a> or enter an authorized executive PIN to review entitlements.`
+      );
+    }
   }
 
   function openGatedModule(moduleKey) {
     const cfg = getModuleRouteConfig(moduleKey);
     if (!cfg) return false;
-    const allowed = typeof isModuleEnabledForVenue === "function"
-      ? isModuleEnabledForVenue(cfg.key)
-      : false;
+    const allowed =
+      typeof isModuleEnabledForVenue === "function" ? isModuleEnabledForVenue(cfg.key) : false;
     if (!allowed) {
-      if (typeof showCarbonToast === "function") {
-        showCarbonToast(`${cfg.shortName} is gated by venue subscription and role permissions.`, "warn");
-      }
+      promptModuleUpgrade(cfg.key);
       return false;
     }
     applyModulePwaManifest(cfg.key);
@@ -101,7 +186,8 @@
   function detectModuleFromCurrentRoute() {
     const path = String(window.location.pathname || "").toLowerCase();
     for (const key of Object.keys(MODULE_ROUTE_DEFS)) {
-      if (path.endsWith(MODULE_ROUTE_DEFS[key].routePath) || path.includes(MODULE_ROUTE_DEFS[key].routePath + "/")) {
+      const route = MODULE_ROUTE_DEFS[key].routePath;
+      if (path.endsWith(route) || path.includes(route + "/")) {
         applyModulePwaManifest(key);
         return key;
       }
@@ -114,43 +200,60 @@
     if (!grid || !window.CarbonModuleRoutes) return;
     const keys = ["BAR", "KITCHEN", "FEEDER", "LOSS"];
 
-    grid.innerHTML = keys.map((k) => {
-      const cfg = window.CarbonModuleRoutes.getConfig(k);
-      const access = typeof getVenueModuleAccess === "function"
-        ? getVenueModuleAccess(k)
-        : { subscribed: false, rolePermitted: false, unlocked: false };
-      const appUrl = window.CarbonModuleRoutes.buildUrl(k);
-      const statusLabel = access.unlocked
-        ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black">● UNLOCKED</span>'
-        : '<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[10px] font-black">GATED</span>';
+    grid.innerHTML = keys
+      .map((k) => {
+        const cfg = window.CarbonModuleRoutes.getConfig(k);
+        const access =
+          typeof getVenueModuleAccess === "function"
+            ? getVenueModuleAccess(k)
+            : { subscribed: false, rolePermitted: false, unlocked: false };
 
-      const detailLine = !access.subscribed
-        ? "Subscription entitlement inactive for this venue."
-        : !access.rolePermitted
-        ? "Active subscription; restricted for current PIN role."
-        : "Synced to POS spine • Dedicated URL: " + cfg.routePath;
+        const statusLabel = access.unlocked
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black">● UNLOCKED</span>'
+          : '<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-black">ACCESS DENIED</span>';
 
-      const safeLabel = typeof escHtml === "function" ? escHtml(appUrl) : appUrl;
-      const safeName = typeof escHtml === "function" ? escHtml(cfg.shortName) : cfg.shortName;
-      const safeDetail = typeof escHtml === "function" ? escHtml(detailLine) : detailLine;
+        const detailLine = !access.subscribed
+          ? "ACCESS DENIED — $149/mo Sync POS Suite subscription inactive for this venue."
+          : !access.rolePermitted
+          ? "ACCESS DENIED — Active subscription, restricted for current PIN role."
+          : "Synced to POS spine • Dedicated URL: " + cfg.routePath;
 
-      const actionHtml = access.unlocked
-        ? '<button type="button" onclick="window.CarbonModuleRoutes.openModule(\'' + k + '\')" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase">↗ Open ' + safeName + '</button>'
-        : '<div class="text-[11px] font-mono text-amber-300 truncate">' + safeLabel + '</div>';
+        const safeName = safeEscape(cfg.shortName);
+        const safeDetail = safeEscape(detailLine);
+        const borderClass = access.unlocked ? "border-emerald-500/30" : "border-rose-500/30";
 
-      return (
-        '<div data-pos-module="' + k + '" class="rounded-xl bg-slate-950 border border-slate-800 p-4 flex flex-col justify-between gap-3">' +
+        const actionHtml = access.unlocked
+          ? '<button type="button" onclick="window.CarbonModuleRoutes.openModule(\'' +
+            k +
+            '\')" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase">↗ Open ' +
+            safeName +
+            "</button>"
+          : '<button type="button" onclick="window.CarbonModuleRoutes.promptUpgrade(\'' +
+            k +
+            '\')" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Upgrade ($149/mo)</button>';
+
+        return (
+          '<div data-pos-module="' +
+          k +
+          '" class="rounded-xl bg-slate-950 border ' +
+          borderClass +
+          ' p-4 flex flex-col justify-between gap-3">' +
           '<div class="space-y-1.5">' +
-            '<div class="flex items-center justify-between gap-2">' +
-              '<span class="font-black text-white">' + safeName + '</span>' +
-              statusLabel +
-            '</div>' +
-            '<div class="text-[11px] text-slate-400">' + safeDetail + '</div>' +
-          '</div>' +
+          '<div class="flex items-center justify-between gap-2">' +
+          '<span class="font-black text-white">' +
+          safeName +
+          "</span>" +
+          statusLabel +
+          "</div>" +
+          '<div class="text-[11px] text-slate-400">' +
+          safeDetail +
+          "</div>" +
+          "</div>" +
           actionHtml +
-        '</div>'
-      );
-    }).join("");
+          "</div>"
+        );
+      })
+      .join("");
   }
 
   window.renderPosGatedModuleCards = renderPosGatedModuleCards;
@@ -159,7 +262,9 @@
     configs: MODULE_ROUTE_DEFS,
     getConfig: getModuleRouteConfig,
     buildUrl: buildModuleAppUrl,
+    buildUpgradeUrl: buildUpgradeCheckoutUrl,
     applyManifest: applyModulePwaManifest,
+    promptUpgrade: promptModuleUpgrade,
     openModule: openGatedModule,
     detectFromRoute: detectModuleFromCurrentRoute
   };
