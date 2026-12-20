@@ -252,7 +252,133 @@ function setMenuCategory(cat) {
     renderMenuGrid();
   }
 }
+function isManagerOrHigherRole(user) {
+  if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) return true;
+  const targetUser = user || (typeof currentUser !== "undefined" ? currentUser : null);
+  if (!targetUser) return false;
+  const r = String(
+    (typeof getNormalizedRole === "function" ? getNormalizedRole(targetUser) : (targetUser.role_tier || targetUser.role || ""))
+  )
+    .trim()
+    .toUpperCase();
+  return ["MANAGER", "OWNER", "ADMIN", "INSTALLER"].includes(r);
+}
 
+function syncManagerCategoryControlsUi() {
+  const bar = document.getElementById("manager-dynamic-category-bar");
+  const canManage = isManagerOrHigherRole();
+  if (bar) {
+    bar.classList.toggle("hidden", !canManage);
+    bar.classList.toggle("flex", canManage);
+  }
+  if (typeof renderDynamicCategoryButtons === "function") {
+    renderDynamicCategoryButtons();
+  }
+}
+
+async function handleManagerAddCategory() {
+  if (!isManagerOrHigherRole()) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("🔒 Only Manager, Owner, Admin, or Installer can add categories.", "error");
+    }
+    return null;
+  }
+  const nameInp = document.getElementById("mgr-new-cat-name");
+  const deptSel = document.getElementById("mgr-new-cat-dept");
+  const rptSel = document.getElementById("mgr-new-cat-report-bucket");
+  const rawName = nameInp ? nameInp.value : "";
+  const deptVal = deptSel ? deptSel.value : "BAR";
+  const rptVal = rptSel ? rptSel.value : rawName;
+
+  if (typeof addDynamicCategory !== "function") return null;
+  const created = await addDynamicCategory(rawName, deptVal, rptVal);
+  if (created && nameInp) nameInp.value = "";
+  return created;
+}
+
+const _dynCatOrigSetMenuCategory = typeof setMenuCategory === "function" ? setMenuCategory : null;
+if (_dynCatOrigSetMenuCategory) {
+  setMenuCategory = function(cat) {
+    _dynCatOrigSetMenuCategory(cat);
+    syncManagerCategoryControlsUi();
+  };
+}
+
+const _dynCatOrigRenderMenuGrid = typeof renderMenuGrid === "function" ? renderMenuGrid : null;
+if (_dynCatOrigRenderMenuGrid) {
+  renderMenuGrid = function() {
+    syncManagerCategoryControlsUi();
+    const catUpper = String(activeMenuCategory || "ALL").toUpperCase();
+    const builtInCodes = ["ALL", "BAR", "KITCHEN", "NA_BEV", "VIP", "OWNER_SKIN", "FLOOR_MAP"];
+
+    if (builtInCodes.includes(catUpper)) {
+      return _dynCatOrigRenderMenuGrid();
+    }
+
+    const grid = document.getElementById("menu-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    const activeSubgroupUpper =
+      typeof activeMenuSubgroup !== "undefined" && activeMenuSubgroup
+        ? String(activeMenuSubgroup).toUpperCase()
+        : "ALL";
+
+    const filtered = (menuItems || []).filter((item) => {
+      if (typeof isOwnerSkinMenuItem === "function" && isOwnerSkinMenuItem(item)) return false;
+      const itemCatCode = String(item.category || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "_")
+        .replace(/^_|_$/g, "");
+      if (itemCatCode !== catUpper) return false;
+      if (activeSubgroupUpper !== "ALL") {
+        const itemSub = String(item.subcategory || item.subgroup_name || "GENERAL").toUpperCase();
+        if (itemSub !== activeSubgroupUpper) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML =
+        '<div class="col-span-full text-xs text-slate-400 py-8 text-center">No items assigned to category <strong>' +
+        escHtml(catUpper) +
+        "</strong> yet.</div>";
+      return;
+    }
+
+    filtered.forEach((item) => {
+      const disabled = Boolean(item.is_86d);
+      const isFood = typeof isFoodMenuItem === "function" && isFoodMenuItem(item);
+      const activePrice = isOwnerSkinActive ? Number(item.wholesale_cogs || 0) : Number(item.price || 0);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.disabled = disabled;
+      btn.onclick = () => addItemToTicket(item);
+      btn.className = disabled
+        ? "p-4 rounded-xl bg-slate-950 border border-rose-900/50 opacity-50 text-left cursor-not-allowed"
+        : "p-4 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-emerald-400 text-left transition flex flex-col justify-between";
+      btn.innerHTML =
+        "<div><div class=\"text-[10px] font-bold uppercase text-amber-300\">" +
+        escHtml(item.category || catUpper) +
+        "</div>" +
+        '<div class="text-sm font-black text-white mt-1">' +
+        escHtml(item.name) +
+        "</div></div>" +
+        '<div class="mt-3 flex items-baseline justify-between"><span class="text-base font-black text-emerald-400">' +
+        fmt(activePrice) +
+        "</span>" +
+        '<span class="text-[9px] font-mono text-slate-500">' +
+        (isFood ? "→ KITCHEN KDS" : "→ BAR KDS") +
+        "</span></div>";
+      grid.appendChild(btn);
+    });
+  };
+}
+
+window.isManagerOrHigherRole = isManagerOrHigherRole;
+window.syncManagerCategoryControlsUi = syncManagerCategoryControlsUi;
+window.handleManagerAddCategory = handleManagerAddCategory;
 async function loadVipReservationsLive() {
   vipReservationsList = await fetchScopedOrFallback("vip_reservations", "created_at", false, 100);
 }
