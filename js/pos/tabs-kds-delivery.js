@@ -1396,3 +1396,269 @@ async function deleteMenuItem(itemId) {
     </div>
   </div>
 
+      const changeBanner = meta.change_due && meta.change_due > 0 ? (" • Change Due: " + fmt(meta.change_due)) : "";
+      ticket = [];
+      activeOpenTabId = null;
+      activeTableCode = "";
+      activeOrderSource = "POS_TERMINAL";
+      activeDiscountAmt = 0;
+      activeDiscountPct = 0;
+      document.getElementById("ticket-cc-tip").value = "";
+      document.getElementById("split-cash-amt").value = "";
+      document.getElementById("split-card-amt").value = "";
+      if (document.getElementById("cash-tendered-input")) document.getElementById("cash-tendered-input").value = "";
+      if (document.getElementById("gift-card-code-input")) document.getElementById("gift-card-code-input").value = "";
+      if (document.getElementById("delivery-tender-order-ref")) document.getElementById("delivery-tender-order-ref").value = "";
+      document.getElementById("active-tab-name").value = "";
+      document.getElementById("ticket-tab-name").value = "Bar Walk-In";
+      setAutoGratPct(0);
+      setOrderMode("DINE_IN");
+      setPaymentMethod("CARD");
+      relockOwnerSkinIfTemporary();
+      renderTicket();
+      await loadOpenTabs();
+      showCarbonToast("✅ Closed via " + activePaymentMethod + " (" + fmt(totals.total) + ")" + changeBanner, "ok");
+    }  <!-- SPLIT CHECK MODAL -->
+<div id="split-check-modal" class="hidden fixed inset-0 z-[82] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="titanium-panel rounded-2xl max-w-lg w-full p-6 space-y-4 border border-purple-500/50">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <span class="text-[10px] font-black uppercase tracking-wider text-purple-400">Check Splitting & Item Movement</span>
+        <h3 class="text-lg font-black text-white">✂️ Split Check / Move Items Between Checks</h3>
+      </div>
+      <button onclick="closeSplitCheckModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-purple-300 mb-1">Destination Check</label>
+        <select id="split-target-check-select" onchange="toggleNewSplitNameInput()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold"></select>
+      </div>
+      <div id="split-new-check-name-wrap">
+        <label class="block text-[10px] font-bold uppercase text-emerald-300 mb-1">New Split Check Label</label>
+        <input id="split-new-check-name" type="text" placeholder="e.g. Split A / Seat 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+      </div>
+    </div>
+    <div class="space-y-1.5">
+      <div class="text-[10px] font-bold uppercase text-slate-400">Select Items on Active Check to Move:</div>
+      <div id="split-check-items-list" class="space-y-1.5 max-h-56 overflow-y-auto text-xs"></div>
+    </div>
+    <button onclick="executeSplitCheckTransfer()" class="w-full py-3 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-black text-xs uppercase">✂️ Move Selected Items to Split Check</button>
+  </div>
+</div>
+  // =========================================================================
+    // CLOSED CHECKS DRAWER (REPRINT 80MM RECEIPT & MANAGER PIN REOPEN)
+    // =========================================================================
+    async function openClosedChecksModal() {
+      await loadOpenTabs();
+      const box = document.getElementById("closed-checks-modal-list");
+      if (box) {
+        box.innerHTML = recentClosedChecksList.length
+          ? recentClosedChecksList.map(function(c) {
+              const dt = c.created_at ? new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+              const tot = Number(c.total_amount || c.subtotal || 0);
+              return '<div class="rounded-xl bg-slate-950 border border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2">' +
+                '<div>' +
+                  '<div class="font-black text-white">' + escHtml(c.tab_name || "Check") + ' <span class="text-emerald-400 ml-1">' + fmt(tot) + '</span></div>' +
+                  '<div class="text-[11px] text-slate-400">' + escHtml(c.payment_method || "CARD") + " • Server: " + escHtml(c.staff_name || "Staff") + (dt ? " • " + dt : "") + '</div>' +
+                '</div>' +
+                '<div class="flex items-center gap-2">' +
+                  '<button onclick="reprintClosedCheckReceipt(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold">🖨️ Reprint Receipt</button>' +
+                  '<button onclick="requestReopenClosedCheck(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black">🔓 Reopen (PIN)</button>' +
+                '</div>' +
+              '</div>';
+            }).join("")
+          : '<div class="text-center text-slate-500 py-6">0 closed checks recorded yet on this venue.</div>';
+      }
+      document.getElementById("closed-checks-modal").classList.remove("hidden");
+    }
+
+
+    // 5. EOD Closed-Check Purge Filter & Scheduled Timer
+    const _cp2OrigLoadOpenTabs = loadOpenTabs;
+    loadOpenTabs = async function() {
+      await _cp2OrigLoadOpenTabs();
+      const purgeCutMs = (venueRecord && venueRecord.last_eod_purge_at) ? new Date(venueRecord.last_eod_purge_at).getTime() : 0;
+      recentClosedChecksList = (recentClosedChecksList || []).filter(function(o) {
+        if (o.ztape_sealed === true || o.eod_purged === true) return false;
+        if (purgeCutMs > 0 && o.created_at && new Date(o.created_at).getTime() <= purgeCutMs) return false;
+        return true;
+      });
+    };
+
+    setInterval(function() {
+      if (typeof runScheduledVenueEodPurge === "function") runScheduledVenueEodPurge(false);
+    }, 30000);
+
+      if (scopes.includes("ORDERS_CHECKS")) {
+        await wipeTableForActiveVenue("prep_tickets");
+        await wipeTableForActiveVenue("delivery_orders");
+        await wipeTableForActiveVenue("orders");
+        try {
+          await db.rpc("rpc_reset_venue_check_counter", { p_venue_id: VENUE_ID, p_start_number: 1001 });
+        } catch (_) {}
+        await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { next_check_number: 1001 });
+        openTabsList = [];
+        recentClosedChecksList = [];
+        ticket = [];
+        activeOpenTabId = null;
+        renderTicket();
+        renderOpenTabsStrip();
+      }
+  <!-- HOLD OPEN TAB & SCOPED OPEN TABS STRIP -->
+          <div class="grid grid-cols-3 gap-2">
+            <input id="active-tab-name" type="text" placeholder="Tab / VIP Table (e.g. Booth 1)" oninput="document.getElementById('ticket-tab-name').value=this.value||'Bar Walk-In'" class="col-span-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold" />
+            <button onclick="holdOpenTab()" class="py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black text-xs uppercase transition">📌 Hold Tab</button>
+          </div>
+
+          <div id="open-tabs-strip" class="flex flex-wrap gap-1.5"></div>
+
+    const _c2OrigRecallTab = recallOpenTab;
+    recallOpenTab = function(tabId) {
+      _c2OrigRecallTab(tabId);
+      const tab = openTabsList.find(function(t) { return String(t.id) === String(tabId); });
+      currentTicketCheckNumber = (tab && Number(tab.check_number) >= 1001) ? Number(tab.check_number) : null;
+      updateTicketCheckNumberBadge();
+    };
+ const _c2OrigRoutePrep = routeItemsToPrep;
+    routeItemsToPrep = async function(orderId, tabName, itemsToRoute, sourceOverride) {
+      const chkNum = await ensureAllocatedCheckNumber();
+      const unsent = (itemsToRoute || []).filter(function(i) { return !i.sent_to_prep && !i.voided; });
+      const res = await _c2OrigRoutePrep(orderId, tabName, itemsToRoute, sourceOverride);
+      if (unsent.length && chkNum >= 1001) {
+        try {
+          await db.from("prep_tickets").update({ check_number: chkNum }).eq("order_id", String(orderId)).is("check_number", null);
+        } catch (_) {}
+      }
+      return res;
+    };
+
+    async function ensureAllocatedCheckNumber() {
+      if (currentTicketCheckNumber && Number(currentTicketCheckNumber) >= 1001) {
+        return Number(currentTicketCheckNumber);
+      }
+      try {
+        const rpcRes = await db.rpc("rpc_allocate_next_check_number", { p_venue_id: VENUE_ID });
+        if (!rpcRes.error && rpcRes.data && Number(rpcRes.data) >= 1001) {
+          currentTicketCheckNumber = Number(rpcRes.data);
+          updateTicketCheckNumberBadge();
+          return currentTicketCheckNumber;
+        }
+      } catch (_) {}
+   // --- CHUNK 2: SEQUENTIAL CHECK #1001+, SEARCH, Z-TAPE CLEAR & CHARGEBACK VAULT ---
+    let currentTicketCheckNumber = null;
+    let activeClosedChecksTab = "SHIFT";
+    let chargebackVaultRows = [];
+
+      const pool = (openTabsList || []).concat(recentClosedChecksList || [])
+        .map(function(o) { return Number(o.check_number || 0); })
+        .filter(function(n) { return n >= 1001; });
+      currentTicketCheckNumber = pool.length ? (Math.max.apply(null, pool) + 1) : 1001;
+      updateTicketCheckNumberBadge();
+      return currentTicketCheckNumber;
+    }
+ function updateTicketCheckNumberBadge() {
+      const el = document.getElementById("ticket-check-number-badge");
+      if (!el) return;
+      el.textContent = currentTicketCheckNumber && Number(currentTicketCheckNumber) >= 1001
+        ? ("CHECK #" + Number(currentTicketCheckNumber))
+        : "CHECK #--";
+    }
+
+    function getOrderCheckLabel(ord) {
+      const num = Number((ord && ord.check_number) || 0);
+      return num >= 1001 ? ("CHECK #" + num) : "";
+    }
+  const _c2OrigReprint = reprintClosedCheckReceipt;
+    reprintClosedCheckReceipt = function(orderId) {
+      const ord = recentClosedChecksList.find(function(o) { return String(o.id) === String(orderId); })
+        || chargebackVaultRows.find(function(o) { return String(o.id) === String(orderId); });
+      if (ord && !recentClosedChecksList.some(function(o) { return String(o.id) === String(orderId); })) {
+        recentClosedChecksList.push(ord);
+      }
+      _c2OrigReprint(orderId);
+      const root = document.getElementById("thermal-ztape-print-root");
+      const chkLbl = getOrderCheckLabel(ord);
+      if (root && chkLbl && root.innerHTML.indexOf(chkLbl) === -1) {
+        root.innerHTML = root.innerHTML.replace(
+          "DUPLICATE GUEST RECEIPT</div>",
+          "DUPLICATE GUEST RECEIPT</div><div class='zt-center zt-bold'>" + escHtml(chkLbl) + "</div>"
+        );
+      }
+    };
+   box.innerHTML = list.length
+        ? list.map(function(c) {
+            const chkLbl = getOrderCheckLabel(c);
+            const dt = c.created_at ? new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+            const tot = Number(c.total_amount || c.subtotal || 0);
+            return '<div class="rounded-xl bg-slate-950 border border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<div class="font-black text-white">' + (chkLbl ? '<span class="text-sky-400 font-mono mr-1.5">' + escHtml(chkLbl) + '</span>' : '') +
+                  escHtml(c.tab_name || "Check") + ' <span class="text-emerald-400 ml-1">' + fmt(tot) + '</span></div>' +
+                '<div class="text-[11px] text-slate-400">' + escHtml(c.payment_method || "CARD") + " • " + escHtml(c.staff_name || "Staff") + (dt ? " • " + dt : "") + '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-2">' +
+                '<button onclick="reprintClosedCheckReceipt(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold">🖨️ Reprint Receipt</button>' +
+                '<button onclick="requestReopenClosedCheck(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black">🔓 Reopen (PIN)</button>' +
+              '</div>' +
+            '</div>';
+          }).join("")
+        : '<div class="text-center text-slate-500 py-6">0 closed checks in active shift.</div>';
+    }
+   box.innerHTML = matches.length
+        ? matches.map(function(c) {
+            const chkLbl = getOrderCheckLabel(c);
+            const dt = c.created_at ? new Date(c.created_at).toLocaleString() : "";
+            const tot = Number(c.total_amount || c.subtotal || 0);
+            return '<div class="rounded-xl bg-slate-950 border border-amber-500/30 p-3 flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<div class="font-black text-white">' + (chkLbl ? '<span class="text-amber-300 font-mono mr-1.5">' + escHtml(chkLbl) + '</span>' : '') +
+                  escHtml(c.tab_name || "Check") + ' <span class="text-emerald-400 ml-1">' + fmt(tot) + '</span>' +
+                  ' <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px]">' + escHtml(c.status || "CLOSED") + '</span></div>' +
+                '<div class="text-[11px] text-slate-400">' + escHtml(c.payment_method || "CARD") + (c.processor_ref ? " • Ref: " + escHtml(c.processor_ref) : "") + " • " + escHtml(dt) + '</div>' +
+              '</div>' +
+              '<button onclick="reprintClosedCheckReceipt(\'' + c.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold">🖨️ 80mm Receipt</button>' +
+            '</div>';
+          }).join("")
+        : '<div class="text-center text-slate-500 py-6">0 historical vault checks found.</div>';
+    }
+  <button onclick="openDeliveryStreamModal()" class="px-3.5 py-2 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/50 text-orange-300 text-xs font-black uppercase">
+          🛵 Intake Delivery Order
+        </button>
+  <button type="button" onclick="stageDeliveryBuilderItem()" class="col-span-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black">+ Add Item</button>
+      </div>
+ <button onclick="fireIncomingDeliveryOrder()" class="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-xs uppercase">🔥 Auto-Create Open Check & Fire Straight to KDS</button>
+    </div>
+  </div>
+<button onclick="loadPrepTickets()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700">↻ Refresh Queue</button>
+      </div>
+ const _c2OrigRenderPrep = renderPrepQueues;
+    renderPrepQueues = function() {
+      _c2OrigRenderPrep();
+      const numByOrderId = {};
+      (openTabsList || []).concat(recentClosedChecksList || []).forEach(function(o) {
+        if (o && o.id && Number(o.check_number) >= 1001) {
+          numByOrderId[String(o.id)] = Number(o.check_number);
+        }
+      });
+      document.querySelectorAll("#kds-kitchen-list > div, #kds-bar-list > div").forEach(function(card) {
+        const btn = card.querySelector('button[onclick*="bumpWholeCheckCard"]');
+        if (!btn) return;const m = String(btn.getAttribute("onclick") || "").match(/bumpWholeCheckCard\(['"]([^'"]+)['"]\)/);
+        if (!m) return;
+        const firstId = m[1].split(",")[0];
+        const prepObj = (prepTicketsList || []).find(function(p) { return String(p.id) === String(firstId); });
+        const chkNum = (prepObj && Number(prepObj.check_number) >= 1001)
+          ? Number(prepObj.check_number)
+          : (prepObj && prepObj.order_id ? numByOrderId[String(prepObj.order_id)] : null);
+        if (chkNum && !card.querySelector(".c2-kds-chk-badge")) {
+          const titleRow = card.querySelector(".flex.flex-wrap.items-center.gap-1\\.5");
+          if (titleRow) {
+            const b = document.createElement("span");
+            b.className = "c2-kds-chk-badge px-2 py-0.5 rounded bg-sky-500/20 border border-sky-500/50 text-sky-300 text-[10px] font-mono font-black";
+            b.textContent = "CHECK #" + chkNum;
+            titleRow.prepend(b);
+          }
+        }
+      });
+    };
+
+
