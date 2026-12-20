@@ -197,12 +197,29 @@
     return false;
   }
 
-  function triggerLocalRefresh(meta) {
+  function runModuleRefreshHooks(moduleKey) {
+    const mod = String(moduleKey || "").trim().toUpperCase();
+    const hooksByMod = {
+      BAR: ["renderBarModulePanel", "refreshBarEngineView", "loadBarGuardrails"],
+      KITCHEN: ["renderKitchenModulePanel", "refreshKitchenEngineView", "loadKitchenPrepQueue"],
+      FEEDER: ["renderFeederModulePanel", "refreshFeederEngineView", "loadFeederReservations"],
+      LOSS: ["renderLossModulePanel", "refreshLossEngineView", "loadLossAudits"]
+    };
+    const list = mod ? (hooksByMod[mod] || []) : [].concat(...Object.values(hooksByMod));
+    for (const fnName of list) {
+      if (typeof window[fnName] === "function") {
+        window[fnName]();
+      }
+    }
+  }
+
+  function triggerLocalRefresh(meta, targetModule) {
     const rec = (meta && (meta.new || meta.order || meta)) || {};
     const evType = String((meta && (meta.type || meta.eventType || rec.event_type)) || "SYNC").toUpperCase();
     const refId = String((meta && meta.id) || rec.ref_id || rec.id || "");
     const updAt = String(rec.updated_at || rec.created_at || "");
-    if (shouldSkipDuplicate(`${evType}:${refId}:${updAt}`)) return;
+    const modTag = String(targetModule || rec.module || "").trim().toUpperCase();
+    if (shouldSkipDuplicate(`${modTag}:${evType}:${refId}:${updAt}`)) return;
 
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
@@ -210,6 +227,7 @@
       try {
         if (typeof syncUnifiedModuleAccess === "function") syncUnifiedModuleAccess();
         if (typeof renderPosGatedModuleCards === "function") renderPosGatedModuleCards();
+        runModuleRefreshHooks(modTag);
         if (typeof currentActiveView !== "undefined" && currentActiveView === "reports" && typeof refreshCarbonReports === "function") {
           await refreshCarbonReports();
         } else if (typeof currentActiveView !== "undefined" && currentActiveView === "engines" && typeof loadExecutionEngines === "function") {
@@ -222,7 +240,7 @@
       } catch (_err) {}
 
       try {
-        window.dispatchEvent(new CustomEvent("carbon:energized", { detail: meta || {} }));
+        window.dispatchEvent(new CustomEvent("carbon:energized", { detail: Object.assign({}, meta || {}, { module: modTag || undefined }) }));
       } catch (_e) {}
     }, 200);
   }
@@ -340,10 +358,21 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "governance_audits" }, (p) => triggerLocalRefresh(p))
       .on("postgres_changes", { event: "*", schema: "public", table: "venue_entitlements" }, (p) => triggerLocalRefresh(p))
       .on("postgres_changes", { event: "*", schema: "public", table: "venue_module_entitlements" }, (p) => triggerLocalRefresh(p))
+      // FEEDER tables
+      .on("postgres_changes", { event: "*", schema: "public", table: "vip_reservations" }, (p) => triggerLocalRefresh(p, "FEEDER"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "feeder_campaigns" }, (p) => triggerLocalRefresh(p, "FEEDER"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "promoter_ledgers" }, (p) => triggerLocalRefresh(p, "FEEDER"))
+      // BAR & LOSS tables
+      .on("postgres_changes", { event: "*", schema: "public", table: "bar_pour_audits" }, (p) => triggerLocalRefresh(p, "BAR"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "cash_drops" }, (p) => triggerLocalRefresh(p, "LOSS"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "loss_incidents" }, (p) => triggerLocalRefresh(p, "LOSS"))
+      // KITCHEN tables
+      .on("postgres_changes", { event: "*", schema: "public", table: "kds_tickets" }, (p) => triggerLocalRefresh(p, "KITCHEN"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_prep_logs" }, (p) => triggerLocalRefresh(p, "KITCHEN"))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "venue_silent_telemetry_events" }, (p) => {
         const row = (p && p.new) || {};
         if (String(row.source_app || "").toUpperCase() === "CARBON_POS") return;
-        triggerLocalRefresh(p);
+        triggerLocalRefresh(p, row.module);
       })
       .subscribe();
   }
