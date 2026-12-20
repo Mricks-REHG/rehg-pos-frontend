@@ -350,6 +350,115 @@ function renderDynamicCategoryButtons() {
 window.addDynamicCategory = addDynamicCategory;
 window.deleteDynamicCategory = deleteDynamicCategory;
 window.renderDynamicCategoryButtons = renderDynamicCategoryButtons;
+function normalizeCarbonSku(rawSku, opts) {
+  const o = opts || {};
+  const venuePart = String(o.venueCode || VENUE_CODE || "VENUE")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+  const deptPart = String(o.department || o.category || "GEN")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+  const baseSource = rawSku && String(rawSku).trim()
+    ? String(rawSku).trim()
+    : String(o.name || "ITEM").trim();
+  const slug = baseSource
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 28);
+  if (!slug) return venuePart + "_" + deptPart + "_ITEM";
+  if (slug.startsWith(venuePart + "_")) return slug;
+  return venuePart + "_" + deptPart + "_" + slug;
+}
+
+function getVenueSubgroupsStore() {
+  const key = "carbon_subgroups_" + String(VENUE_CODE || "DEFAULT");
+  let parsed = {};
+  try {
+    parsed = JSON.parse(localStorage.getItem(key) || "{}");
+  } catch (_) {
+    parsed = {};
+  }
+  return Object.assign(
+    {
+      BAR: ["SPIRITS", "COCKTAILS", "DRAFT BEER", "BOTTLE BEER", "WINE", "CHAMPAGNE", "VIP BOTTLES"],
+      FOOD: ["APPETIZER", "ENTREES", "SIDES", "DESSERTS"],
+      NA_BEV: ["NA_BEV", "MOCKTAILS", "JUICE", "SODA"],
+      VIP: ["VIP BOTTLES", "HOOKAH", "SECTIONS"]
+    },
+    parsed && typeof parsed === "object" ? parsed : {}
+  );
+}
+
+async function saveVenueSubgroup(categoryOrDept, subGroupName) {
+  const cleanSub = String(subGroupName || "").trim();
+  if (!cleanSub) return null;
+  const normalizedSub = cleanSub.toUpperCase().replace(/\s+/g, " ");
+  const bucketKey = String(categoryOrDept || "BAR").trim().toUpperCase();
+  const store = getVenueSubgroupsStore();
+  if (!Array.isArray(store[bucketKey])) store[bucketKey] = [];
+  if (!store[bucketKey].some((s) => String(s).toUpperCase() === normalizedSub)) {
+    store[bucketKey].push(normalizedSub);
+  }
+  try {
+    localStorage.setItem("carbon_subgroups_" + String(VENUE_CODE || "DEFAULT"), JSON.stringify(store));
+  } catch (_) {}
+  if (typeof UUID_REGEX !== "undefined" && UUID_REGEX.test(String(VENUE_ID || "")) && typeof safeUpdateWithColumnFallback === "function") {
+    await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
+      custom_subgroups: store,
+      updated_at: new Date().toISOString()
+    });
+  }
+  if (typeof emitCarbonSuiteSyncEvent === "function") {
+    await emitCarbonSuiteSyncEvent("SUBGROUP_SAVED", { bucket: bucketKey, subgroup: normalizedSub, subgroups: store });
+  }
+  return normalizedSub;
+}
+
+function getCarbonAddonEntitlements() {
+  const defaults = {
+    bar: false,
+    kitchen: false,
+    feeder: false,
+    loss: false
+  };
+  const src = (typeof venueEntitlements !== "undefined" && venueEntitlements) ||
+    (typeof venueRecord !== "undefined" && venueRecord && venueRecord.entitlements) ||
+    {};
+  return {
+    bar: Boolean(src.bar || src.carbon_bar || src.diy_bar),
+    kitchen: Boolean(src.kitchen || src.carbon_kitchen || src.diy_kitchen),
+    feeder: Boolean(src.feeder || src.carbon_feeder || src.diy_feeder),
+    loss: Boolean(src.loss || src.carbon_loss || src.diy_loss),
+    fullBoat: Boolean(
+      (src.bar || src.carbon_bar) &&
+      (src.kitchen || src.carbon_kitchen) &&
+      (src.feeder || src.carbon_feeder) &&
+      (src.loss || src.carbon_loss)
+    ) || defaults.bar
+  };
+}
+
+function applyCarbonAddonVisibility() {
+  const ent = getCarbonAddonEntitlements();
+  document.querySelectorAll("[data-addon-module]").forEach((el) => {
+    const mod = String(el.getAttribute("data-addon-module") || "").toLowerCase();
+    if (!mod) return;
+    const unlocked = mod === "bar" ? ent.bar : mod === "kitchen" ? ent.kitchen : mod === "feeder" ? ent.feeder : mod === "loss" ? ent.loss : false;
+    el.classList.toggle("hidden", !unlocked);
+    el.setAttribute("aria-hidden", String(!unlocked));
+  });
+}
+
+window.normalizeCarbonSku = normalizeCarbonSku;
+window.getVenueSubgroupsStore = getVenueSubgroupsStore;
+window.saveVenueSubgroup = saveVenueSubgroup;
+window.getCarbonAddonEntitlements = getCarbonAddonEntitlements;
+window.applyCarbonAddonVisibility = applyCarbonAddonVisibility;
 // ZERO-400 SAFE SUPABASE TABLE FETCHER & SCHEMA-TOLERANT WRITER
 async function resolveVenueUuidSafe() {
   if (UUID_REGEX.test(String(VENUE_ID || ""))) return VENUE_ID;
