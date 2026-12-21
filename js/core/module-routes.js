@@ -213,7 +213,7 @@ function safeEscape(val) {
         grid.parentElement.insertBefore(notice, grid);
       }
       notice.innerHTML =
-        '<div class="space-y-1">' +
+       '<div class="space-y-1">' +
           '<div class="font-black uppercase text-amber-300">🔒 ACCESS DENIED — ' +
             safeLabel +
           "</div>" +
