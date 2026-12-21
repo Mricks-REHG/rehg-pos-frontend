@@ -236,24 +236,29 @@ async function loadVenueModuleEntitlements() {
   }
 
   try {
-    const { data, error } = await sb
-      .from("venue_entitlements")
-      .select("*")
-      .eq("venue_id", venueUuid.toLowerCase())
-      .maybeSingle();
-
-    if (!error && data) {
-      const merged = typeof normalizeEntitlementMap === "function"
-        ? Object.assign({}, data, {
-            bar_enabled: normalizeEntitlementMap(data).bar,
-            kitchen_enabled: normalizeEntitlementMap(data).kitchen,
-            feeder_enabled: normalizeEntitlementMap(data).feeder,
-            loss_enabled: normalizeEntitlementMap(data).loss,
-            portal_enabled: normalizeEntitlementMap(data).portal,
-            push_enabled: normalizeEntitlementMap(data).push
+    const [entRes, modRes] = await Promise.all([
+      sb.from("venue_entitlements").select("*").eq("venue_id", venueUuid.toLowerCase()).maybeSingle(),
+      sb.from("venue_module_entitlements").select("*").eq("venue_id", venueUuid.toLowerCase()).maybeSingle()
+    ]);
+    const combined = Object.assign(
+      {},
+      (entRes && !entRes.error && entRes.data) || {},
+      (modRes && !modRes.error && modRes.data) || {}
+    );
+    if (Object.keys(combined).length) {
+      const norm = typeof normalizeEntitlementMap === "function" ? normalizeEntitlementMap(combined) : null;
+      const merged = norm
+        ? Object.assign({}, combined, {
+            bar_enabled: norm.bar,
+            kitchen_enabled: norm.kitchen,
+            feeder_enabled: norm.feeder,
+            loss_enabled: norm.loss,
+            portal_enabled: norm.portal,
+            push_enabled: norm.push
           })
-        : data;
+        : combined;
       if (typeof activeVenueEntitlements !== "undefined") activeVenueEntitlements = merged;
+      if (typeof venueEntitlements !== "undefined") venueEntitlements = Object.assign(venueEntitlements, merged);
       if (typeof state !== "undefined" && state) state.entitlements = merged;
     }
   } catch (_err) {}
