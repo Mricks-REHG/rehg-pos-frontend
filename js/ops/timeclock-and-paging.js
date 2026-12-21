@@ -708,14 +708,18 @@ function normalizeChatRowText(row) {
 }
 
 async function loadLiveModChatFeed() {
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: Live MGR Chat feed loading deferred to March Communication Hub.
   const raw = await fetchScopedOrFallback("mod_chat_messages", "created_at", false, 50);
   modChatFeedRows = (raw || []).map((r) =>
     Object.assign({}, r, { message_text: normalizeChatRowText(r) })
   );
   renderLiveModChatFeed();
+  */
+  return [];
 }
 
 function renderLiveModChatFeed() {
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: Live MGR Chat thread rendering hidden until March Communication Hub.
   const box = document.getElementById("mod-chat-thread-list");
   if (!box) return;
   if (!isUserAllowedInInternalChat(currentUser)) {
@@ -768,9 +772,13 @@ function renderLiveModChatFeed() {
     })
     .join("");
   box.scrollTop = box.scrollHeight;
+  */
+  const box = document.getElementById("mod-chat-thread-list");
+  if (box) box.classList.add("hidden");
 }
 
 function ensureModChatRealtime() {
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: Realtime mod_chat_messages subscription disabled until March Communication Hub.
   if (modChatChannelSub) return;
   modChatChannelSub = db
     .channel("carbon-internal-comm-" + VENUE_ID)
@@ -803,6 +811,8 @@ function ensureModChatRealtime() {
       }
     )
     .subscribe();
+  */
+  return null;
 }
 
 async function logAndDispatchFloorPage(opts) {
@@ -889,6 +899,7 @@ async function logAndDispatchFloorPage(opts) {
 }
 
 async function sendInternalCommMessage(targetRole, reasonCode, customNote, severityLvl) {
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: Internal MGR Chat message dispatch deferred to March Communication Hub.
   if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
   const sender = currentUser ? currentUser.full_name : "BOH / KDS Screen";
   const senderRole = currentUser ? getNormalizedRole(currentUser) : "KDS";
@@ -923,6 +934,12 @@ async function sendInternalCommMessage(targetRole, reasonCode, customNote, sever
   const ins = await safeInsertWithColumnFallback("floor_pages_log", pageRow);
   if (ins && ins.data) floorPagesList.unshift(ins.data);
   await loadLiveModChatFeed();
+  */
+  void targetRole;
+  void reasonCode;
+  void customNote;
+  void severityLvl;
+  return null;
 }
 
 async function openModPageModal() {
@@ -957,16 +974,7 @@ async function openModPageModal() {
   syncModNativeSmsHref();
   const modal = document.getElementById("page-mod-modal");
   if (modal) modal.classList.remove("hidden");
-  ensureModChatRealtime();
-  await loadLiveModChatFeed();
-}
-
-function openBarbackPageModal() {
-  if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
-  const txtInp = document.getElementById("barback-custom-text");
-  const modal = document.getElementById("page-barback-modal");
-  if (txtInp) txtInp.value = "";
-  if (modal) modal.classList.remove("hidden");
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: ensureModChatRealtime() and loadLiveModChatFeed() disabled for MGR Chat. */
 }
 
 async function dispatchModPage(fromNativeLink) {
@@ -979,12 +987,7 @@ async function dispatchModPage(fromNativeLink) {
   const noteInp = document.getElementById("page-mod-note");
   const note = noteInp ? noteInp.value.trim() : "";
 
-  await sendInternalCommMessage(
-    targetWho,
-    reason,
-    note,
-    reason === "VIP Priority" ? "CRITICAL" : "HIGH"
-  );
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: sendInternalCommMessage() chat write disabled until March Communication Hub. */
   await logAndDispatchFloorPage({
     page_type: "MOD_PAGE",
     station_id: terminalStationId,
@@ -997,8 +1000,7 @@ async function dispatchModPage(fromNativeLink) {
   });
   if (noteInp) noteInp.value = "";
   showCarbonToast(
-    "💬 Sent internally to clocked-in MOD & Shift Hub!" +
-      (fromNativeLink ? " (Native SMS link ready)" : ""),
+    "📟 MOD page dispatched!" + (fromNativeLink ? " (Native SMS link ready)" : ""),
     "ok"
   );
 }
@@ -1007,7 +1009,7 @@ async function dispatchBarbackSms(presetReason) {
   if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
   const modal = document.getElementById("page-barback-modal");
   if (modal) modal.classList.add("hidden");
-  await sendInternalCommMessage("BARBACK_AND_MOD", presetReason, "Well: " + terminalStationId, "HIGH");
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: sendInternalCommMessage() chat write disabled until March Communication Hub. */
   await logAndDispatchFloorPage({
     page_type: "BARBACK_SUPPLY_SMS",
     station_id: terminalStationId,
@@ -1018,7 +1020,7 @@ async function dispatchBarbackSms(presetReason) {
     owner_feed_visible: false
   });
   showCarbonToast(
-    "🧊 Internal supply alert sent to clocked-in Barback & MOD [" + terminalStationId + "]!",
+    "🧊 Supply alert sent to Barback & MOD [" + terminalStationId + "]!",
     "ok"
   );
 }
@@ -1031,12 +1033,7 @@ async function dispatchBarbackCustom() {
   if (txtInp) txtInp.value = "";
   const modal = document.getElementById("page-barback-modal");
   if (modal) modal.classList.add("hidden");
-  await sendInternalCommMessage(
-    "BARBACK_AND_MOD",
-    "WELL SUPPLY REQUEST",
-    txt + " (Well: " + terminalStationId + ")",
-    "HIGH"
-  );
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: sendInternalCommMessage() chat write disabled until March Communication Hub. */
   await logAndDispatchFloorPage({
     page_type: "BARBACK_SUPPLY_SMS",
     station_id: terminalStationId,
@@ -1046,17 +1043,12 @@ async function dispatchBarbackCustom() {
     severity: "HIGH",
     owner_feed_visible: false
   });
-  showCarbonToast("🧊 Internal request '" + txt + "' sent to Barback & MOD!", "ok");
+  showCarbonToast("🧊 Request '" + txt + "' sent to Barback & MOD!", "ok");
 }
 
 async function pageManagerToKitchen() {
   if (!isCommHubUnlocked()) return promptCommHubUpgradeGate();
-  await sendInternalCommMessage(
-    "MOD",
-    "MOD NEEDED IN KITCHEN IMMEDIATELY",
-    "Dispatched from Kitchen KDS",
-    "CRITICAL"
-  );
+  /* ARCHIVED_FOR_MARCH_COMM_HUB: sendInternalCommMessage() chat write disabled until March Communication Hub. */
   await logAndDispatchFloorPage({
     page_type: "KITCHEN_KDS_PAGE",
     station_id: "KITCHEN_KDS_BOH",
@@ -1066,5 +1058,5 @@ async function pageManagerToKitchen() {
     severity: "CRITICAL",
     owner_feed_visible: true
   });
-  showCarbonToast("📟 Urgent internal alert flashed on all active MOD screens!", "ok");
+  showCarbonToast("📟 Urgent alert flashed for active MOD!", "ok");
 }
