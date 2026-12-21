@@ -4,14 +4,21 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const _params = new URLSearchParams(window.location.search);
 const _rawV = _params.get("v");
 const _safeV = _rawV && !/^\d+(\.\d+)*$/.test(_rawV.trim()) ? _rawV.trim() : null;
+const _params = new URLSearchParams(window.location.search);
+const _rawV = _params.get("v");
+const _safeV = _rawV && !/^\d+(\.\d+)*$/.test(_rawV.trim()) ? _rawV.trim() : null;
 const _rawUrlVenue = (_params.get("venue") || _params.get("venue_id") || _safeV || "").trim();
-const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "").toUpperCase();
-if (VENUE_CODE) {
+const _rawStoredVenue = (() => {
+  try {
+    return (localStorage.getItem("carbon_pos_venue_code") || "").trim();
+  } catch (_) {
+    return "";
+  }
+})();
+const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "CARBON_HQ").toUpperCase();
+try {
   localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
 } catch (_) {}
-
-const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "CARBON_HQ").toUpperCase();
-localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let VENUE_ID = UUID_REGEX.test(VENUE_CODE)
