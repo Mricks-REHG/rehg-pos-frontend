@@ -2038,10 +2038,8 @@
   <script src="js/ops/timeclock-and-paging.js"></script>
   <script src="js/admin/vault-and-importer.js"></script>
   <script src="js/analytics/reports-and-redbook.js"></script>
-  <script src="js/analytics/reports-and-redbook.js"></script>
   <script>
     (function guardBrokenVenuesCodeQuery() {
- (function guardBrokenVenuesCodeQuery() {
       if (window.__carbonVenuesCodeGuardInstalled || typeof window.fetch !== "function") return;
       window.__carbonVenuesCodeGuardInstalled = true;
       const origFetch = window.fetch.bind(window);
