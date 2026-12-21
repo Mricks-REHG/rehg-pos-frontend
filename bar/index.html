@@ -4157,6 +4157,9 @@ async function saveLiquorSku(btnEl) {
         }
       }
     }
+    window.renderBarModulePanel = renderAllViews;
+window.refreshBarEngineView = renderAllViews;
+window.loadBarGuardrails = function () { return refreshAllData(false); };
   </script>
 
   <!-- ========================================================================= -->
@@ -4164,6 +4167,7 @@ async function saveLiquorSku(btnEl) {
   <!-- ========================================================================= -->
   <script>
   (function () {
+    if (window.CarbonTrojanEnergizer && window.CarbonTrojanEnergizer._unifiedBus) return;
     if (window.CarbonTrojanEnergizer) return;
 
     const OUTBOX_KEY = 'carbon_silent_outbox_v1';
