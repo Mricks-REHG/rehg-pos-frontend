@@ -449,15 +449,14 @@
           </div>
 
           <button type="button" onclick="initiateCheckoutFlow()" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition">💳 PAY / CASH OUT CHECK</button>
-        <button
- <button
-  type="button"
-  id="btn-close-credit-card"
-  onclick="openCloseCreditCardTab(activeOpenTabId || '')"
-  class="w-full py-2.5 rounded-xl text-xs font-black bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 transition"
->
-  💳 CLOSE CREDIT CARD (TIP & FINAL CLOSE)
-</button>
+       <button
+            type="button"
+            id="btn-close-credit-card"
+            onclick="openCloseCreditCardTab(activeOpenTabId || '')"
+            class="w-full py-2.5 rounded-xl text-xs font-black bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 transition"
+          >
+            💳 CLOSE CREDIT CARD (TIP & FINAL CLOSE)
+          </button>
         </div>
       </div>
     </div>
@@ -1686,8 +1685,8 @@
         <button type="button" onclick="applyModQuickChip('Guest / VIP Assistance Needed')" class="px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/50 text-purple-200">🥂 Guest / VIP Assistance</button>
         <button type="button" onclick="applyModQuickChip('86 / Low Stock Alert')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-200">📦 86 / Low Stock</button>
       </div>
-      <!-- /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat moved to March Communication Hub
-<div id="mod-chat-thread-list" class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2 max-h-52 overflow-y-auto text-xs">
+     <!-- /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat moved to March Communication Hub
+<div id="mod-chat-thread-list" class="hidden rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2 max-h-52 overflow-y-auto text-xs">
   <div class="text-slate-500 text-center py-2">No live MOD chat messages yet.</div>
 </div>
 */ -->
@@ -2088,7 +2087,7 @@
       };
     })();
 
-    (function bootCarbonTerminal() {
+   (function bootCarbonTerminal() {
       if (typeof scrubLegacySampleUiHooks === "function") scrubLegacySampleUiHooks();
       /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat deferred to March Communication Hub
       if (typeof ensureModChatRealtime === "function") ensureModChatRealtime();
