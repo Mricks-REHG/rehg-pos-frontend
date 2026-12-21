@@ -1710,8 +1710,7 @@ const screensaverUrl = String(
 
   await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
     name: vName,
-    logo_url: logoUrl,
-    screensaver_url: logoUrl,
+    screensaver_url: screensaverUrl,
     eod_purge_time: purgeHm,
     target_pour_cost_pct: barTgt,
     target_food_cost_pct: foodTgt,
@@ -1721,8 +1720,7 @@ const screensaverUrl = String(
 
   venueRecord = Object.assign({}, venueRecord || {}, {
     name: vName,
-    logo_url: logoUrl,
-    screensaver_url: logoUrl,
+    screensaver_url: screensaverUrl,
     eod_purge_time: purgeHm,
     target_pour_cost_pct: barTgt,
     target_food_cost_pct: foodTgt,
@@ -1732,7 +1730,12 @@ const screensaverUrl = String(
 
   const subEl = document.getElementById("venue-subtitle");
   if (subEl) subEl.textContent = vName + " • Guardrails: " + barTgt + "% Bar / " + foodTgt + "% Food";
-  if (typeof applyDynamicVenueLogo === "function") applyDynamicVenueLogo();
+if (screensaverUrl) {
+    try {
+      localStorage.setItem("carbon_screensaver_" + VENUE_CODE, screensaverUrl);
+    } catch (_) {}
+  }
+  if (typeof applyScreenSaverImage === "function") applyScreenSaverImage(screensaverUrl);
 
   const barOn = Boolean((document.getElementById("inst-ent-bar") || {}).checked);
   const kitOn = Boolean((document.getElementById("inst-ent-kitchen") || {}).checked);
