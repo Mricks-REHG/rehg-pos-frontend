@@ -649,7 +649,20 @@ async function refreshCarbonReports() {
       vip_tables_count: Object.keys(vipTablesUsed).length,
       prepaid_deposits_total: prepaidDepositsTotal
     };
-
+latestReportSnapshot.custom_categories =
+      typeof customVenueCategories !== "undefined" ? customVenueCategories.slice() : [];
+    latestReportSnapshot.dynamic_category_rollup = computeDynamicCategoryRollup(
+      closedOrders,
+      latestReportSnapshot.custom_categories
+    );
+    latestReportSnapshot.revenue_centers_summary = Object.assign(
+      {},
+      latestReportSnapshot.revenue_centers_summary || {},
+      {
+        custom_categories: latestReportSnapshot.custom_categories,
+        dynamic_category_rollup: latestReportSnapshot.dynamic_category_rollup
+      }
+    );
     renderReportsDashboard(
       latestReportSnapshot,
       dineInSales,
@@ -2797,7 +2810,7 @@ async function sendCarbonReportEmail(payload) {
   const cfg = getCarbonReportEmailConfig();
   const recipients =
     Array.isArray(data.recipients) && data.recipients.length ? data.recipients : cfg.recipients || [];
-  const sender = String(data.sender || cfg.sender || "").trim();
+  const sender = String(data.sender || cfg.sender || "reports@rehgcarbon.com").trim();
   const rawWebhook = String(data.webhookUrl || cfg.webhookUrl || "").trim();
   const isValidHttpUrl = (u) => {
     if (!/^https?:\/\//i.test(u)) return false;
@@ -2812,18 +2825,29 @@ async function sendCarbonReportEmail(payload) {
   const subject = String(data.subject || "REHG Carbon Shift / Z-Report").trim();
   const textBody = String(data.textBody || "").trim();
   const htmlBody = String(data.htmlBody || "").trim();
+  const subgroups = typeof getVenueSubgroupsStore === "function" ? getVenueSubgroupsStore() : {};
+  const customCats = typeof customVenueCategories !== "undefined" && Array.isArray(customVenueCategories)
+    ? customVenueCategories.slice()
+    : [];
 
   if (!recipients.length) return { ok: false, reason: "no_recipients" };
 
   const bodyPayload = {
+    from: sender,
+    replyTo: sender,
     venue_id: VENUE_ID || null,
     venue_code: VENUE_CODE || null,
+    generated_at: new Date().toISOString(),
     sender,
     recipients,
     subject,
     text: textBody,
     html: htmlBody,
-    summary: data.summary || {}
+    summary: Object.assign({}, data.summary || {}, {
+      custom_categories: customCats,
+      subgroups_store: subgroups,
+      sender_email: sender
+    })
   };
 
   if (webhookUrl) {
@@ -3074,75 +3098,6 @@ function computeDynamicCategoryRollup(closedOrders, customCats) {
   });
 
   return Object.values(map);
-}
-
-const _dynCatOrigRefreshReports = typeof refreshCarbonReports === "function" ? refreshCarbonReports : null;
-if (_dynCatOrigRefreshReports) {
-  refreshCarbonReports = async function() {
-    await _dynCatOrigRefreshReports();
-    if (latestReportSnapshot) {
-      const allOrd = await fetchScopedOrFallback("orders", "created_at", false, 1000);
-      const startMs = reportWindowStartIso ? new Date(reportWindowStartIso).getTime() : 0;
-      const endMs = reportWindowEndIso ? new Date(reportWindowEndIso).getTime() : Date.now();
-      const closedInWin = (allOrd || []).filter((o) => {
-        if (String(o.status || "CLOSED").toUpperCase() !== "CLOSED") return false;
-        if (!o.created_at) return true;
-        const ms = new Date(o.created_at).getTime();
-        return (!startMs || ms >= startMs) && (!endMs || ms <= endMs);
-      });
-      const dynCats = computeDynamicCategoryRollup(
-        closedInWin,
-        typeof customVenueCategories !== "undefined" ? customVenueCategories : []
-      );
-      latestReportSnapshot.custom_categories =
-        typeof customVenueCategories !== "undefined" ? customVenueCategories.slice() : [];
-      latestReportSnapshot.dynamic_category_rollup = dynCats;
-      latestReportSnapshot.revenue_centers_summary = Object.assign(
-        {},
-        latestReportSnapshot.revenue_centers_summary || {},
-        {
-          custom_categories: latestReportSnapshot.custom_categories,
-          dynamic_category_rollup: dynCats
-        }
-      );
-    }
-  };}
-window.computeDynamicCategoryRollup = computeDynamicCategoryRollup;
-function buildCarbonZReportEmailPayload(snapshot) {
-  const snap = snapshot || (typeof latestReportSnapshot !== "undefined" ? latestReportSnapshot : null) || {};
-  const resolvedVenueId = String(
-    snap.venue_id || (typeof VENUE_ID !== "undefined" ? VENUE_ID : "") || ""
-  ).trim();
-  const resolvedVenueCode = String(
-    snap.venue_code || (typeof VENUE_CODE !== "undefined" ? VENUE_CODE : "") || "CARBON_HQ"
-  ).trim();
-  const customCats = typeof customVenueCategories !== "undefined" && Array.isArray(customVenueCategories)
-    ? customVenueCategories.slice()
-    : [];
-  const subgroups = typeof getVenueSubgroupsStore === "function" ? getVenueSubgroupsStore() : {};
-
-  return {
-    from: "reports@rehgcarbon.com",
-    replyTo: "reports@rehgcarbon.com",
-    venue_id: resolvedVenueId,
-    venue_code: resolvedVenueCode,
-    generated_at: new Date().toISOString(),
-    snapshot: Object.assign({}, snap, {
-      venue_id: resolvedVenueId,
-      venue_code: resolvedVenueCode,
-      custom_categories: customCats,
-      subgroups_store: subgroups,
-      sender_email: "reports@rehgcarbon.com"
-    })
-  };
-}
-
-const _zRepOrigSendEmail = typeof sendCarbonReportEmail === "function" ? sendCarbonReportEmail : null;
-if (_zRepOrigSendEmail) {
-  sendCarbonReportEmail = async function(customPayload) {
-    const payload = buildCarbonZReportEmailPayload(customPayload);
-    return await _zRepOrigSendEmail(payload);
-  };
 }
 
 window.buildCarbonZReportEmailPayload = buildCarbonZReportEmailPayload;
