@@ -75,6 +75,15 @@ function isSalesRingAuthorized(user) {
 // Unified POS-Energized Module Gate: Subscription Entitlement + Role/PIN Permission
 function getVenueModuleAccess(moduleKey, user) {
   const modU = String(moduleKey || "").trim().toUpperCase();
+  if (isInstallerSessionActive && ["BAR", "KITCHEN", "FEEDER", "LOSS"].includes(modU)) {
+    return {
+      module: modU,
+      subscribed: true,
+      rolePermitted: true,
+      unlocked: true
+    };
+  }
+
   const activeUser = user !== undefined ? user : (typeof currentUser !== "undefined" ? currentUser : null);
   const rawEnt = Object.assign(
     {},
@@ -91,7 +100,7 @@ function getVenueModuleAccess(moduleKey, user) {
         kitchen: Boolean(rawEnt.kitchen_enabled ?? rawEnt.kitchen_engine_enabled ?? rawEnt.kitchen_engine_active ?? rawEnt.kitchen ?? false),
         feeder: Boolean(rawEnt.feeder_enabled ?? rawEnt.feeder_engine_enabled ?? rawEnt.feeder_engine_active ?? rawEnt.feeder ?? false),
         loss: Boolean(rawEnt.loss_enabled ?? rawEnt.loss_engine_enabled ?? rawEnt.loss_engine_active ?? rawEnt.loss ?? false),
-        portal: Boolean(rawEnt.portal_enabled ?? rawEnt.sovereign_portal_enabled ?? rawEnt.portal_active ?? rawEnt.portal ?? true),
+        portal: Boolean(rawEnt.portal_enabled ?? rawEnt.sovereign_portal_enabled ?? rawEnt.portal_active ?? rawEnt.portal ?? false),
         push: Boolean(rawEnt.mobile_push_enabled ?? rawEnt.comm_hub_enabled ?? rawEnt.push ?? false)
       };
 
