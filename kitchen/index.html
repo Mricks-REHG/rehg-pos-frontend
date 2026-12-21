@@ -3937,7 +3937,7 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
     }
 
     async function triggerPwaInstall() {
-      if (state.deferredInstallPrompt) {
+      if (state.deferredInstallPrompt) { 
         state.deferredInstallPrompt.prompt();
         await state.deferredInstallPrompt.userChoice;
         state.deferredInstallPrompt = null;
