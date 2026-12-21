@@ -1,5 +1,11 @@
 (function () {
-  const SYNC_SUITE_CHECKOUT_URL = "https://buy.stripe.com/fZuaEPgTL2iA7Wd7n55Ne10";
+  const MODULE_STRIPE_LINKS = {
+    BAR: "https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06",
+    KITCHEN: "https://buy.stripe.com/6oU3cn9rj9L2foFfTB5Ne05",
+    FEEDER: "https://buy.stripe.com/3cI6oz0UN1ewekB9vd5Ne07",
+    LOSS: "https://buy.stripe.com/6oU8wH46Z6yQ2BT6j15Ne08",
+    PORTAL: "https://buy.stripe.com/7sY3cneLDe1i6S94aT5Ne0n"
+  };
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const MODULE_ROUTE_DEFS = {
@@ -8,41 +14,49 @@
       title: "CARBON | BAR — Beverage & Pour Engine",
       shortName: "CARBON | BAR",
       routePath: "/bar",
-      iconFile: "./carbon-bar-logo.jpeg"
+      iconFile: "./carbon-bar-logo.jpeg",
+      stripeUrl: MODULE_STRIPE_LINKS.BAR
     },
     KITCHEN: {
       key: "KITCHEN",
       title: "CARBON | KITCHEN — Culinary & Prep Engine",
       shortName: "CARBON | KITCHEN",
       routePath: "/kitchen",
-      iconFile: "./carbon-kitchen-logo.jpeg"
+      iconFile: "./carbon-kitchen-logo.jpeg",
+      stripeUrl: MODULE_STRIPE_LINKS.KITCHEN
     },
     FEEDER: {
       key: "FEEDER",
       title: "CARBON | FEEDER — VIP, Reservations & Marketing ROI Suite",
       shortName: "CARBON | FEEDER",
       routePath: "/feeder",
-      iconFile: "./carbon-feeder-logo.jpeg"
+      iconFile: "./carbon-feeder-logo.jpeg",
+      stripeUrl: MODULE_STRIPE_LINKS.FEEDER
     },
     LOSS: {
       key: "LOSS",
       title: "CARBON | LOSS — Loss Prevention Engine",
       shortName: "CARBON | LOSS",
       routePath: "/loss",
-      iconFile: "./carbon-loss-logo.jpeg"
+      iconFile: "./carbon-loss-logo.jpeg",
+      stripeUrl: MODULE_STRIPE_LINKS.LOSS
     }
   };
+
+  function isInstallerSetupActive() {
+    return typeof isInstallerSessionActive !== "undefined" && Boolean(isInstallerSessionActive);
+  }
 
   function safeEscape(val) {
     const str = String(val == null ? "" : val);
     return typeof escHtml === "function"
       ? escHtml(str)
       : str
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#39;");
+          .replace(/&/g, "&")
+          .replace(/</g, "<")
+          .replace(/>/g, ">")
+          .replace(/"/g, """)
+          .replace(/'/g, "'");
   }
 
   function resolveActiveVenueUuid() {
@@ -93,9 +107,7 @@
     const base = window.location.origin || "";
     const params = new URLSearchParams();
     const venueCode = resolveActiveVenueCode();
-    if (venueCode) {
-      params.set("venue", venueCode);
-    }
+    if (venueCode) params.set("venue", venueCode);
     const venueUuid = resolveActiveVenueUuid();
     if (venueUuid) {
       params.set("venue_id", venueUuid);
@@ -106,10 +118,12 @@
   }
 
   function buildUpgradeCheckoutUrl(moduleKey) {
-    const baseUrl = SYNC_SUITE_CHECKOUT_URL;
+    const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
+    const cfg = getModuleRouteConfig(cleanKey);
+    const stripeMap = typeof EXTENSION_STRIPE_LINKS !== "undefined" ? EXTENSION_STRIPE_LINKS : {};
+    const baseUrl = (cfg && cfg.stripeUrl) || stripeMap[cleanKey] || MODULE_STRIPE_LINKS.PORTAL;
     const venueUuid = resolveActiveVenueUuid();
     const venueCode = resolveActiveVenueCode();
-    const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
     const scopeId = venueUuid || venueCode;
     const refTag = scopeId ? `${scopeId}__${cleanKey}` : cleanKey;
     const sep = baseUrl.includes("?") ? "&" : "?";
@@ -166,13 +180,16 @@
 
   function promptModuleUpgrade(moduleKey) {
     const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
+    if (isInstallerSetupActive() && MODULE_ROUTE_DEFS[cleanKey]) {
+      return openGatedModule(cleanKey);
+    }
     const cfg = getModuleRouteConfig(cleanKey);
     const label = cfg ? cfg.shortName : cleanKey;
     const checkoutUrl = buildUpgradeCheckoutUrl(cleanKey);
     const safeUrl = safeEscape(checkoutUrl);
     const safeLabel = safeEscape(label);
 
-    const msg = `ACCESS DENIED — ${label} requires the $149/mo Sync POS Suite subscription for this engine (${checkoutUrl}).`;
+    const msg = `ACCESS DENIED — ${label} requires Stripe payment activation (${checkoutUrl}).`;
     if (typeof showCarbonToast === "function") {
       showCarbonToast(msg, "warn");
     }
@@ -191,14 +208,14 @@
         '<div class="space-y-1">' +
           '<div class="font-black uppercase text-amber-300">🔒 ACCESS DENIED — ' +
             safeLabel +
-            " ($149/mo Sync POS Suite)</div>" +
-          '<div class="text-slate-300">Subscribe to the $149/mo Sync POS Suite for ' +
+            "</div>" +
+          '<div class="text-slate-300">Activate ' +
             safeLabel +
-            " to enable real-time POS sync and module access.</div>" +
+            " via Stripe payment to enable module access and POS sync.</div>" +
         "</div>" +
         '<a href="' +
           safeUrl +
-          '" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black uppercase">↗ Subscribe $149/mo</a>';
+          '" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black uppercase">↗ Activate via Stripe</a>';
     }
 
     if (typeof openExecutivePinModal === "function") {
@@ -206,7 +223,7 @@
         "UPGRADE_" + cleanKey,
         "Module Entitlement & Role Gate",
         `🔒 ACCESS DENIED • ${safeLabel}`,
-        `This venue does not currently have active access to <strong>${safeLabel}</strong>. Activate the <strong>$149/mo Sync POS Suite</strong> subscription at <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="underline text-amber-300">${safeUrl}</a> or enter an authorized executive PIN to review entitlements.`
+        `ACCESS DENIED — This venue does not have active Stripe entitlement for <strong>${safeLabel}</strong>. Activate via <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="underline text-amber-300">${safeUrl}</a> or enter Installer PIN 1985 / authorized executive PIN.`
       );
     }
   }
@@ -215,7 +232,8 @@
     const cfg = getModuleRouteConfig(moduleKey);
     if (!cfg) return false;
     const allowed =
-      typeof isModuleEnabledForVenue === "function" ? isModuleEnabledForVenue(cfg.key) : false;
+      isInstallerSetupActive() ||
+      (typeof isModuleEnabledForVenue === "function" ? isModuleEnabledForVenue(cfg.key) : false);
     if (!allowed) {
       promptModuleUpgrade(cfg.key);
       return false;
@@ -243,38 +261,53 @@
     const grid = document.getElementById("pos-gated-modules-grid");
     if (!grid || !window.CarbonModuleRoutes) return;
     const keys = ["BAR", "KITCHEN", "FEEDER", "LOSS"];
+    const installerOpen = isInstallerSetupActive();
 
     grid.innerHTML = keys
       .map((k) => {
         const cfg = window.CarbonModuleRoutes.getConfig(k);
-        const access =
-          typeof getVenueModuleAccess === "function"
-            ? getVenueModuleAccess(k)
-            : { subscribed: false, rolePermitted: false, unlocked: false };
+        const access = installerOpen
+          ? { subscribed: true, rolePermitted: true, unlocked: true }
+          : typeof getVenueModuleAccess === "function"
+          ? getVenueModuleAccess(k)
+          : { subscribed: false, rolePermitted: false, unlocked: false };
 
         const statusLabel = access.unlocked
           ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black">● UNLOCKED</span>'
           : '<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-black">ACCESS DENIED</span>';
 
-        const detailLine = !access.subscribed
-          ? "ACCESS DENIED — $149/mo Sync POS Suite subscription inactive for this venue."
+        const detailLine = installerOpen
+          ? "Installer (1985) open & synced to POS • Route: " + cfg.routePath
+          : !access.subscribed
+          ? "ACCESS DENIED — Inactive Stripe entitlement for this venue."
           : !access.rolePermitted
-          ? "ACCESS DENIED — Active subscription, restricted for current PIN role."
-          : "Synced to POS spine • Dedicated URL: " + cfg.routePath;
+          ? "ACCESS DENIED — Restricted for current PIN role."
+          : "Synced to POS spine • Route: " + cfg.routePath;
 
         const safeName = safeEscape(cfg.shortName);
         const safeDetail = safeEscape(detailLine);
+        const stripeHref = safeEscape(buildUpgradeCheckoutUrl(k));
         const borderClass = access.unlocked ? "border-emerald-500/30" : "border-rose-500/30";
 
         const actionHtml = access.unlocked
-          ? '<button type="button" onclick="window.CarbonModuleRoutes.openModule(\'' +
+          ? '<div class="space-y-1.5">' +
+            '<button type="button" onclick="window.CarbonModuleRoutes.openModule(\'' +
             k +
             '\')" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase">↗ Open ' +
             safeName +
-            "</button>"
-          : '<button type="button" onclick="window.CarbonModuleRoutes.promptUpgrade(\'' +
+            "</button>" +
+            '<a href="' +
+            stripeHref +
+            '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-bold uppercase text-[10px]">Stripe Plan Link</a>' +
+            "</div>"
+          : '<div class="space-y-1.5">' +
+            '<button type="button" onclick="window.CarbonModuleRoutes.promptUpgrade(\'' +
             k +
-            '\')" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Upgrade ($149/mo)</button>';
+            '\')" class="w-full py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 font-black uppercase">ACCESS DENIED</button>' +
+            '<a href="' +
+            stripeHref +
+            '" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Activate via Stripe</a>' +
+            "</div>";
 
         return (
           '<div data-pos-module="' +
