@@ -419,9 +419,11 @@ async function verifyPin(pin) {
 }
 
 function simulateBiometricLogin() {
-  const ownerOrMgr = staffList.find((s) => s.biometric_enabled) || staffList[0];
-  if (ownerOrMgr) verifyPin(ownerOrMgr.pin_code);
+  const list = Array.isArray(staffList) ? staffList : [];
+  const ownerOrMgr = list.find((s) => s && s.biometric_enabled) || list[0];
+  if (ownerOrMgr && ownerOrMgr.pin_code) verifyPin(ownerOrMgr.pin_code);
 }
+window.simulateBiometricLogin = simulateBiometricLogin;
 
 function renderGateTwoTierHub() {
   if (!gatePendingUser) return;
