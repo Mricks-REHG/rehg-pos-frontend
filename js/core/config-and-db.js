@@ -207,8 +207,6 @@ async function triggerAutomaticReportingRefresh() {
   try {
     if (typeof currentActiveView !== "undefined" && currentActiveView === "reports" && typeof refreshCarbonReports === "function") {
       await refreshCarbonReports();
-    } else if (typeof currentActiveView !== "undefined" && currentActiveView === "engines" && typeof loadExecutionEngines === "function") {
-      await loadExecutionEngines();
     } else if (typeof latestReportSnapshot !== "undefined" && latestReportSnapshot && typeof refreshCarbonReports === "function") {
       await refreshCarbonReports();
     }
