@@ -358,6 +358,25 @@ function parseVendorPackSize(packStr) {
 
   return { unitsPerCase: Math.max(1, unitsPerCase), uom, isLiquor, bottleSizeLabel };
 }
+function uploadInstallerLogoFile(evt) {
+  const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const dataUrl = e && e.target ? String(e.target.result || "") : "";
+    if (!dataUrl) return;
+    const urlInp = document.getElementById("inst-logo-url");
+    if (urlInp) urlInp.value = dataUrl;
+    if (!venueRecord) venueRecord = {};
+    venueRecord.screensaver_url = dataUrl;
+    try {
+      localStorage.setItem("carbon_screensaver_" + VENUE_CODE, dataUrl);
+    } catch (_) {}
+    if (typeof applyScreenSaverImage === "function") applyScreenSaverImage(dataUrl);
+    showCarbonToast("🖼️ Screensaver image preview loaded! Click 'Save Full Venue Setup' to persist.", "ok");
+  };
+  reader.readAsDataURL(file);
+}
 
 function handleBulkFileSelect(evt) {
   const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
@@ -1656,9 +1675,9 @@ async function saveInstallerVenueStudio() {
   }
 
   const vName = String(((document.getElementById("inst-venue-name") || {}).value) || "").trim() || VENUE_CODE;
-  const logoUrl = String(
+const screensaverUrl = String(
     ((document.getElementById("inst-logo-url") || {}).value) ||
-      (venueRecord && (venueRecord.logo_url || venueRecord.screensaver_url)) ||
+      (venueRecord && venueRecord.screensaver_url) ||
       ""
   ).trim();
   const purgeHm = String(((document.getElementById("inst-purge-time") || {}).value) || "05:00").slice(0, 5);
