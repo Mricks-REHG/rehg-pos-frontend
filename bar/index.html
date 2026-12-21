@@ -4260,23 +4260,35 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
     async function getModuleEntitlements() {
       const activeVenueUuid = resolveVenueId();
       const sb = resolveDbClient();
+      const installerOpen = typeof isInstallerSessionActive !== "undefined" && Boolean(isInstallerSessionActive);
       const baseState = {
         venue_id: activeVenueUuid,
-        bar_enabled: false,
-        kitchen_enabled: false,
-        loss_enabled: false,
-        feeder_enabled: false,
-        plan_tier: 'POS_CORE_DAY1'
+        bar_enabled: installerOpen,
+        kitchen_enabled: installerOpen,
+        loss_enabled: installerOpen,
+        feeder_enabled: installerOpen,
+        plan_tier: installerOpen ? "INSTALLER_1985" : "POS_CORE_DAY1"
       };
       if (!sb || !activeVenueUuid) return baseState;
 
       try {
-        const { data, error } = await sb
-          .from('venue_entitlements')
-          .select('*')
-          .eq('venue_id', activeVenueUuid)
-          .maybeSingle();
-        if (!error && data) return Object.assign({}, baseState, data);
+        const [entRes, modRes] = await Promise.all([
+          sb.from("venue_entitlements").select("*").eq("venue_id", activeVenueUuid).maybeSingle(),
+          sb.from("venue_module_entitlements").select("*").eq("venue_id", activeVenueUuid).maybeSingle()
+        ]);
+        const merged = Object.assign(
+          {},
+          baseState,
+          (entRes && !entRes.error && entRes.data) || {},
+          (modRes && !modRes.error && modRes.data) || {}
+        );
+        if (installerOpen) {
+          merged.bar_enabled = true;
+          merged.kitchen_enabled = true;
+          merged.loss_enabled = true;
+          merged.feeder_enabled = true;
+        }
+        return merged;
       } catch (_e) {}
       return baseState;
     }
