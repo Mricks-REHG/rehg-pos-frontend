@@ -2228,7 +2228,9 @@
       renderExecutiveLeakagePlaybook();
       updateExecutiveKpiStrip();
     }
-
+window.renderLossModulePanel = renderAllForensicViews;
+window.refreshLossEngineView = renderAllForensicViews;
+window.loadLossAudits = refreshAllData;
     // -------------------------------------------------------------------------
     // TAB 4.1: WAGON WHEEL ANOMALY MATRIX™ + NO-SALE COUNTER + COLLUSION
     // -------------------------------------------------------------------------
@@ -4389,6 +4391,7 @@
 <!-- ========================================================================= -->
 <script>
 (function () {
+  if (window.CarbonTrojanEnergizer && window.CarbonTrojanEnergizer._unifiedBus) return;
   if (window.CarbonTrojanEnergizer) return;
 
   const OUTBOX_KEY = 'carbon_silent_outbox_v1';
