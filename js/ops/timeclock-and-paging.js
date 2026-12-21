@@ -664,20 +664,6 @@ function upgradeCommModalsToInternalHub() {
   return;
 }
 
-  const smsLink = document.getElementById("page-mod-native-sms-link");
-  if (smsLink && !document.getElementById("internal-hub-push-pair-btn")) {
-    const pushBtn = document.createElement("button");
-    pushBtn.type = "button";
-    pushBtn.id = "internal-hub-push-pair-btn";
-    pushBtn.onclick = enableClockedInDevicePush;
-    pushBtn.className =
-      "w-full py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-black text-xs uppercase";
-    pushBtn.textContent = "📱 Pair Shift Push (Auto-Mutes Off Shift)";
-    smsLink.replaceWith(pushBtn);
-  }
-  syncCommHubHeaderButtons();
-}
-
 function isUserAllowedInInternalChat(user) {
   if (!venueChatAppLoginEnabled || !user) return false;
   const roleU = getNormalizedRole(user).toUpperCase();
