@@ -477,7 +477,7 @@ async function resolveVenueUuidSafe() {
   }
   const cleanCode = String(VENUE_CODE || "").trim();
   const slugLower = cleanCode.toLowerCase();
-  for (const col of ["slug", "tenant_slug", "venue_code", "code"]) {
+ for (const col of ["slug", "tenant_slug", "venue_code"]) {
     try {
       const res = await db.from("venues").select("id").ilike(col, slugLower).limit(1);
       const foundId = !res.error && Array.isArray(res.data) && res.data[0] ? String(res.data[0].id || "") : "";
