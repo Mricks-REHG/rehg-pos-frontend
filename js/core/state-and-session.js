@@ -702,11 +702,10 @@ async function loginStaff(user, fastResume) {
   if (nameEl) nameEl.textContent = user.full_name;
   if (roleEl) roleEl.textContent = tier + (user.custom_title ? " • " + user.custom_title : "");
 
-
+["tab-terminal", "tab-kds", "tab-loader", "mode-ownerskin"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.classList.add("hidden");
   });
-
   const badge = document.getElementById("ui-mode-badge");
   if (typeof loadTimeclockAndAudits === "function") await loadTimeclockAndAudits();
 
@@ -717,7 +716,8 @@ async function loginStaff(user, fastResume) {
   syncKdsTabVisibility();
   syncUnifiedModuleAccess();
 
-  if (isCurrentUserMgmt()) {
+if (isCurrentUserMgmt()) {
+    ["tab-loader"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.remove("hidden");
     });
