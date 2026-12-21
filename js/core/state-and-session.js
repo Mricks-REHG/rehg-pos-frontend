@@ -826,7 +826,7 @@ function fullLogoutTerminal(skipConfirm) {
     if (el) el.classList.add("hidden");
   });
 
-  ["terminal", "timeclock", "kds", "redbook", "reports", "loader", "engines"].forEach((v) => {
+  ["terminal", "timeclock", "kds", "redbook", "reports", "loader"].forEach((v) => {
     const sec = document.getElementById("view-" + v);
     if (sec) sec.classList.add("hidden");
   });
@@ -1040,7 +1040,7 @@ function switchTab(tabName) {
   if (typeof resetIdleTimer === "function") resetIdleTimer();
   if (typeof closeTouchKeyboard === "function") closeTouchKeyboard();
 
-  ["terminal", "timeclock", "kds", "redbook", "reports", "loader", "engines"].forEach((v) => {
+  ["terminal", "timeclock", "kds", "redbook", "reports", "loader"].forEach((v) => {
     const sec = document.getElementById("view-" + v);
     if (sec) sec.classList.toggle("hidden", v !== tabName);
     const btn = document.getElementById("tab-" + v);
@@ -1050,7 +1050,6 @@ function switchTab(tabName) {
       btn.classList.toggle("bg-slate-900", v !== tabName);
       if (v === "reports") btn.classList.toggle("text-emerald-300", v !== tabName);
       else if (v === "redbook") btn.classList.toggle("text-rose-300", v !== tabName);
-      else if (v === "engines") btn.classList.toggle("text-amber-300", v !== tabName);
       else btn.classList.toggle("text-slate-300", v !== tabName);
     }
   });
@@ -1065,11 +1064,6 @@ function switchTab(tabName) {
     if (typeof renderAdminStaffList === "function") renderAdminStaffList();
     if (typeof renderHouseAccountsUi === "function") renderHouseAccountsUi();
     if (typeof renderGiftCardsVault === "function") renderGiftCardsVault();
-  }
-  if (tabName === "engines") {
-    if (typeof renderPosGatedModuleCards === "function") renderPosGatedModuleCards();
-    if (typeof loadVenueModuleEntitlements === "function") loadVenueModuleEntitlements();
-    if (typeof loadExecutionEngines === "function") loadExecutionEngines();
   }
   if (tabName === "redbook") {
     const rbDate = document.getElementById("rb-business-date");
@@ -1214,7 +1208,6 @@ async function runSlice1WipeScopes(scopes, switchToLive) {
   if (confirmEl) confirmEl.value = "";
   syncSlice1ScopeUi();
   if (typeof initCarbonOS === "function") await initCarbonOS();
-  if (typeof loadExecutionEngines === "function") await loadExecutionEngines();
   showCarbonToast("✅ Wipe & Reset complete for " + activeCode + (switchToLive ? " — Live Mode active!" : ""), "ok");
 }
 
