@@ -3081,9 +3081,10 @@ window.upsertCarbonReportMatrixRow = upsertCarbonReportMatrixRow;
 
 (function hydrateSavedZReportEmailField() {
   const inp = document.getElementById("zreport-auto-emails");
+  const code = typeof VENUE_CODE !== "undefined" && VENUE_CODE ? String(VENUE_CODE) : "";
   const saved =
-    localStorage.getItem("carbon_zreport_emails_" + VENUE_CODE) ||
-    (venueRecord && venueRecord.zreport_emails) ||
+    (code ? localStorage.getItem("carbon_zreport_emails_" + code) : "") ||
+    (typeof venueRecord !== "undefined" && venueRecord && venueRecord.zreport_emails) ||
     "";
   if (inp && saved) inp.value = saved;
 })();
