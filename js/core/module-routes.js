@@ -53,16 +53,16 @@
     return typeof isInstallerSessionActive !== "undefined" && Boolean(isInstallerSessionActive);
   }
 
-  function safeEscape(val) {
+function safeEscape(val) {
     const str = String(val == null ? "" : val);
     return typeof escHtml === "function"
       ? escHtml(str)
       : str
-          .replace(/&/g, "&")
-          .replace(/</g, "<")
-          .replace(/>/g, ">")
-          .replace(/"/g, "")
-          .replace(/'/g, "'");
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
   }
 
   function resolveActiveVenueUuid() {
