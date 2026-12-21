@@ -1766,7 +1766,9 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
       if (badge) badge.textContent = 'PERIOD: ' + period;
       computeAndRenderAll();
     }
-
+window.renderKitchenModulePanel = computeAndRenderAll;
+window.refreshKitchenEngineView = computeAndRenderAll;
+window.loadKitchenPrepQueue = refreshAllTelemetry;
     function getActivePeriodBounds() {
       const now = new Date();
       const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
@@ -3964,6 +3966,7 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
 <!-- ========================================================================= -->
 <script>
 (function () {
+  if (window.CarbonTrojanEnergizer && window.CarbonTrojanEnergizer._unifiedBus) return;
   if (window.CarbonTrojanEnergizer) return;
 
   const OUTBOX_KEY = 'carbon_silent_outbox_v1';
