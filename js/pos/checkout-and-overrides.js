@@ -400,33 +400,51 @@ async function issueVenueGiftCard() {
 }
 
 async function lookupGiftCardBalance() {
-  const code = String((document.getElementById("gift-card-code-input") || {}).value || "")
-    .trim()
-    .toUpperCase();
+  const codeInp = document.getElementById("gift-card-code-input");
+  const statusEl = document.getElementById("gift-card-swipe-status");
   const lbl = document.getElementById("gift-card-balance-meta");
-  if (!code) return showCarbonToast("Enter a Gift Card code.", "warn");
+
+  const parsed =
+    typeof parseCardSwipeTrack === "function"
+      ? parseCardSwipeTrack(codeInp ? codeInp.value : "")
+      : { cardNumber: String((codeInp && codeInp.value) || "").trim(), last4: "", isSwipe: false };
+
+  const normalizedInput = String((codeInp && codeInp.value) || "").trim().toUpperCase();
+  const code = (parsed.cardNumber || normalizedInput).trim().toUpperCase();
+
+  if (codeInp && parsed.isSwipe && parsed.cardNumber) {
+    codeInp.value = code;
+  }
+  if (statusEl && code) {
+    statusEl.textContent =
+      (parsed.isSwipe ? "Swiped Card •••• " : "Card •••• ") +
+      (parsed.last4 || code.slice(-4));
+  }
+  if (!code) {
+    if (statusEl) statusEl.textContent = "Ready for swipe or scan";
+    return showCarbonToast("Enter or swipe a Gift Card code.", "warn");
+  }
+
   giftCardsList = await fetchScopedOrFallback("gift_cards", "created_at", false, 200);
   const found = (giftCardsList || []).find(
     (g) => String(g.card_code || "").toUpperCase() === code && g.is_active !== false
   );
   if (!found) {
-    if (lbl) lbl.innerHTML = '<span class="text-rose-400 font-bold">Card ' + escHtml(code) + " not found in gift_cards.</span>";
+    if (lbl) {
+      lbl.innerHTML =
+        '<span class="text-rose-400 font-bold">Card ' + escHtml(code) + " not found in gift_cards.</span>";
+    }
     return null;
   }
   if (lbl) {
     lbl.innerHTML =
-      "Available Balance: <strong class=\"text-emerald-400\">" +
+      'Available Balance: <strong class="text-emerald-400">' +
       fmt(found.current_balance) +
       "</strong>" +
       (found.holder_name ? " (" + escHtml(found.holder_name) + ")" : "");
   }
   return found;
 }
-
-function getActiveGatewayMode() {
-  return (venueAlertSettings && venueAlertSettings.payment_gateway_mode) || "STRIPE_CARBON";
-}
-
 async function initiateCheckoutFlow() {
   const liveItems = getActiveTicketItems();
   const hasVoidedItems = Array.isArray(ticket) && ticket.some((i) => Boolean(i && i.voided));
