@@ -383,7 +383,8 @@ function normalizeCarbonSku(rawSku, opts) {
 }
 
 function getVenueSubgroupsStore() {
-  const key = "carbon_subgroups_" + String(VENUE_CODE || "DEFAULT");
+  const scopeKey = String(VENUE_ID || VENUE_CODE || "UNSCOPED").toLowerCase();
+  const key = "carbon_subgroups_" + scopeKey;
   let parsed = {};
   try {
     parsed = JSON.parse(localStorage.getItem(key) || "{}");
@@ -401,31 +402,60 @@ function getVenueSubgroupsStore() {
   );
 }
 
+async function hydrateVenueSubgroupsFromDb() {
+  const venueUuid = await resolveVenueUuidSafe();
+  if (!UUID_REGEX.test(String(venueUuid || ""))) return getVenueSubgroupsStore();
+  const rows = await fetchScopedOrFallback("menu_subgroups", "created_at", true, 500);
+  const store = getVenueSubgroupsStore();
+  for (const row of rows || []) {
+    const parentCat = String((row && (row.parent_category || row.subcategory)) || "BAR").trim().toUpperCase();
+    const subName = String((row && (row.subgroup_name || row.subcategory)) || "").trim().toUpperCase();
+    if (!parentCat || !subName) continue;
+    if (!Array.isArray(store[parentCat])) store[parentCat] = [];
+    if (!store[parentCat].some((s) => String(s).toUpperCase() === subName)) {
+      store[parentCat].push(subName);
+    }
+  }
+  const scopeKey = String(venueUuid || VENUE_CODE || "UNSCOPED").toLowerCase();
+  try {
+    localStorage.setItem("carbon_subgroups_" + scopeKey, JSON.stringify(store));
+  } catch (_) {}
+  return store;
+}
+
 async function saveVenueSubgroup(categoryOrDept, subGroupName) {
   const cleanSub = String(subGroupName || "").trim();
   if (!cleanSub) return null;
   const normalizedSub = cleanSub.toUpperCase().replace(/\s+/g, " ");
   const bucketKey = String(categoryOrDept || "BAR").trim().toUpperCase();
+  const venueUuid = await resolveVenueUuidSafe();
   const store = getVenueSubgroupsStore();
   if (!Array.isArray(store[bucketKey])) store[bucketKey] = [];
   if (!store[bucketKey].some((s) => String(s).toUpperCase() === normalizedSub)) {
     store[bucketKey].push(normalizedSub);
   }
+  const scopeKey = String(venueUuid || VENUE_CODE || "UNSCOPED").toLowerCase();
   try {
-    localStorage.setItem("carbon_subgroups_" + String(VENUE_CODE || "DEFAULT"), JSON.stringify(store));
+    localStorage.setItem("carbon_subgroups_" + scopeKey, JSON.stringify(store));
   } catch (_) {}
-  if (UUID_REGEX.test(String(VENUE_ID || "")) && typeof safeUpdateWithColumnFallback === "function") {
-    await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
-      custom_subgroups: store,
-      updated_at: new Date().toISOString()
+  if (UUID_REGEX.test(String(venueUuid || "")) && typeof safeInsertWithColumnFallback === "function") {
+    await safeInsertWithColumnFallback("menu_subgroups", {
+      venue_id: venueUuid,
+      parent_category: bucketKey,
+      subcategory: normalizedSub,
+      subgroup_name: normalizedSub
     });
   }
   if (typeof emitCarbonSuiteSyncEvent === "function") {
-    await emitCarbonSuiteSyncEvent("SUBGROUP_SAVED", { bucket: bucketKey, subgroup: normalizedSub, subgroups: store });
+    await emitCarbonSuiteSyncEvent("SUBGROUP_SAVED", {
+      parent_category: bucketKey,
+      subcategory: normalizedSub,
+      subgroup_name: normalizedSub,
+      subgroups: store
+    });
   }
   return normalizedSub;
 }
-
 function normalizeEntitlementMap(rawEnt) {
   const src = rawEnt && typeof rawEnt === "object" ? rawEnt : {};
   const bar = Boolean(src.bar_engine_enabled || src.bar_engine_active || src.bar_enabled || src.bar || src.carbon_bar || src.diy_bar);
