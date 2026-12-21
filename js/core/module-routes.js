@@ -1,5 +1,6 @@
 (function () {
   const SYNC_SUITE_CHECKOUT_URL = "https://buy.stripe.com/fZuaEPgTL2iA7Wd7n55Ne10";
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const MODULE_ROUTE_DEFS = {
     BAR: {
@@ -51,12 +52,34 @@
       typeof window.CarbonTrojanEnergizer.getVenueId === "function"
     ) {
       const fromBus = String(window.CarbonTrojanEnergizer.getVenueId() || "").trim();
-      if (fromBus) return fromBus;
+      if (UUID_RE.test(fromBus)) return fromBus.toLowerCase();
     }
-    if (typeof VENUE_ID !== "undefined" && String(VENUE_ID || "").trim()) {
-      return String(VENUE_ID).trim();
+    if (typeof VENUE_ID !== "undefined" && UUID_RE.test(String(VENUE_ID || "").trim())) {
+      return String(VENUE_ID).trim().toLowerCase();
+    }
+    for (const k of ["carbon_active_venue_uuid", "rehg_bar_venue_uuid", "carbon_loss_venue_uuid"]) {
+      const v = String(localStorage.getItem(k) || "").trim();
+      if (UUID_RE.test(v)) return v.toLowerCase();
     }
     return "";
+  }
+
+  function resolveActiveVenueCode() {
+    if (typeof VENUE_CODE !== "undefined" && String(VENUE_CODE || "").trim()) {
+      return String(VENUE_CODE).trim().replace(/[^A-Za-z0-9_-]/g, "").toUpperCase();
+    }
+    for (const k of [
+      "carbon_pos_venue_code",
+      "rehg_loss_venue_id",
+      "carbon_loss_venue_id",
+      "rehg_feeder_venue_id",
+      "rehg_kitchen_venue_id",
+      "rehg_pos_venue_id"
+    ]) {
+      const raw = String(localStorage.getItem(k) || "").trim().replace(/[^A-Za-z0-9_-]/g, "").toUpperCase();
+      if (raw.length >= 3) return raw;
+    }
+    return "CARBON_HQ";
   }
 
   function getModuleRouteConfig(moduleKey) {
@@ -69,11 +92,13 @@
     if (!cfg) return window.location.pathname || "/";
     const base = window.location.origin || "";
     const params = new URLSearchParams();
-    if (typeof VENUE_CODE !== "undefined" && VENUE_CODE) {
-      params.set("venue", String(VENUE_CODE).trim().toUpperCase());
+    const venueCode = resolveActiveVenueCode();
+    if (venueCode) {
+      params.set("venue", venueCode);
     }
     const venueUuid = resolveActiveVenueUuid();
     if (venueUuid) {
+      params.set("venue_id", venueUuid);
       params.set("v", venueUuid);
     }
     const qs = params.toString();
@@ -83,8 +108,10 @@
   function buildUpgradeCheckoutUrl(moduleKey) {
     const baseUrl = SYNC_SUITE_CHECKOUT_URL;
     const venueUuid = resolveActiveVenueUuid();
+    const venueCode = resolveActiveVenueCode();
     const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
-    const refTag = venueUuid ? `${venueUuid}__${cleanKey}` : cleanKey;
+    const scopeId = venueUuid || venueCode;
+    const refTag = scopeId ? `${scopeId}__${cleanKey}` : cleanKey;
     const sep = baseUrl.includes("?") ? "&" : "?";
     return `${baseUrl}${sep}client_reference_id=${encodeURIComponent(refTag)}`;
   }
