@@ -30,7 +30,7 @@
         if (isUuid(cand)) return String(cand).trim().toLowerCase();
       }
       const slugCand = sanitizeSlug(state.venueId || state.venue_id || state.venueSlug);
-      if (slugCand.length >= 3) return slugCand;
+      if (slugCand.length >= 2) return slugCand;
     }
     for (const k of [
       "carbon_active_venue_uuid",
@@ -50,9 +50,9 @@
     ]) {
       const raw = localStorage.getItem(k);
       const clean = sanitizeSlug(raw);
-      if (clean.length >= 3) return clean;
+      if (clean.length >= 2) return clean;
     }
-    return "CARBON_HQ";
+    return "";
   }
 
   function resolveVenueCode() {
@@ -63,7 +63,7 @@
       const clean = sanitizeSlug(localStorage.getItem(k));
       if (clean) return clean;
     }
-    return "CARBON_HQ";
+    return "";
   }
 
   function resolveDbClient() {
