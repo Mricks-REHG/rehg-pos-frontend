@@ -2827,7 +2827,15 @@ async function sendCarbonReportEmail(payload) {
   const cfg = getCarbonReportEmailConfig();
   const recipients =
     Array.isArray(data.recipients) && data.recipients.length ? data.recipients : cfg.recipients || [];
-  const sender = String(data.sender || cfg.sender || "reports@rehgcarbon.com").trim();
+  const sender = "reports@rehgcarbon.com";
+  const resolvedVenueId =
+    data.venue_id ||
+    (data.summary && data.summary.venue_id) ||
+    (typeof VENUE_ID !== "undefined" && VENUE_ID ? VENUE_ID : null);
+  const resolvedVenueCode =
+    data.venue_code ||
+    (data.summary && data.summary.venue_code) ||
+    (typeof VENUE_CODE !== "undefined" && VENUE_CODE ? VENUE_CODE : null);
   const rawWebhook = String(data.webhookUrl || cfg.webhookUrl || "").trim();
   const isValidHttpUrl = (u) => {
     if (!/^https?:\/\//i.test(u)) return false;
@@ -2840,27 +2848,30 @@ async function sendCarbonReportEmail(payload) {
   };
   const webhookUrl = isValidHttpUrl(rawWebhook) ? rawWebhook : "";
   const subject = String(data.subject || "REHG Carbon Shift / Z-Report").trim();
-  const textBody = String(data.textBody || "").trim();
-  const htmlBody = String(data.htmlBody || "").trim();
+  const textBody = String(data.textBody || data.text || "").trim();
+  const htmlBody = String(data.htmlBody || data.html || "").trim();
   const subgroups = typeof getVenueSubgroupsStore === "function" ? getVenueSubgroupsStore() : {};
-  const customCats = typeof customVenueCategories !== "undefined" && Array.isArray(customVenueCategories)
-    ? customVenueCategories.slice()
-    : [];
+  const customCats =
+    typeof customVenueCategories !== "undefined" && Array.isArray(customVenueCategories)
+      ? customVenueCategories.slice()
+      : [];
 
   if (!recipients.length) return { ok: false, reason: "no_recipients" };
 
   const bodyPayload = {
     from: sender,
     replyTo: sender,
-    venue_id: VENUE_ID || null,
-    venue_code: VENUE_CODE || null,
-    generated_at: new Date().toISOString(),
     sender,
+    venue_id: resolvedVenueId,
+    venue_code: resolvedVenueCode,
+    generated_at: new Date().toISOString(),
     recipients,
     subject,
     text: textBody,
     html: htmlBody,
     summary: Object.assign({}, data.summary || {}, {
+      venue_id: resolvedVenueId,
+      venue_code: resolvedVenueCode,
       custom_categories: customCats,
       subgroups_store: subgroups,
       sender_email: sender
