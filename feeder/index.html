@@ -3609,7 +3609,7 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
 
       const storedMode = localStorage.getItem(STORAGE_KEYS.mode);
       if (storedMode === 'STANDALONE_CSV') {
-        setIngestionMode('STANDALONE_CSV');
+        setIngestionMode('STANDALONE_CSV'); 
       }
 
       recalcCampaignSimulator();
