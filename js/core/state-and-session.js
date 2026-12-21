@@ -430,10 +430,24 @@ async function verifyPin(pin) {
         updated_at: new Date().toISOString()
       });
     }
+    if (typeof venueEntitlements !== "undefined") {
+      venueEntitlements = Object.assign({}, venueEntitlements, {
+        bar_enabled: true,
+        kitchen_enabled: true,
+        feeder_enabled: true,
+        loss_enabled: true,
+        bar_engine_enabled: true,
+        kitchen_engine_enabled: true,
+        feeder_engine_enabled: true,
+        loss_engine_enabled: true
+      });
+    }
     syncSlice1ScopeUi();
+    syncUnifiedModuleAccess();
     await confirmEnterSalesRegister(false);
     if (typeof mountInstallerStudioPanel === "function") await mountInstallerStudioPanel();
     syncSlice1ScopeUi();
+    syncUnifiedModuleAccess();
     switchTab("engines");
     showCarbonToast("🛠️ INSTALLER MODE (PIN 1985) active for " + activeCode, "warn");
     return;
