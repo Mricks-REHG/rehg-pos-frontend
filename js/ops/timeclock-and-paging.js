@@ -126,6 +126,15 @@ async function loadTimeclockAndAudits() {
 
 async function clockInStaff() {
   if (!currentUser) return showCarbonToast("Log in first.", "warn");
+  if (typeof resolveVenueUuidSafe === "function" && (!VENUE_ID || !UUID_REGEX.test(String(VENUE_ID)))) {
+    await resolveVenueUuidSafe();
+  }
+  const resolvedVenueId =
+    VENUE_ID && UUID_REGEX.test(String(VENUE_ID)) ? String(VENUE_ID).toLowerCase() : null;
+  if (!resolvedVenueId) {
+    return showCarbonToast("Clock-in blocked: no active venue UUID resolved yet.", "error");
+  }
+
   const existing =
     typeof fetchActiveShiftForUser === "function" ? await fetchActiveShiftForUser(currentUser) : null;
   if (existing) {
@@ -134,7 +143,7 @@ async function clockInStaff() {
     return showCarbonToast("You are already clocked in!", "warn");
   }
   const res = await safeInsertWithColumnFallback("timeclock_shifts", {
-    venue_id: VENUE_ID,
+    venue_id: resolvedVenueId,
     staff_id: currentUser.id,
     staff_name: currentUser.full_name,
     role_tier: getNormalizedRole(currentUser),
