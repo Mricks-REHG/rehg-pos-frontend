@@ -847,7 +847,36 @@
     </div>
     <button type="button" onclick="renderPosGatedModuleCards()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">↻ Refresh Access</button>
   </div>
-  <div id="pos-gated-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+ <div id="pos-gated-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+  <div data-pos-module="BAR" class="rounded-xl bg-slate-950 border border-rose-500/30 p-4 flex flex-col justify-between gap-3">
+    <div class="space-y-1">
+      <div class="flex items-center justify-between gap-2"><span class="font-black text-white">CARBON | BAR</span><span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-black">ACCESS DENIED</span></div>
+      <div class="text-[11px] text-slate-400">Route: /bar • Activate via Stripe payment.</div>
+    </div>
+    <a href="https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Activate via Stripe</a>
+  </div>
+  <div data-pos-module="KITCHEN" class="rounded-xl bg-slate-950 border border-rose-500/30 p-4 flex flex-col justify-between gap-3">
+    <div class="space-y-1">
+      <div class="flex items-center justify-between gap-2"><span class="font-black text-white">CARBON | KITCHEN</span><span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-black">ACCESS DENIED</span></div>
+      <div class="text-[11px] text-slate-400">Route: /kitchen • Activate via Stripe payment.</div>
+    </div>
+    <a href="https://buy.stripe.com/6oU3cn9rj9L2foFfTB5Ne05" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Activate via Stripe</a>
+  </div>
+  <div data-pos-module="FEEDER" class="rounded-xl bg-slate-950 border border-rose-500/30 p-4 flex flex-col justify-between gap-3">
+    <div class="space-y-1">
+      <div class="flex items-center justify-between gap-2"><span class="font-black text-white">CARBON | FEEDER</span><span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-black">ACCESS DENIED</span></div>
+      <div class="text-[11px] text-slate-400">Route: /feeder • Activate via Stripe payment.</div>
+    </div>
+    <a href="https://buy.stripe.com/3cI6oz0UN1ewekB9vd5Ne07" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Activate via Stripe</a>
+  </div>
+  <div data-pos-module="LOSS" class="rounded-xl bg-slate-950 border border-rose-500/30 p-4 flex flex-col justify-between gap-3">
+    <div class="space-y-1">
+      <div class="flex items-center justify-between gap-2"><span class="font-black text-white">CARBON | LOSS</span><span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-black">ACCESS DENIED</span></div>
+      <div class="text-[11px] text-slate-400">Route: /loss • Activate via Stripe payment.</div>
+    </div>
+    <a href="https://buy.stripe.com/6oU8wH46Z6yQ2BT6j15Ne08" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Activate via Stripe</a>
+  </div>
+</div>
 </div>
     <div id="slice1-wipe-cutover-panel" class="titanium-panel rounded-2xl p-5 border-2 border-amber-500/50 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
