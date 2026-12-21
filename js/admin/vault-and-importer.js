@@ -542,9 +542,14 @@ async function commitBulkImport() {
         const oz = sizeLbl === "750ML" ? 25.36 : sizeLbl === "1.75L" ? 59.17 : 33.81;
         const btls = parseFloat(r.bottles_on_hand || "0") || 0;
         const spiritCat = String(r.spirit_category || r.category || "SPIRITS").toUpperCase();
-        const skuCode = typeof normalizeCarbonSku === "function"
-          ? normalizeCarbonSku(r.sku_code || r.sku, { venueCode: VENUE_CODE, department: "BAR", category: spiritCat, name: bName })
-          : String(r.sku_code || "").trim();
+       const skuCode = typeof normalizeCarbonSku === "function"
+  ? normalizeCarbonSku(r.sku_code || r.sku, {
+      venueCode: VENUE_CODE,
+      department: "BAR",
+      category: spiritCat,
+      name: bName
+    })
+  : String(r.sku_code || "").trim();
         const { error } = await safeInsertWithColumnFallback("liquor_inventory", {
           venue_id: VENUE_ID,
           sku_code: skuCode,
@@ -568,9 +573,14 @@ async function commitBulkImport() {
         const qty = parseFloat(r.on_hand_qty || r.qty || "0") || 0;
         const par = parseFloat(r.par_level || r.par || "0") || 0;
         const cost = parseFloat(String(r.unit_cogs || r.cogs || "0").replace(/[^0-9.-]/g, "")) || 0;
-        const skuCode = typeof normalizeCarbonSku === "function"
-          ? normalizeCarbonSku(r.sku_code || r.sku, { venueCode: VENUE_CODE, department: vType === "FOOD" ? "FOOD" : "DRY", category: vType, name: nm })
-          : String(r.sku_code || "").trim();
+       const skuCode = typeof normalizeCarbonSku === "function"
+  ? normalizeCarbonSku(r.sku_code || r.sku, {
+      venueCode: VENUE_CODE,
+      department: vType === "FOOD" ? "FOOD" : "DRY_GOODS",
+      category: vType,
+      name: nm
+    })
+  : String(r.sku_code || "").trim();
         if (vType === "FOOD") {
           const { error } = await safeInsertWithColumnFallback("food_inventory", {
             venue_id: VENUE_ID,
@@ -623,9 +633,14 @@ async function commitBulkImport() {
             : looksDry
             ? "DRY_GOODS"
             : "FOOD";
-        const sku = typeof normalizeCarbonSku === "function"
-          ? normalizeCarbonSku(rawSku, { venueCode: VENUE_CODE, department: route, category: route, name: desc })
-          : rawSku;
+       const sku = typeof normalizeCarbonSku === "function"
+  ? normalizeCarbonSku(rawSku, {
+      venueCode: VENUE_CODE,
+      department: route,
+      category: route,
+      name: desc
+    })
+  : rawSku;
 
         if (route === "LIQUOR") {
           const btlOz =
@@ -1199,8 +1214,13 @@ async function createMenuItem() {
     await saveVenueSubgroup(department, subVal);
   }
   const skuCode = typeof normalizeCarbonSku === "function"
-    ? normalizeCarbonSku(bottleName, { venueCode: VENUE_CODE, department, category, name })
-    : "";
+  ? normalizeCarbonSku(bottleName, {
+      venueCode: VENUE_CODE,
+      department,
+      category,
+      name
+    })
+  : "";
   const pour_oz =
     isFood || catUpper === "NA_BEV"
       ? 0
