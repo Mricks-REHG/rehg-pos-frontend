@@ -457,13 +457,14 @@ async function saveVenueSubgroup(categoryOrDept, subGroupName) {
   return normalizedSub;
 }
 function normalizeEntitlementMap(rawEnt) {
+  const isInst = typeof isInstallerSessionActive !== "undefined" && Boolean(isInstallerSessionActive);
   const src = rawEnt && typeof rawEnt === "object" ? rawEnt : {};
-  const bar = Boolean(src.bar_engine_enabled || src.bar_engine_active || src.bar_enabled || src.bar || src.carbon_bar || src.diy_bar);
-  const kitchen = Boolean(src.kitchen_engine_enabled || src.kitchen_engine_active || src.kitchen_enabled || src.kitchen || src.carbon_kitchen || src.diy_kitchen);
-  const feeder = Boolean(src.feeder_engine_enabled || src.feeder_engine_active || src.feeder_enabled || src.feeder || src.carbon_feeder || src.diy_feeder);
-  const loss = Boolean(src.loss_engine_enabled || src.loss_engine_active || src.loss_enabled || src.loss || src.carbon_loss || src.diy_loss);
-  const portal = Boolean(src.sovereign_portal_enabled || src.portal_active || src.portal_enabled);
-  const push = Boolean(src.mobile_push_enabled || src.comm_hub_enabled);
+  const bar = isInst || Boolean(src.bar_enabled ?? src.bar_engine_enabled ?? src.bar_engine_active ?? src.bar ?? src.carbon_bar ?? src.diy_bar);
+  const kitchen = isInst || Boolean(src.kitchen_enabled ?? src.kitchen_engine_enabled ?? src.kitchen_engine_active ?? src.kitchen ?? src.carbon_kitchen ?? src.diy_kitchen);
+  const feeder = isInst || Boolean(src.feeder_enabled ?? src.feeder_engine_enabled ?? src.feeder_engine_active ?? src.feeder ?? src.carbon_feeder ?? src.diy_feeder);
+  const loss = isInst || Boolean(src.loss_enabled ?? src.loss_engine_enabled ?? src.loss_engine_active ?? src.loss ?? src.carbon_loss ?? src.diy_loss);
+  const portal = isInst || Boolean(src.sovereign_portal_enabled || src.portal_active || src.portal_enabled);
+  const push = isInst || Boolean(src.mobile_push_enabled || src.comm_hub_enabled);
   return {
     bar,
     kitchen,
@@ -476,6 +477,16 @@ function normalizeEntitlementMap(rawEnt) {
 }
 
 function getCarbonAddonEntitlements() {
+  if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) {
+    return normalizeEntitlementMap({
+      bar_enabled: true,
+      kitchen_enabled: true,
+      feeder_enabled: true,
+      loss_enabled: true,
+      portal_enabled: true,
+      push_enabled: true
+    });
+  }
   const mergedRaw = Object.assign(
     {},
     (typeof venueRecord !== "undefined" && venueRecord && venueRecord.entitlements) || {},
