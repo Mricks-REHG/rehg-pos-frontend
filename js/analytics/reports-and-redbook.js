@@ -1082,13 +1082,25 @@ function renderReportsDashboard(
 }
 
 function isCartridgeUnlocked(key) {
+  if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) {
+    return ["BAR", "KITCHEN", "FEEDER", "LOSS", "PORTAL"].includes(String(key || "").toUpperCase());
+  }
   const e = venueEntitlements || {};
-  if (key === "LOSS") return Boolean(e.loss_engine_enabled || e.loss_engine_active);
-  if (key === "KITCHEN") return Boolean(e.kitchen_engine_enabled || e.kitchen_engine_active);
-  if (key === "BAR") return Boolean(e.bar_engine_enabled || e.bar_engine_active);
-  if (key === "FEEDER") return Boolean(e.feeder_engine_enabled || e.feeder_engine_active);
-  if (key === "PORTAL") return Boolean(e.sovereign_portal_enabled || e.portal_active);
+  if (key === "LOSS") return Boolean(e.loss_engine_enabled || e.loss_engine_active || e.loss_enabled);
+  if (key === "KITCHEN") return Boolean(e.kitchen_engine_enabled || e.kitchen_engine_active || e.kitchen_enabled);
+  if (key === "BAR") return Boolean(e.bar_engine_enabled || e.bar_engine_active || e.bar_enabled);
+  if (key === "FEEDER") return Boolean(e.feeder_engine_enabled || e.feeder_engine_active || e.feeder_enabled);
+  if (key === "PORTAL") return Boolean(e.sovereign_portal_enabled || e.portal_active || e.portal_enabled);
   return false;
+}
+
+function resolveModuleCheckoutHref(key) {
+  if (window.CarbonModuleRoutes && typeof window.CarbonModuleRoutes.buildUpgradeUrl === "function") {
+    return window.CarbonModuleRoutes.buildUpgradeUrl(key);
+  }
+  const links = typeof EXTENSION_STRIPE_LINKS !== "undefined" ? EXTENSION_STRIPE_LINKS : {};
+  const raw = links[key] || links.PORTAL || "#";
+  return formatStripeUrlWithRef(raw);
 }
 
 function formatSuiteUrlWithParams(rawUrl) {
@@ -1104,9 +1116,6 @@ function formatStripeUrlWithRef(rawUrl) {
 }
 
 function syncCrossSuiteAndStripeAnchors() {
-  document.querySelectorAll('a[href*="rehgexec.com"]').forEach((a) => {
-    a.href = formatSuiteUrlWithParams(a.href);
-  });
   document.querySelectorAll('a[href*="buy.stripe.com"]').forEach((a) => {
     a.href = formatStripeUrlWithRef(a.href);
   });
@@ -1121,17 +1130,15 @@ function renderReportsExtensionCartridges(snap) {
     "Station #1";
   const foodLeakDollars = Math.max(0, snap.theo_food_cogs - snap.food_sales * 0.22);
   const barLeakDollars = Math.max(0, snap.theo_bar_cogs - snap.bar_sales * 0.14);
-  const links = typeof EXTENSION_STRIPE_LINKS !== "undefined" ? EXTENSION_STRIPE_LINKS : {};
 
   const cards = [
     {
+      key: "LOSS",
       unlocked: isCartridgeUnlocked("LOSS"),
       badge: "🔴 CARBON | LOSS",
       accent: "text-rose-400",
       border: "border-rose-500/40",
-      ssoUrl: "https://loss.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      domain: "loss.rehgexec.com",
-      stripeUrl: links.LOSS || "#",
+      stripeUrl: resolveModuleCheckoutHref("LOSS"),
       bodyHtml: isCartridgeUnlocked("LOSS")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           "<div>Overrides + No-Sales: <strong class=\"text-rose-400\">" +
@@ -1148,6 +1155,7 @@ function renderReportsExtensionCartridges(snap) {
           escHtml(topCulprit) +
           "</div></div>"
         : '<div class="text-xs text-slate-300 space-y-1.5">' +
+          '<div class="font-black text-rose-300 uppercase">ACCESS DENIED</div>' +
           "<div><strong>" +
           snap.audits.length +
           "</strong> override(s), <strong>" +
@@ -1162,13 +1170,12 @@ function renderReportsExtensionCartridges(snap) {
           " • WELL_1</span></div></div>"
     },
     {
+      key: "KITCHEN",
       unlocked: isCartridgeUnlocked("KITCHEN"),
       badge: "🟢 CARBON | KITCHEN",
       accent: "text-emerald-400",
       border: "border-emerald-500/40",
-      ssoUrl: "https://kitchen.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      domain: "kitchen.rehgexec.com",
-      stripeUrl: links.KITCHEN || "#",
+      stripeUrl: resolveModuleCheckoutHref("KITCHEN"),
       bodyHtml: isCartridgeUnlocked("KITCHEN")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           '<div>Live Food COGS: <strong class="text-emerald-300">' +
@@ -1178,6 +1185,7 @@ function renderReportsExtensionCartridges(snap) {
           fmt(foodLeakDollars) +
           "</strong></div></div>"
         : '<div class="text-xs text-slate-300 space-y-1.5">' +
+          '<div class="font-black text-rose-300 uppercase">ACCESS DENIED</div>' +
           "<div>Food COGS running at <strong>" +
           snap.food_cogs_pct.toFixed(1) +
           "%</strong> vs. 22% guardrail.</div>" +
@@ -1186,13 +1194,12 @@ function renderReportsExtensionCartridges(snap) {
           "</div></div>"
     },
     {
+      key: "BAR",
       unlocked: isCartridgeUnlocked("BAR"),
       badge: "🟡 CARBON | BAR",
       accent: "text-amber-400",
       border: "border-amber-500/40",
-      ssoUrl: "https://bar.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      domain: "bar.rehgexec.com",
-      stripeUrl: links.BAR || "#",
+      stripeUrl: resolveModuleCheckoutHref("BAR"),
       bodyHtml: isCartridgeUnlocked("BAR")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           '<div>Theoretical Depletion: <strong class="text-amber-300">' +
@@ -1204,6 +1211,7 @@ function renderReportsExtensionCartridges(snap) {
           fmt(barLeakDollars) +
           ")</div></div>"
         : '<div class="text-xs text-slate-300 space-y-1.5">' +
+          '<div class="font-black text-rose-300 uppercase">ACCESS DENIED</div>' +
           "<div><strong>" +
           snap.liquor_oz_depleted.toFixed(1) +
           ' oz</strong> depleted in <code class="text-amber-300">inventory_depletion_log</code> (' +
@@ -1214,13 +1222,12 @@ function renderReportsExtensionCartridges(snap) {
           "</div></div>"
     },
     {
+      key: "FEEDER",
       unlocked: isCartridgeUnlocked("FEEDER"),
       badge: "🔵 CARBON | FEEDER",
       accent: "text-sky-400",
       border: "border-sky-500/40",
-      ssoUrl: "https://feeder.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      domain: "feeder.rehgexec.com",
-      stripeUrl: links.FEEDER || "#",
+      stripeUrl: resolveModuleCheckoutHref("FEEDER"),
       bodyHtml: isCartridgeUnlocked("FEEDER")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           '<div>VIP Booths / Checks: <strong class="text-sky-300">' +
@@ -1234,6 +1241,7 @@ function renderReportsExtensionCartridges(snap) {
           fmt(snap.prepaid_deposits_total) +
           "</strong></div></div>"
         : '<div class="text-xs text-slate-300 space-y-1.5">' +
+          '<div class="font-black text-rose-300 uppercase">ACCESS DENIED</div>' +
           "<div>VIP / Booth Activity: <strong>" +
           snap.vip_orders_count +
           " check(s)</strong> (" +
@@ -1247,15 +1255,19 @@ function renderReportsExtensionCartridges(snap) {
 
   grid.innerHTML = cards
     .map((c) => {
-      const cta = c.unlocked
-        ? '<a href="' +
-          c.ssoUrl +
-          '" target="_blank" rel="noopener" class="block text-center py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase transition">↗ Launch ' +
-          c.domain +
-          "</a>"
-        : '<a href="' +
-          c.stripeUrl +
-          '" target="_blank" rel="noopener" class="block text-center py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase transition">🔓 Unlock Live Cartridge</a>';
+      const openBtn = c.unlocked
+        ? '<button type="button" onclick="window.CarbonModuleRoutes && window.CarbonModuleRoutes.openModule(\'' +
+          c.key +
+          '\')" class="w-full text-center py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase transition">↗ Open ' +
+          c.key +
+          " Module</button>"
+        : "";
+      const stripeCta =
+        '<a href="' +
+        escHtml(c.stripeUrl) +
+        '" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase transition">' +
+        (c.unlocked ? "Stripe Checkout Link" : "🔓 Activate via Stripe") +
+        "</a>";
       return (
         '<div class="titanium-panel rounded-2xl p-4 border ' +
         c.border +
@@ -1266,14 +1278,16 @@ function renderReportsExtensionCartridges(snap) {
         '</span><span class="px-2 py-0.5 rounded text-[9px] font-black uppercase ' +
         (c.unlocked
           ? "bg-emerald-500/20 text-emerald-300"
-          : "bg-slate-900 border border-slate-700 text-slate-400") +
+          : "bg-rose-500/20 border border-rose-500/40 text-rose-300") +
         '">' +
-        (c.unlocked ? "● SSO ACTIVE" : "LOCKED") +
+        (c.unlocked ? "● SYNCED" : "ACCESS DENIED") +
         "</span></div>" +
         c.bodyHtml +
         "</div>" +
-        cta +
-        "</div>"
+        '<div class="space-y-1.5">' +
+        openBtn +
+        stripeCta +
+        "</div></div>"
       );
     })
     .join("");
@@ -1294,17 +1308,15 @@ function renderModularCartridgeDock(rollup, closedCount) {
   const cvAmt = fmt(r.comp_void_dollars || 0);
   const lowLiq = Array.isArray(r.low_par_liquor) ? r.low_par_liquor : [];
   const lowDry = Array.isArray(r.low_par_dry_goods) ? r.low_par_dry_goods : [];
-  const links = typeof EXTENSION_STRIPE_LINKS !== "undefined" ? EXTENSION_STRIPE_LINKS : {};
 
   const cards = [
     {
+      key: "BAR",
       active: isCartridgeUnlocked("BAR"),
       title: "CARBON | BAR",
       border: "border-amber-500/40",
       accent: "text-amber-400",
-      subdomain: "https://bar.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      labelDomain: "bar.rehgexec.com",
-      checkout: links.BAR || "#",
+      checkout: resolveModuleCheckoutHref("BAR"),
       unlockedHtml:
         '<div class="text-xs text-slate-200 space-y-1">' +
         "<div><strong>" +
@@ -1320,16 +1332,15 @@ function renderModularCartridgeDock(rollup, closedCount) {
           : "None") +
         "</div></div>",
       lockedTeaser:
-        "🔒 LOCKED — " + ozDepleted + " oz silently depleted across " + closedCount + " closed checks (" + periodLbl + ")."
+        "ACCESS DENIED — " + ozDepleted + " oz depleted across " + closedCount + " closed checks (" + periodLbl + ")."
     },
     {
+      key: "KITCHEN",
       active: isCartridgeUnlocked("KITCHEN"),
       title: "CARBON | KITCHEN",
       border: "border-emerald-500/40",
       accent: "text-emerald-400",
-      subdomain: "https://kitchen.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      labelDomain: "kitchen.rehgexec.com",
-      checkout: links.KITCHEN || "#",
+      checkout: resolveModuleCheckoutHref("KITCHEN"),
       unlockedHtml:
         '<div class="text-xs text-slate-200 space-y-1">' +
         "<div>Layer-1 & To-Go Units Burned: <strong>" +
@@ -1342,16 +1353,15 @@ function renderModularCartridgeDock(rollup, closedCount) {
           ? lowDry.map((d) => escHtml(d.item_name) + " (" + d.on_hand_qty + ")").join(", ")
           : "None") +
         "</div></div>",
-      lockedTeaser: "🔒 LOCKED — " + pkgUnits + " BOH & To-Go disposables tracked silently (" + periodLbl + ")."
+      lockedTeaser: "ACCESS DENIED — " + pkgUnits + " BOH & To-Go disposables tracked (" + periodLbl + ")."
     },
     {
+      key: "LOSS",
       active: isCartridgeUnlocked("LOSS"),
       title: "CARBON | LOSS",
       border: "border-rose-500/40",
       accent: "text-rose-400",
-      subdomain: "https://loss.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      labelDomain: "loss.rehgexec.com",
-      checkout: links.LOSS || "#",
+      checkout: resolveModuleCheckoutHref("LOSS"),
       unlockedHtml:
         '<div class="text-xs text-slate-200 space-y-1">' +
         '<div>Model A vs. Model B Variance: <strong class="text-rose-400">' +
@@ -1366,25 +1376,32 @@ function renderModularCartridgeDock(rollup, closedCount) {
         " (" +
         cvAmt +
         ")</strong></div></div>",
-      lockedTeaser: "🔒 LOCKED — " + cvCount + " Override(s) (" + cvAmt + ") & No-Sale telemetry captured (" + periodLbl + ")."
+      lockedTeaser: "ACCESS DENIED — " + cvCount + " Override(s) (" + cvAmt + ") & No-Sale telemetry (" + periodLbl + ")."
     },
     {
+      key: "PORTAL",
       active: isCartridgeUnlocked("PORTAL"),
       title: "CARBON | SOVEREIGN PORTAL",
       border: "border-yellow-500/40",
       accent: "rehg-gold",
-      subdomain: "https://portal.rehgexec.com?v=" + encodeURIComponent(VENUE_ID || ""),
-      labelDomain: "portal.rehgexec.com",
-      checkout: links.PORTAL || "#",
+      checkout: resolveModuleCheckoutHref("PORTAL"),
       unlockedHtml:
         '<div class="text-xs text-slate-200">Executive Governance, MOD Red Book & Nightly Z-Tape Cloud Vault live-synced.</div>',
-      lockedTeaser: "🔒 LOCKED — Sync nightly Z-Reports, Red Book logs & role-isolated Owner/GM PIN dashboards."
+      lockedTeaser: "ACCESS DENIED — Activate via Stripe to sync Z-Reports, Red Book logs & dashboards."
     }
   ];
 
   grid.innerHTML = cards
     .map((c) => {
       if (c.active) {
+        const launchBtn =
+          c.key !== "PORTAL"
+            ? '<button type="button" onclick="window.CarbonModuleRoutes && window.CarbonModuleRoutes.openModule(\'' +
+              c.key +
+              '\')" class="w-full text-center py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase transition">↗ Open ' +
+              escHtml(c.title) +
+              "</button>"
+            : "";
         return (
           '<div class="titanium-panel rounded-2xl p-4 border ' +
           c.border +
@@ -1392,13 +1409,13 @@ function renderModularCartridgeDock(rollup, closedCount) {
           c.accent +
           '">' +
           c.title +
-          '</span><span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black">● LIVE AUTOPILOT</span></div>' +
+          '</span><span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black">● SYNCED</span></div>' +
           c.unlockedHtml +
-          '</div><a href="' +
-          c.subdomain +
-          '" target="_blank" rel="noopener" class="block text-center py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-white transition">↗ Open ' +
-          c.labelDomain +
-          "</a></div>"
+          '</div><div class="space-y-1.5">' +
+          launchBtn +
+          '<a href="' +
+          escHtml(c.checkout) +
+          '" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-amber-300 transition">Stripe Payment Link</a></div></div>'
         );
       }
       return (
@@ -1408,11 +1425,11 @@ function renderModularCartridgeDock(rollup, closedCount) {
         c.accent +
         '">' +
         c.title +
-        '</span><span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[10px] font-black">$497 Standalone • $49.99/mo</span></div><p class="text-xs text-slate-300 leading-relaxed">' +
+        '</span><span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-black">ACCESS DENIED</span></div><p class="text-xs text-slate-300 leading-relaxed">' +
         c.lockedTeaser +
         '</p></div><a href="' +
-        c.checkout +
-        '" target="_blank" rel="noopener" class="block text-center py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase transition">⚡ Unlock Live Cartridge</a></div>'
+        escHtml(c.checkout) +
+        '" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase transition">⚡ Activate via Stripe</a></div>'
       );
     })
     .join("");
