@@ -10,31 +10,31 @@ const SUBCATS_BY_MAIN = {
 };
 
 function handleVenueLogoError() {
-  ["header", "lockscreen"].forEach((prefix) => {
-    const img = document.getElementById(prefix + "-venue-logo-img");
-    const svg = document.getElementById(prefix + "-venue-logo-fallback");
-    if (img) {
-      img.classList.add("hidden");
-      img.removeAttribute("src");
-    }
-    if (svg) svg.classList.remove("hidden");
-  });
+  const img = document.getElementById("lockscreen-venue-logo-img");
+  if (img) {
+    img.classList.add("hidden");
+    img.removeAttribute("src");
+  }
 }
 
 function applyScreenSaverImage(src) {
-  const imgEl =
-    document.getElementById("screensaver-logo-img") ||
-    document.getElementById("carbon-screensaver-image") ||
-    document.getElementById("screensaver-bg-img");
   const cleanSrc = src ? String(src).trim() : "";
-  if (!imgEl) return;
-  if (cleanSrc) {
-    imgEl.src = cleanSrc;
-    imgEl.classList.remove("hidden");
-  } else {
-    imgEl.removeAttribute("src");
-    imgEl.classList.add("hidden");
-  }
+  const targets = [
+    document.getElementById("lockscreen-venue-logo-img"),
+    document.getElementById("screensaver-logo-img"),
+    document.getElementById("carbon-screensaver-image"),
+    document.getElementById("screensaver-bg-img")
+  ].filter(Boolean);
+
+  targets.forEach((imgEl) => {
+    if (cleanSrc) {
+      imgEl.src = cleanSrc;
+      imgEl.classList.remove("hidden");
+    } else {
+      imgEl.removeAttribute("src");
+      imgEl.classList.add("hidden");
+    }
+  });
 }
 
 function hydrateVenueScreenSaver() {
@@ -50,25 +50,6 @@ function hydrateVenueScreenSaver() {
 }
 
 function applyDynamicVenueLogo() {
-  const logoSrc =
-    (typeof venueRecord !== "undefined" &&
-      venueRecord &&
-      (venueRecord.logo_url || venueRecord.screensaver_url)) ||
-    "";
-  ["header", "lockscreen"].forEach((prefix) => {
-    const img = document.getElementById(prefix + "-venue-logo-img");
-    const svg = document.getElementById(prefix + "-venue-logo-fallback");
-    if (!img) return;
-    if (logoSrc) {
-      img.src = logoSrc;
-      img.classList.remove("hidden");
-      if (svg) svg.classList.add("hidden");
-    } else {
-      img.removeAttribute("src");
-      img.classList.add("hidden");
-      if (svg) svg.classList.remove("hidden");
-    }
-  });
   hydrateVenueScreenSaver();
 }
 
@@ -266,63 +247,125 @@ function parseCardSwipeTrack(rawSwipeOrInput) {
   };
 }
 
+function handleGiftCardSwipeInput(rawValue) {
+  const parsed = parseCardSwipeTrack(rawValue);
+  const codeInp = document.getElementById("gift-card-code-input");
+  const statusEl = document.getElementById("gift-card-swipe-status");
+  if (codeInp && parsed.isSwipe && parsed.cardNumber) {
+    codeInp.value = parsed.cardNumber.toUpperCase();
+  }
+  if (statusEl) {
+    statusEl.textContent = parsed.cardNumber
+      ? (parsed.isSwipe ? "Swiped Card •••• " : "Card •••• ") + parsed.last4
+      : "Ready for swipe or scan";
+  }
+  return parsed;
+}
+
 async function openCloseCreditCardTab(orderId) {
-  const targetOrder =
-    (typeof activeOrders !== "undefined" && Array.isArray(activeOrders)
-      ? activeOrders.find((o) => String(o.id) === String(orderId))
-      : null) ||
-    (typeof currentOrder !== "undefined" ? currentOrder : null);
-  if (!targetOrder) {
-    if (typeof showCarbonToast === "function") showCarbonToast("No active credit card check selected.", "warn");
+  const targetId = String(orderId || activeOpenTabId || "").trim();
+  const matchingTab =
+    targetId && Array.isArray(openTabsList)
+      ? openTabsList.find((t) => String(t.id) === targetId)
+      : null;
+  const liveItems = Array.isArray(ticket) ? ticket.filter((i) => !i.voided) : [];
+
+  if (!matchingTab && !liveItems.length) {
+    if (typeof showCarbonToast === "function") {
+      showCarbonToast("No active POS ticket or open tab available to close.", "warn");
+    }
     return;
   }
+
+  const totals = typeof getTicketTotals === "function" ? getTicketTotals() : null;
+  const currentTip =
+    matchingTab && matchingTab.cc_tip !== undefined
+      ? Number(matchingTab.cc_tip || 0)
+      : Number((document.getElementById("ticket-cc-tip") || {}).value || 0) || 0;
+
   const modal = document.getElementById("close-cc-tip-modal");
   const orderRefEl = document.getElementById("close-cc-order-id");
   const tipInput = document.getElementById("close-cc-tip-input");
-  if (orderRefEl) orderRefEl.textContent = String(targetOrder.id || "");
+
+  if (orderRefEl) {
+    orderRefEl.textContent = targetId || (matchingTab && matchingTab.id) || "ACTIVE_TICKET";
+  }
   if (tipInput) {
-    tipInput.value = Number(targetOrder.cc_tip || targetOrder.tip_amount || 0).toFixed(2);
+    tipInput.value = currentTip.toFixed(2);
     tipInput.focus();
   }
-  if (modal) modal.classList.remove("hidden");
+  if (modal) {
+    modal.dataset.baseTotal = totals
+      ? String(totals.total)
+      : String((matchingTab && (matchingTab.total_amount || matchingTab.subtotal)) || 0);
+    modal.classList.remove("hidden");
+  }
 }
 
 async function finalizeCloseCreditCardCheck() {
+  const modal = document.getElementById("close-cc-tip-modal");
   const orderRefEl = document.getElementById("close-cc-order-id");
   const tipInput = document.getElementById("close-cc-tip-input");
-  const modal = document.getElementById("close-cc-tip-modal");
-  const targetId = orderRefEl ? orderRefEl.textContent.trim() : "";
+  const targetId = String((orderRefEl && orderRefEl.textContent) || activeOpenTabId || "").trim();
   const tipAmount = Math.max(0, Number(tipInput ? tipInput.value : 0) || 0);
 
-  const targetOrder =
-    (typeof activeOrders !== "undefined" && Array.isArray(activeOrders)
-      ? activeOrders.find((o) => String(o.id) === String(targetId))
-      : null) ||
-    (typeof currentOrder !== "undefined" ? currentOrder : null);
-  if (!targetOrder) return;
+  const totals = typeof getTicketTotals === "function" ? getTicketTotals() : null;
+  const modalBase = modal && modal.dataset.baseTotal ? Number(modal.dataset.baseTotal) : NaN;
+  const matchingTab =
+    targetId && Array.isArray(openTabsList)
+      ? openTabsList.find((t) => String(t.id) === targetId)
+      : null;
+  const baseTotal = !Number.isNaN(modalBase)
+    ? modalBase
+    : totals
+    ? Number(totals.total || 0)
+    : Number((matchingTab && (matchingTab.total_amount || matchingTab.subtotal)) || 0);
 
-  const baseTotal = Number(targetOrder.total_due || targetOrder.total || 0);
-  targetOrder.cc_tip = Number(tipAmount.toFixed(2));
-  targetOrder.tip_amount = Number(tipAmount.toFixed(2));
-  targetOrder.final_total = Number((baseTotal + targetOrder.cc_tip).toFixed(2));
-  targetOrder.status = "CLOSED";
-  targetOrder.closed_at = new Date().toISOString();
+  const ccTipFixed = Number(tipAmount.toFixed(2));
+  const finalAmount = Number((baseTotal + ccTipFixed).toFixed(2));
+  const closedAt = new Date().toISOString();
 
-  if (typeof UUID_REGEX !== "undefined" && UUID_REGEX.test(String(targetOrder.id || "")) && typeof safeUpdateWithColumnFallback === "function") {
-    await safeUpdateWithColumnFallback("orders", "id", targetOrder.id, {
-      cc_tip: targetOrder.cc_tip,
-      tip_amount: targetOrder.tip_amount,
-      final_total: targetOrder.final_total,
+  if (matchingTab) {
+    matchingTab.cc_tip = ccTipFixed;
+    matchingTab.tip_amount = ccTipFixed;
+    matchingTab.total_amount = finalAmount;
+    matchingTab.status = "CLOSED";
+    matchingTab.closed_at = closedAt;
+  }
+
+  const tipField = document.getElementById("ticket-cc-tip");
+  if (tipField) tipField.value = ccTipFixed.toFixed(2);
+
+  if (
+    targetId &&
+    typeof UUID_REGEX !== "undefined" &&
+    UUID_REGEX.test(targetId) &&
+    typeof safeUpdateWithColumnFallback === "function"
+  ) {
+    await safeUpdateWithColumnFallback("orders", "id", targetId, {
+      venue_id: typeof VENUE_ID !== "undefined" ? VENUE_ID : null,
+      cc_tip: ccTipFixed,
+      tip_amount: ccTipFixed,
+      total_amount: finalAmount,
       status: "CLOSED",
-      closed_at: targetOrder.closed_at
+      closed_at: closedAt
     });
   }
 
-  if (modal) modal.classList.add("hidden");
+  if (typeof activeOpenTabId !== "undefined" && String(activeOpenTabId || "") === targetId) {
+    activeOpenTabId = null;
+    if (Array.isArray(ticket)) ticket = [];
+  }
+
+  if (modal) {
+    delete modal.dataset.baseTotal;
+    modal.classList.add("hidden");
+  }
   if (typeof renderTicket === "function") renderTicket();
+  if (typeof loadOpenTabs === "function") await loadOpenTabs();
   if (typeof refreshCarbonReports === "function") await refreshCarbonReports();
   if (typeof showCarbonToast === "function") {
-    showCarbonToast("💳 Credit card check closed with $" + targetOrder.cc_tip.toFixed(2) + " tip.", "ok");
+    showCarbonToast("💳 Credit card check closed with $" + ccTipFixed.toFixed(2) + " tip.", "ok");
   }
 }
 
