@@ -5,6 +5,7 @@ const OPEN_CHECK_BLOCKED_ROLES = ["SERVER", "BARTENDER", "BOTTLE GIRL", "BOTTLE_
 const REPORT_MANAGER_TIERS = ["MANAGER", "ADMIN", "OWNER", "MOD"];
 const OWNER_ONLY_TIERS = ["OWNER"];
 const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXTENSION_STRIPE_LINKS = {
   PORTAL: "https://buy.stripe.com/7sY3cneLDe1i6S94aT5Ne0n",
   BAR: "https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06",
@@ -19,6 +20,30 @@ let pendingStationTargetVal = "";
 let activeTouchInputEl = null;
 let touchShiftUpper = false;
 
+function isValidUuidValue(val) {
+  return UUID_RE.test(String(val || "").trim());
+}
+
+function getSessionDbClient() {
+  if (typeof db !== "undefined" && db) return db;
+  if (typeof state !== "undefined" && state) {
+    return state.sbClient || state.sb || null;
+  }
+  return null;
+}
+
+function getSessionVenueId() {
+  if (typeof VENUE_ID !== "undefined" && isValidUuidValue(VENUE_ID)) {
+    return String(VENUE_ID).trim().toLowerCase();
+  }
+  if (typeof state !== "undefined" && state) {
+    for (const cand of [state.activeVenueUuid, state.resolvedVenueUuid, state.venueId, state.venue_id]) {
+      if (isValidUuidValue(cand)) return String(cand).trim().toLowerCase();
+    }
+  }
+  return "";
+}
+
 function getNormalizedRole(user) {
   return String((user && (user.role_tier || user.role)) || "Staff").trim();
 }
@@ -29,7 +54,7 @@ function isOwnerRole(user) {
 
 function isCurrentUserMgmt() {
   if (isInstallerSessionActive) return true;
-  if (!currentUser) return false;
+  if (typeof currentUser === "undefined" || !currentUser) return false;
   const r = getNormalizedRole(currentUser).toUpperCase();
   return r === "INSTALLER" || r === "MANAGER" || r === "MOD" || r === "ADMIN" || r === "OWNER";
 }
@@ -50,32 +75,36 @@ function isSalesRingAuthorized(user) {
 // Unified POS-Energized Module Gate: Subscription Entitlement + Role/PIN Permission
 function getVenueModuleAccess(moduleKey, user) {
   const modU = String(moduleKey || "").trim().toUpperCase();
-  const activeUser = user !== undefined ? user : currentUser;
+  const activeUser = user !== undefined ? user : (typeof currentUser !== "undefined" ? currentUser : null);
+  const rawEnt = Object.assign(
+    {},
+    (typeof venueRecord !== "undefined" && venueRecord && venueRecord.entitlements) || {},
+    (typeof venueEntitlements !== "undefined" && venueEntitlements) || {},
+    (typeof activeVenueEntitlements !== "undefined" && activeVenueEntitlements) || {},
+    (typeof state !== "undefined" && state && state.entitlements) || {}
+  );
+
   const entMap = typeof normalizeEntitlementMap === "function"
-    ? normalizeEntitlementMap(Object.assign(
-        {},
-        (typeof venueRecord !== "undefined" && venueRecord && venueRecord.entitlements) || {},
-        (typeof venueEntitlements !== "undefined" && venueEntitlements) || {}
-      ))
+    ? normalizeEntitlementMap(rawEnt)
     : {
-        bar: Boolean(venueEntitlements && (venueEntitlements.bar_engine_enabled || venueEntitlements.bar_engine_active || venueEntitlements.bar_enabled)),
-        kitchen: Boolean(venueEntitlements && (venueEntitlements.kitchen_engine_enabled || venueEntitlements.kitchen_engine_active || venueEntitlements.kitchen_enabled)),
-        feeder: Boolean(venueEntitlements && (venueEntitlements.feeder_engine_enabled || venueEntitlements.feeder_engine_active || venueEntitlements.feeder_enabled)),
-        loss: Boolean(venueEntitlements && (venueEntitlements.loss_engine_enabled || venueEntitlements.loss_engine_active || venueEntitlements.loss_enabled)),
-        portal: Boolean(venueEntitlements && (venueEntitlements.sovereign_portal_enabled || venueEntitlements.portal_active)),
-        push: Boolean(venueEntitlements && (venueEntitlements.mobile_push_enabled || venueEntitlements.comm_hub_enabled))
+        bar: Boolean(rawEnt.bar_enabled ?? rawEnt.bar_engine_enabled ?? rawEnt.bar_engine_active ?? rawEnt.bar ?? false),
+        kitchen: Boolean(rawEnt.kitchen_enabled ?? rawEnt.kitchen_engine_enabled ?? rawEnt.kitchen_engine_active ?? rawEnt.kitchen ?? false),
+        feeder: Boolean(rawEnt.feeder_enabled ?? rawEnt.feeder_engine_enabled ?? rawEnt.feeder_engine_active ?? rawEnt.feeder ?? false),
+        loss: Boolean(rawEnt.loss_enabled ?? rawEnt.loss_engine_enabled ?? rawEnt.loss_engine_active ?? rawEnt.loss ?? false),
+        portal: Boolean(rawEnt.portal_enabled ?? rawEnt.sovereign_portal_enabled ?? rawEnt.portal_active ?? rawEnt.portal ?? true),
+        push: Boolean(rawEnt.mobile_push_enabled ?? rawEnt.comm_hub_enabled ?? rawEnt.push ?? false)
       };
 
   const subscribed = modU === "BAR"
-    ? entMap.bar
+    ? Boolean(entMap.bar)
     : modU === "KITCHEN"
-    ? entMap.kitchen
+    ? Boolean(entMap.kitchen)
     : modU === "FEEDER"
-    ? entMap.feeder
+    ? Boolean(entMap.feeder)
     : modU === "LOSS"
-    ? entMap.loss
+    ? Boolean(entMap.loss)
     : modU === "PORTAL"
-    ? entMap.portal
+    ? Boolean(entMap.portal)
     : false;
 
   const isPrivileged = Boolean(isInstallerSessionActive || (activeUser && isCurrentUserMgmt()));
@@ -87,6 +116,7 @@ function getVenueModuleAccess(moduleKey, user) {
     else if (modU === "BAR") rolePermitted = ["BARTENDER", "BARBACK", "SERVER", "BOTTLE GIRL", "BOTTLE_GIRL"].some((k) => roleUpper.indexOf(k) !== -1);
     else if (modU === "FEEDER") rolePermitted = ["HOST", "PROMOTER", "MARKETING", "VIP"].some((k) => roleUpper.indexOf(k) !== -1);
     else if (modU === "LOSS") rolePermitted = ["MOD", "MANAGER", "ADMIN", "OWNER", "INSTALLER"].includes(roleUpper);
+    else if (modU === "PORTAL") rolePermitted = true;
   }
 
   return {
@@ -108,8 +138,12 @@ function syncUnifiedModuleAccess() {
     const access = getVenueModuleAccess(mod);
     el.dataset.subscribed = String(access.subscribed);
     el.dataset.rolePermitted = String(access.rolePermitted);
+    el.setAttribute("data-module-unlocked", access.unlocked ? "true" : "false");
     el.classList.toggle("module-gated-locked", !access.unlocked);
   });
+  if (typeof renderPosGatedModuleCards === "function") {
+    renderPosGatedModuleCards();
+  }
 }
 
 window.getVenueModuleAccess = getVenueModuleAccess;
@@ -117,16 +151,16 @@ window.isModuleEnabledForVenue = isModuleEnabledForVenue;
 window.syncUnifiedModuleAccess = syncUnifiedModuleAccess;
 
 function getStaffNameById(staffId) {
-  if (!staffId) return "Unassigned";
-  const found = staffList.find((s) => s.id === staffId);
+  if (!staffId || typeof staffList === "undefined" || !Array.isArray(staffList)) return "Unassigned";
+  const found = staffList.find((s) => s && s.id === staffId);
   return found ? found.full_name : "Staff";
 }
 
 function canViewKdsTab() {
-  const stU = String(terminalStationId || "").toUpperCase();
+  const stU = String((typeof terminalStationId !== "undefined" && terminalStationId) || "").toUpperCase();
   if (stU.indexOf("KDS") !== -1) return true;
   if (isInstallerSessionActive) return true;
-  if (currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER") return true;
+  if (typeof currentUser !== "undefined" && currentUser && getNormalizedRole(currentUser).toUpperCase() === "OWNER") return true;
   return false;
 }
 
@@ -139,7 +173,9 @@ function syncKdsTabVisibility() {
 }
 
 function syncSlice1ScopeUi() {
-  const scopeText = VENUE_CODE + " • " + (VENUE_ID || "--");
+  const activeCode = typeof VENUE_CODE !== "undefined" ? VENUE_CODE : "CARBON_HQ";
+  const activeUuid = getSessionVenueId();
+  const scopeText = activeCode + " • " + (activeUuid || "--");
   const lockScope = document.getElementById("lockscreen-venue-scope");
   const cutVenue = document.getElementById("slice1-active-venue-id");
   const lockBadge = document.getElementById("lockscreen-installer-badge");
@@ -149,14 +185,17 @@ function syncSlice1ScopeUi() {
   if (lockScope) lockScope.textContent = scopeText;
   if (cutVenue) cutVenue.textContent = scopeText;
 
-  const trainingFlag = Boolean(isInstallerSessionActive || (venueRecord && venueRecord.is_training));
+  const trainingFlag = Boolean(isInstallerSessionActive || (typeof venueRecord !== "undefined" && venueRecord && venueRecord.is_training));
   if (lockBadge) lockBadge.classList.toggle("hidden", !isInstallerSessionActive);
 
-  if (!isInstallerSessionActive && !currentUser && hdrBadge) {
-    hdrBadge.textContent = isScreenFrozenLock ? "FROZEN LOCK" : "LOCKED TERMINAL";
+  const curUser = typeof currentUser !== "undefined" ? currentUser : null;
+  const frozen = typeof isScreenFrozenLock !== "undefined" && isScreenFrozenLock;
+
+  if (!isInstallerSessionActive && !curUser && hdrBadge) {
+    hdrBadge.textContent = frozen ? "FROZEN LOCK" : "LOCKED TERMINAL";
     hdrBadge.className = "ml-2 px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30";
   } else if (isInstallerSessionActive && hdrBadge) {
-    hdrBadge.textContent = "INSTALLER MODE • " + VENUE_CODE;
+    hdrBadge.textContent = "INSTALLER MODE • " + activeCode;
     hdrBadge.className = "ml-2 px-2.5 py-0.5 text-[10px] font-black uppercase rounded bg-amber-500/20 text-amber-300 border border-amber-500/60";
   }
 
@@ -172,59 +211,52 @@ function syncSlice1ScopeUi() {
     syncInstallerStudioVisibility();
   }
 }
+
 async function loadVenueModuleEntitlements() {
   const venueUuid =
     (typeof window.CarbonTrojanEnergizer !== "undefined" &&
       window.CarbonTrojanEnergizer &&
       typeof window.CarbonTrojanEnergizer.getVenueId === "function" &&
       window.CarbonTrojanEnergizer.getVenueId()) ||
-    (typeof VENUE_ID !== "undefined" ? String(VENUE_ID || "").trim() : "");
+    getSessionVenueId();
 
-  const sb =
-    (typeof db !== "undefined" && db) ||
-    (typeof state !== "undefined" && state && (state.sbClient || state.sb)) ||
-    null;
-
-  if (!sb || !venueUuid) {
-    if (typeof syncUnifiedModuleAccess === "function") syncUnifiedModuleAccess();
-    return null;
+  const sb = getSessionDbClient();
+  if (!sb || !isValidUuidValue(venueUuid)) {
+    syncUnifiedModuleAccess();
+    return typeof activeVenueEntitlements !== "undefined" ? activeVenueEntitlements : null;
   }
 
   try {
     const { data, error } = await sb
       .from("venue_entitlements")
       .select("*")
-      .eq("venue_id", venueUuid)
+      .eq("venue_id", venueUuid.toLowerCase())
       .maybeSingle();
 
     if (!error && data) {
-      if (typeof normalizeEntitlementMap === "function") {
-        const norm = normalizeEntitlementMap(data);
-        activeVenueEntitlements = Object.assign({}, data, {
-          bar_enabled: norm.bar,
-          kitchen_enabled: norm.kitchen,
-          loss_enabled: norm.loss,
-          feeder_enabled: norm.feeder,
-          portal_enabled: norm.portal,
-          push_enabled: norm.push
-        });
-      } else {
-        activeVenueEntitlements = data;
-      }
-      if (typeof state !== "undefined" && state) {
-        state.entitlements = activeVenueEntitlements;
-      }
+      const merged = typeof normalizeEntitlementMap === "function"
+        ? Object.assign({}, data, {
+            bar_enabled: normalizeEntitlementMap(data).bar,
+            kitchen_enabled: normalizeEntitlementMap(data).kitchen,
+            feeder_enabled: normalizeEntitlementMap(data).feeder,
+            loss_enabled: normalizeEntitlementMap(data).loss,
+            portal_enabled: normalizeEntitlementMap(data).portal,
+            push_enabled: normalizeEntitlementMap(data).push
+          })
+        : data;
+      if (typeof activeVenueEntitlements !== "undefined") activeVenueEntitlements = merged;
+      if (typeof state !== "undefined" && state) state.entitlements = merged;
     }
   } catch (_err) {}
 
-  if (typeof syncUnifiedModuleAccess === "function") {
-    syncUnifiedModuleAccess();
-  }
+  syncUnifiedModuleAccess();
   return typeof activeVenueEntitlements !== "undefined" ? activeVenueEntitlements : null;
 }
 
 window.loadVenueModuleEntitlements = loadVenueModuleEntitlements;
+
 function pressPin(digit) {
+  if (typeof enteredPin === "undefined") return;
   if (enteredPin.length >= 4) return;
   enteredPin += digit;
   updatePinDots();
@@ -234,6 +266,7 @@ function pressPin(digit) {
 }
 
 function clearPin() {
+  if (typeof enteredPin === "undefined") return;
   enteredPin = "";
   const errEl = document.getElementById("pin-error");
   if (errEl) errEl.classList.add("hidden");
@@ -243,10 +276,11 @@ window.pressPin = pressPin;
 window.clearPin = clearPin;
 
 function updatePinDots() {
+  const len = typeof enteredPin !== "undefined" ? enteredPin.length : 0;
   for (let i = 1; i <= 4; i++) {
     const dot = document.getElementById("dot-" + i);
     if (!dot) continue;
-    if (i <= enteredPin.length) {
+    if (i <= len) {
       dot.classList.add("bg-emerald-400", "border-emerald-400");
       dot.classList.remove("bg-slate-900", "border-slate-600");
     } else {
@@ -255,53 +289,72 @@ function updatePinDots() {
     }
   }
 }
+
 async function fetchActiveShiftForUser(user) {
   if (!user) return null;
+  const sb = getSessionDbClient();
+  if (!sb) return null;
+
+  const venueUuid = getSessionVenueId();
   const normName = String(user.full_name || "").trim().toLowerCase();
   const normPin = String(user.pin_code || "").trim();
 
-  const { data: openVenueRows } = await db.from("timeclock_shifts")
-    .select("*")
-    .eq("venue_id", VENUE_ID)
-    .is("clock_out", null)
-    .order("clock_in", { ascending: false });
+  if (isValidUuidValue(venueUuid)) {
+    try {
+      const { data: openVenueRows, error } = await sb
+        .from("timeclock_shifts")
+        .select("*")
+        .eq("venue_id", venueUuid)
+        .is("clock_out", null)
+        .order("clock_in", { ascending: false });
 
-  const pool = openVenueRows || [];
-  let found = null;
-  if (user.id) {
-    found = pool.find((r) => r.staff_id && String(r.staff_id) === String(user.id));
+      if (!error && Array.isArray(openVenueRows)) {
+        let found = null;
+        if (user.id) found = openVenueRows.find((r) => r.staff_id && String(r.staff_id) === String(user.id));
+        if (!found && normName) found = openVenueRows.find((r) => String(r.staff_name || "").trim().toLowerCase() === normName);
+        if (!found && normPin) found = openVenueRows.find((r) => r.pin_code && String(r.pin_code).trim() === normPin);
+        if (found) return found;
+      }
+    } catch (_e) {}
   }
-  if (!found && normName) {
-    found = pool.find((r) => String(r.staff_name || "").trim().toLowerCase() === normName);
-  }
-  if (!found && normPin) {
-    found = pool.find((r) => r.pin_code && String(r.pin_code).trim() === normPin);
-  }
-  if (found) return found;
 
-  if (user.id) {
-    const { data: byIdAny } = await db.from("timeclock_shifts")
-      .select("*")
-      .eq("staff_id", user.id)
-      .is("clock_out", null)
-      .order("clock_in", { ascending: false })
-      .limit(1);
-    if (byIdAny && byIdAny.length) return byIdAny[0];
+  if (user.id && isValidUuidValue(user.id)) {
+    try {
+      const { data: byIdAny, error } = await sb
+        .from("timeclock_shifts")
+        .select("*")
+        .eq("staff_id", String(user.id).trim())
+        .is("clock_out", null)
+        .order("clock_in", { ascending: false })
+        .limit(1);
+      if (!error && byIdAny && byIdAny.length) return byIdAny[0];
+    } catch (_e) {}
   }
+
   if (normName) {
-    const { data: byNameAny } = await db.from("timeclock_shifts")
-      .select("*")
-      .ilike("staff_name", user.full_name.trim())
-      .is("clock_out", null)
-      .order("clock_in", { ascending: false })
-      .limit(1);
-    if (byNameAny && byNameAny.length) return byNameAny[0];
+    try {
+      const { data: byNameAny, error } = await sb
+        .from("timeclock_shifts")
+        .select("*")
+        .ilike("staff_name", user.full_name.trim())
+        .is("clock_out", null)
+        .order("clock_in", { ascending: false })
+        .limit(1);
+      if (!error && byNameAny && byNameAny.length) return byNameAny[0];
+    } catch (_e) {}
   }
+
   return null;
 }
+```[cite: 26]
 
+---
+
+### Part 2 of 2 (`js/core/state-and-session.js`)
+
+```javascript
 async function checkStaffOpenChecksBlocker(user, actionLabel) {
-  if (!user) return false;
+  if (!user || typeof fetchScopedOrFallback !== "function") return false;
   const roleU = getNormalizedRole(user).toUpperCase();
   const mustBlock = OPEN_CHECK_BLOCKED_ROLES.some((r) => roleU.indexOf(r) !== -1);
   if (!mustBlock) return false;
@@ -340,11 +393,14 @@ async function checkStaffOpenChecksBlocker(user, actionLabel) {
 
 async function verifyPin(pin) {
   const cleanPin = String(pin || "").trim();
+  const activeCode = typeof VENUE_CODE !== "undefined" ? VENUE_CODE : "CARBON_HQ";
+  const activeUuid = getSessionVenueId();
+
   if (cleanPin === "1985") {
     enteredPin = "";
     updatePinDots();
     isInstallerSessionActive = true;
-    activeTrainingSessionId = "TRN-" + VENUE_CODE + "-" + Date.now();
+    activeTrainingSessionId = "TRN-" + activeCode + "-" + Date.now();
     gatePendingUser = {
       id: null,
       full_name: "Installer (1985)",
@@ -359,17 +415,19 @@ async function verifyPin(pin) {
       status: "ACTIVE",
       cc_tips: 0
     };
-    await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
-      is_training: true,
-      training_session_id: activeTrainingSessionId,
-      updated_at: new Date().toISOString()
-    });
+    if (isValidUuidValue(activeUuid) && typeof safeUpdateWithColumnFallback === "function") {
+      await safeUpdateWithColumnFallback("venues", "id", activeUuid, {
+        is_training: true,
+        training_session_id: activeTrainingSessionId,
+        updated_at: new Date().toISOString()
+      });
+    }
     syncSlice1ScopeUi();
     await confirmEnterSalesRegister(false);
     if (typeof mountInstallerStudioPanel === "function") await mountInstallerStudioPanel();
     syncSlice1ScopeUi();
     switchTab("engines");
-    showCarbonToast("🛠️ INSTALLER MODE (PIN 1985) active for " + VENUE_CODE, "warn");
+    showCarbonToast("🛠️ INSTALLER MODE (PIN 1985) active for " + activeCode, "warn");
     return;
   }
 
@@ -377,7 +435,8 @@ async function verifyPin(pin) {
   activeTrainingSessionId = "";
   syncSlice1ScopeUi();
 
-  let matched = staffList.find((s) => String(s.pin_code) === cleanPin && s.is_active !== false && s.active !== false);
+  const pool = typeof staffList !== "undefined" && Array.isArray(staffList) ? staffList : [];
+  let matched = pool.find((s) => s && String(s.pin_code) === cleanPin && s.is_active !== false && s.active !== false);
   if (!matched && cleanPin === "2424") {
     matched = {
       id: null,
@@ -405,9 +464,11 @@ async function verifyPin(pin) {
     : { id: "OWNER-AUTO", clock_in: new Date().toISOString(), status: "ACTIVE", cc_tips: 0 };
 
   if (
+    typeof isScreenFrozenLock !== "undefined" &&
     isScreenFrozenLock &&
     gatePendingShift &&
     isSalesRingAuthorized(matched) &&
+    typeof frozenTicketOwner !== "undefined" &&
     frozenTicketOwner &&
     (frozenTicketOwner.id === matched.id || OVERRIDE_TIERS.some((t) => t.toUpperCase() === getNormalizedRole(matched).toUpperCase()))
   ) {
@@ -419,14 +480,14 @@ async function verifyPin(pin) {
 }
 
 function simulateBiometricLogin() {
-  const list = Array.isArray(staffList) ? staffList : [];
+  const list = typeof staffList !== "undefined" && Array.isArray(staffList) ? staffList : [];
   const ownerOrMgr = list.find((s) => s && s.biometric_enabled) || list[0];
   if (ownerOrMgr && ownerOrMgr.pin_code) verifyPin(ownerOrMgr.pin_code);
 }
 window.simulateBiometricLogin = simulateBiometricLogin;
 
 function renderGateTwoTierHub() {
-  if (!gatePendingUser) return;
+  if (typeof gatePendingUser === "undefined" || !gatePendingUser) return;
   const pinPanel = document.getElementById("gate-pin-panel");
   const tierPanel = document.getElementById("gate-tier-panel");
   if (pinPanel) pinPanel.classList.add("hidden");
@@ -438,7 +499,7 @@ function renderGateTwoTierHub() {
   if (nameEl) nameEl.textContent = gatePendingUser.full_name;
   if (roleEl) roleEl.textContent = roleLabel + (gatePendingUser.custom_title ? " • " + gatePendingUser.custom_title : "");
 
-  const clockedIn = Boolean(gatePendingShift);
+  const clockedIn = Boolean(typeof gatePendingShift !== "undefined" && gatePendingShift);
   const canRing = isSalesRingAuthorized(gatePendingUser);
 
   const shiftPill = document.getElementById("gate-shift-pill");
@@ -496,15 +557,17 @@ function renderGateTwoTierHub() {
 }
 
 async function gateClockIn() {
-  if (!gatePendingUser) return;
+  if (!gatePendingUser || typeof safeInsertWithColumnFallback !== "function") return;
+  const activeUuid = getSessionVenueId();
+  const stationVal = typeof terminalStationId !== "undefined" ? terminalStationId : "MAIN_BAR_WELL_1";
   const res = await safeInsertWithColumnFallback("timeclock_shifts", {
-    venue_id: VENUE_ID,
-    staff_id: gatePendingUser.id,
+    venue_id: isValidUuidValue(activeUuid) ? activeUuid : null,
+    staff_id: gatePendingUser.id || null,
     staff_name: gatePendingUser.full_name,
     role_tier: getNormalizedRole(gatePendingUser),
     staff_role: getNormalizedRole(gatePendingUser),
     pin_code: String(gatePendingUser.pin_code || ""),
-    station_id: terminalStationId,
+    station_id: stationVal,
     hourly_rate: Number(gatePendingUser.hourly_rate || 0),
     clock_in: new Date().toISOString(),
     status: "ACTIVE"
@@ -516,7 +579,7 @@ async function gateClockIn() {
 }
 
 async function gateClockOut() {
-  if (!gatePendingUser) return;
+  if (!gatePendingUser || typeof safeUpdateWithColumnFallback !== "function") return;
   if (await checkStaffOpenChecksBlocker(gatePendingUser, "Clocking Out")) return;
   if (!gatePendingShift || !gatePendingShift.id || gatePendingShift.id === "OWNER-AUTO") {
     gatePendingShift = await fetchActiveShiftForUser(gatePendingUser);
@@ -569,23 +632,23 @@ async function confirmEnterSalesRegister(fastResume) {
   }
 
   const user = gatePendingUser;
-  activeShiftRecord = gatePendingShift;
+  if (typeof activeShiftRecord !== "undefined") activeShiftRecord = gatePendingShift;
 
-  if (isScreenFrozenLock && frozenTicketBackup) {
-    const sameOwner = frozenTicketOwner && frozenTicketOwner.id === user.id;
+  if (typeof isScreenFrozenLock !== "undefined" && isScreenFrozenLock && typeof frozenTicketBackup !== "undefined" && frozenTicketBackup) {
+    const sameOwner = typeof frozenTicketOwner !== "undefined" && frozenTicketOwner && frozenTicketOwner.id === user.id;
     const mgmtOverride = OVERRIDE_TIERS.some((t) => t.toUpperCase() === getNormalizedRole(user).toUpperCase());
     if (sameOwner || mgmtOverride) {
-      ticket = frozenTicketBackup;
+      if (typeof ticket !== "undefined") ticket = frozenTicketBackup;
     } else {
-      ticket = [];
-      activeOpenTabId = null;
-      activeTableCode = "";
+      if (typeof ticket !== "undefined") ticket = [];
+      if (typeof activeOpenTabId !== "undefined") activeOpenTabId = null;
+      if (typeof activeTableCode !== "undefined") activeTableCode = "";
     }
   }
 
-  isScreenFrozenLock = false;
-  frozenTicketOwner = null;
-  frozenTicketBackup = null;
+  if (typeof isScreenFrozenLock !== "undefined") isScreenFrozenLock = false;
+  if (typeof frozenTicketOwner !== "undefined") frozenTicketOwner = null;
+  if (typeof frozenTicketBackup !== "undefined") frozenTicketBackup = null;
   const lockedBanner = document.getElementById("locked-cart-banner");
   if (lockedBanner) lockedBanner.classList.add("hidden");
   cancelGateStep2();
@@ -594,8 +657,8 @@ async function confirmEnterSalesRegister(fastResume) {
 
 async function loginStaff(user, fastResume) {
   currentUser = user;
-  reportsUnlockedApprover = isUserReportsAuthorized(user) ? user : null;
-  isOwnerSkinTabUnlocked = isUserReportsAuthorized(user);
+  if (typeof reportsUnlockedApprover !== "undefined") reportsUnlockedApprover = isUserReportsAuthorized(user) ? user : null;
+  if (typeof isOwnerSkinTabUnlocked !== "undefined") isOwnerSkinTabUnlocked = isUserReportsAuthorized(user);
   syncOwnerSkinTabButtonLabel();
   if (typeof resetIdleTimer === "function") resetIdleTimer();
 
@@ -643,6 +706,7 @@ async function loginStaff(user, fastResume) {
     if (ownerBtn) ownerBtn.classList.remove("hidden");
   }
 
+  const stationVal = typeof terminalStationId !== "undefined" ? terminalStationId : "MAIN_BAR_WELL_1";
   if (!fastResume && badge) {
     if (tierUpper === "SERVER" || tierUpper.indexOf("BOTTLE") !== -1) {
       if (typeof setServiceMode === "function") setServiceMode("TABLE_SERVICE");
@@ -658,26 +722,29 @@ async function loginStaff(user, fastResume) {
   if (typeof renderAdminMenuList === "function") renderAdminMenuList();
   if (typeof renderAdminStaffList === "function") renderAdminStaffList();
   if (typeof renderTicket === "function") renderTicket();
-  switchTab(String(terminalStationId || "").toUpperCase().indexOf("KDS") !== -1 ? "kds" : "terminal");
+  switchTab(String(stationVal).toUpperCase().indexOf("KDS") !== -1 ? "kds" : "terminal");
 }
 
 function freezeScreenLock() {
-  if (!currentUser) return;
-  isScreenFrozenLock = true;
-  frozenTicketOwner = currentUser;
-  frozenTicketBackup = JSON.parse(JSON.stringify(ticket));
+  if (typeof currentUser === "undefined" || !currentUser) return;
+  if (typeof isScreenFrozenLock !== "undefined") isScreenFrozenLock = true;
+  if (typeof frozenTicketOwner !== "undefined") frozenTicketOwner = currentUser;
+  if (typeof frozenTicketBackup !== "undefined" && typeof ticket !== "undefined") {
+    frozenTicketBackup = JSON.parse(JSON.stringify(ticket));
+  }
 
   const ownerLbl = document.getElementById("locked-owner-label");
   const cartBanner = document.getElementById("locked-cart-banner");
+  const backupLen = typeof frozenTicketBackup !== "undefined" && Array.isArray(frozenTicketBackup) ? frozenTicketBackup.length : 0;
   if (ownerLbl) ownerLbl.textContent = currentUser.full_name;
-  if (cartBanner) cartBanner.classList.toggle("hidden", frozenTicketBackup.length === 0);
+  if (cartBanner) cartBanner.classList.toggle("hidden", backupLen === 0);
 
   currentUser = null;
-  reportsUnlockedApprover = null;
-  isOwnerSkinTabUnlocked = false;
+  if (typeof reportsUnlockedApprover !== "undefined") reportsUnlockedApprover = null;
+  if (typeof isOwnerSkinTabUnlocked !== "undefined") isOwnerSkinTabUnlocked = false;
   syncOwnerSkinTabButtonLabel();
-  currentActiveView = "lockscreen";
-  closeTouchKeyboard();
+  if (typeof currentActiveView !== "undefined") currentActiveView = "lockscreen";
+  if (typeof closeTouchKeyboard === "function") closeTouchKeyboard();
 
   const nav = document.getElementById("main-nav");
   if (nav) { nav.classList.add("hidden"); nav.classList.remove("flex"); }
@@ -699,28 +766,29 @@ function freezeScreenLock() {
 }
 
 function fullLogoutTerminal(skipConfirm) {
-  if (!skipConfirm && ticket.length > 0) {
+  const curTicket = typeof ticket !== "undefined" && Array.isArray(ticket) ? ticket : [];
+  if (!skipConfirm && curTicket.length > 0) {
     const ok = confirm("Unsent items are on the active check. Log out and discard unsent items? (Tap Cancel and use 🔒 Lock to preserve your check.)");
     if (!ok) return;
   }
   isInstallerSessionActive = false;
   activeTrainingSessionId = "";
-  currentUser = null;
-  reportsUnlockedApprover = null;
-  isOwnerSkinTabUnlocked = false;
+  if (typeof currentUser !== "undefined") currentUser = null;
+  if (typeof reportsUnlockedApprover !== "undefined") reportsUnlockedApprover = null;
+  if (typeof isOwnerSkinTabUnlocked !== "undefined") isOwnerSkinTabUnlocked = false;
   syncOwnerSkinTabButtonLabel();
-  currentActiveView = "lockscreen";
-  isScreenFrozenLock = false;
-  frozenTicketOwner = null;
-  frozenTicketBackup = null;
-  isOwnerSkinActive = false;
-  activeOpenTabId = null;
-  activeTableCode = "";
-  activeOrderSource = "POS_TERMINAL";
-  activeDiscountAmt = 0;
-  activeDiscountPct = 0;
-  ticket = [];
-  closeTouchKeyboard();
+  if (typeof currentActiveView !== "undefined") currentActiveView = "lockscreen";
+  if (typeof isScreenFrozenLock !== "undefined") isScreenFrozenLock = false;
+  if (typeof frozenTicketOwner !== "undefined") frozenTicketOwner = null;
+  if (typeof frozenTicketBackup !== "undefined") frozenTicketBackup = null;
+  if (typeof isOwnerSkinActive !== "undefined") isOwnerSkinActive = false;
+  if (typeof activeOpenTabId !== "undefined") activeOpenTabId = null;
+  if (typeof activeTableCode !== "undefined") activeTableCode = "";
+  if (typeof activeOrderSource !== "undefined") activeOrderSource = "POS_TERMINAL";
+  if (typeof activeDiscountAmt !== "undefined") activeDiscountAmt = 0;
+  if (typeof activeDiscountPct !== "undefined") activeDiscountPct = 0;
+  if (typeof ticket !== "undefined") ticket = [];
+  if (typeof closeTouchKeyboard === "function") closeTouchKeyboard();
   if (typeof setAutoGratPct === "function") setAutoGratPct(0);
   if (typeof setOrderMode === "function") setOrderMode("DINE_IN");
   if (typeof setPaymentMethod === "function") setPaymentMethod("CARD");
@@ -753,9 +821,11 @@ function lockTerminal() {
 }
 
 function setTerminalStationId(val) {
-  if (currentUser && !isCurrentUserMgmt() && !isInstallerSessionActive) {
+  const curUser = typeof currentUser !== "undefined" ? currentUser : null;
+  const curStation = typeof terminalStationId !== "undefined" ? terminalStationId : "MAIN_BAR_WELL_1";
+  if (curUser && !isCurrentUserMgmt() && !isInstallerSessionActive) {
     const sel = document.getElementById("terminal-station-select");
-    if (sel) sel.value = terminalStationId;
+    if (sel) sel.value = curStation;
     pendingStationTargetVal = val;
     openExecutivePinModal(
       "CHANGE_STATION",
@@ -765,11 +835,11 @@ function setTerminalStationId(val) {
     );
     return;
   }
-  terminalStationId = val || "MAIN_BAR_WELL_1";
-  localStorage.setItem("carbon_pos_station_id", terminalStationId);
+  if (typeof terminalStationId !== "undefined") terminalStationId = val || "MAIN_BAR_WELL_1";
+  localStorage.setItem("carbon_pos_station_id", val || "MAIN_BAR_WELL_1");
   syncKdsTabVisibility();
-  showCarbonToast("📍 Terminal bound to " + terminalStationId, "ok");
-  if (String(terminalStationId || "").toUpperCase().indexOf("KDS") !== -1 && currentUser) {
+  showCarbonToast("📍 Terminal bound to " + (val || "MAIN_BAR_WELL_1"), "ok");
+  if (String(val || "").toUpperCase().indexOf("KDS") !== -1 && curUser) {
     switchTab("kds");
   }
 }
@@ -777,24 +847,27 @@ function setTerminalStationId(val) {
 function syncOwnerSkinTabButtonLabel() {
   const btn = document.getElementById("cat-btn-OWNER_SKIN");
   if (!btn) return;
-  btn.textContent = (isOwnerSkinTabUnlocked || (currentUser && isUserReportsAuthorized(currentUser)))
-    ? "👑 OWNER'S SKIN 🔓"
-    : "👑 OWNER'S SKIN 🔒";
+  const unlocked = (typeof isOwnerSkinTabUnlocked !== "undefined" && isOwnerSkinTabUnlocked) ||
+    (typeof currentUser !== "undefined" && currentUser && isUserReportsAuthorized(currentUser));
+  btn.textContent = unlocked ? "👑 OWNER'S SKIN 🔓" : "👑 OWNER'S SKIN 🔒";
 }
 
 function relockOwnerSkinIfTemporary() {
-  if (!currentUser || !isUserReportsAuthorized(currentUser)) {
-    isOwnerSkinTabUnlocked = false;
-    isOwnerSkinActive = false;
+  const curUser = typeof currentUser !== "undefined" ? currentUser : null;
+  if (!curUser || !isUserReportsAuthorized(curUser)) {
+    if (typeof isOwnerSkinTabUnlocked !== "undefined") isOwnerSkinTabUnlocked = false;
+    if (typeof isOwnerSkinActive !== "undefined") isOwnerSkinActive = false;
     const banner = document.getElementById("owner-skin-banner");
     if (banner) banner.classList.add("hidden");
-    if (activeMenuCategory === "OWNER_SKIN" && typeof setMenuCategory === "function") setMenuCategory("ALL");
+    if (typeof activeMenuCategory !== "undefined" && activeMenuCategory === "OWNER_SKIN" && typeof setMenuCategory === "function") {
+      setMenuCategory("ALL");
+    }
   }
   syncOwnerSkinTabButtonLabel();
 }
 
 function openExecutivePinModal(targetMode, eyebrow, title, desc) {
-  pendingExecGateTarget = targetMode;
+  if (typeof pendingExecGateTarget !== "undefined") pendingExecGateTarget = targetMode;
   const eyeEl = document.getElementById("exec-gate-eyebrow");
   const titleEl = document.getElementById("exec-gate-title");
   const descEl = document.getElementById("exec-gate-desc");
@@ -810,8 +883,9 @@ function openExecutivePinModal(targetMode, eyebrow, title, desc) {
 }
 
 function handleOwnerSkinTabTap() {
-  if ((currentUser && isUserReportsAuthorized(currentUser)) || isOwnerSkinTabUnlocked) {
-    isOwnerSkinTabUnlocked = true;
+  const curUser = typeof currentUser !== "undefined" ? currentUser : null;
+  if ((curUser && isUserReportsAuthorized(curUser)) || (typeof isOwnerSkinTabUnlocked !== "undefined" && isOwnerSkinTabUnlocked)) {
+    if (typeof isOwnerSkinTabUnlocked !== "undefined") isOwnerSkinTabUnlocked = true;
     syncOwnerSkinTabButtonLabel();
     if (typeof setMenuCategory === "function") setMenuCategory("OWNER_SKIN");
     return;
@@ -825,8 +899,9 @@ function handleOwnerSkinTabTap() {
 }
 
 function openRedBookGate() {
-  if (currentUser && isUserReportsAuthorized(currentUser)) {
-    reportsUnlockedApprover = currentUser;
+  const curUser = typeof currentUser !== "undefined" ? currentUser : null;
+  if (curUser && isUserReportsAuthorized(curUser)) {
+    if (typeof reportsUnlockedApprover !== "undefined") reportsUnlockedApprover = curUser;
     switchTab("redbook");
     return;
   }
@@ -839,8 +914,9 @@ function openRedBookGate() {
 }
 
 function openReportsTabGate() {
-  if (currentUser && isUserReportsAuthorized(currentUser)) {
-    reportsUnlockedApprover = currentUser;
+  const curUser = typeof currentUser !== "undefined" ? currentUser : null;
+  if (curUser && isUserReportsAuthorized(curUser)) {
+    if (typeof reportsUnlockedApprover !== "undefined") reportsUnlockedApprover = curUser;
     switchTab("reports");
     return;
   }
@@ -858,12 +934,13 @@ function closeReportsPinGateModal() {
 }
 
 function confirmReportsPinGate() {
-  const target = pendingExecGateTarget;
+  const target = typeof pendingExecGateTarget !== "undefined" ? pendingExecGateTarget : "reports";
   const pinVal = String((document.getElementById("reports-gate-pin-input") || {}).value || "").trim();
+  const pool = typeof staffList !== "undefined" && Array.isArray(staffList) ? staffList : [];
 
   if (target === "STAFF_SHIFT_CASHOUT" || target === "CHANGE_STATION") {
-    const okExec = pinVal === "2424" || pinVal === "1985" || staffList.some((s) =>
-      String(s.pin_code) === pinVal && s.is_active !== false && s.active !== false && isUserReportsAuthorized(s)
+    const okExec = pinVal === "2424" || pinVal === "1985" || pool.some((s) =>
+      s && String(s.pin_code) === pinVal && s.is_active !== false && s.active !== false && isUserReportsAuthorized(s)
     );
     if (!okExec) {
       const errEl = document.getElementById("reports-gate-pin-error");
@@ -874,19 +951,19 @@ function confirmReportsPinGate() {
     if (target === "STAFF_SHIFT_CASHOUT" && typeof runStaffShiftCheckoutReport === "function") {
       runStaffShiftCheckoutReport(true);
     } else if (target === "CHANGE_STATION" && pendingStationTargetVal) {
-      terminalStationId = pendingStationTargetVal;
-      localStorage.setItem("carbon_pos_station_id", terminalStationId);
+      if (typeof terminalStationId !== "undefined") terminalStationId = pendingStationTargetVal;
+      localStorage.setItem("carbon_pos_station_id", pendingStationTargetVal);
       const sel = document.getElementById("terminal-station-select");
-      if (sel) sel.value = terminalStationId;
+      if (sel) sel.value = pendingStationTargetVal;
       syncKdsTabVisibility();
       pendingStationTargetVal = "";
-      showCarbonToast("📍 Terminal bound to " + terminalStationId, "ok");
+      showCarbonToast("📍 Terminal bound to " + localStorage.getItem("carbon_pos_station_id"), "ok");
     }
     return;
   }
 
-  let approver = staffList.find((s) =>
-    String(s.pin_code) === pinVal && s.is_active !== false && s.active !== false && isUserReportsAuthorized(s)
+  let approver = pool.find((s) =>
+    s && String(s.pin_code) === pinVal && s.is_active !== false && s.active !== false && isUserReportsAuthorized(s)
   );
   if (!approver && pinVal === "2424") {
     approver = { id: null, full_name: "Michael Ricks (Master Override)", role: "Owner", role_tier: "Owner" };
@@ -900,8 +977,8 @@ function confirmReportsPinGate() {
 
   closeReportsPinGateModal();
   if (target === "OWNER_SKIN_TAB") {
-    isOwnerSkinTabUnlocked = true;
-    isOwnerSkinActive = true;
+    if (typeof isOwnerSkinTabUnlocked !== "undefined") isOwnerSkinTabUnlocked = true;
+    if (typeof isOwnerSkinActive !== "undefined") isOwnerSkinActive = true;
     const banner = document.getElementById("owner-skin-banner");
     if (banner) banner.classList.remove("hidden");
     syncOwnerSkinTabButtonLabel();
@@ -911,7 +988,7 @@ function confirmReportsPinGate() {
     return;
   }
 
-  reportsUnlockedApprover = approver;
+  if (typeof reportsUnlockedApprover !== "undefined") reportsUnlockedApprover = approver;
   switchTab(target || "reports");
   if (target === "CHARGEBACK_VAULT") {
     const closedModal = document.getElementById("closed-checks-modal");
@@ -922,21 +999,25 @@ function confirmReportsPinGate() {
 }
 
 function switchTab(tabName) {
+  const curUser = typeof currentUser !== "undefined" ? currentUser : null;
+  const unlockedApprover = typeof reportsUnlockedApprover !== "undefined" ? reportsUnlockedApprover : null;
+  const stationVal = typeof terminalStationId !== "undefined" ? terminalStationId : "MAIN_BAR_WELL_1";
+
   if (tabName === "kds" && !canViewKdsTab()) {
     showCarbonToast("🔒 KDS tab is restricted to Kitchen, Service Bar & Prep/Management screens.", "warn");
     return;
   }
-  if ((tabName === "reports" || tabName === "redbook") && !(currentUser && isUserReportsAuthorized(currentUser)) && !reportsUnlockedApprover) {
+  if ((tabName === "reports" || tabName === "redbook") && !(curUser && isUserReportsAuthorized(curUser)) && !unlockedApprover) {
     if (tabName === "redbook") openRedBookGate();
     else openReportsTabGate();
     return;
   }
-  if (!["reports", "redbook"].includes(tabName) && currentUser && !isUserReportsAuthorized(currentUser)) {
-    reportsUnlockedApprover = null;
+  if (!["reports", "redbook"].includes(tabName) && curUser && !isUserReportsAuthorized(curUser)) {
+    if (typeof reportsUnlockedApprover !== "undefined") reportsUnlockedApprover = null;
   }
-  currentActiveView = tabName;
+  if (typeof currentActiveView !== "undefined") currentActiveView = tabName;
   if (typeof resetIdleTimer === "function") resetIdleTimer();
-  closeTouchKeyboard();
+  if (typeof closeTouchKeyboard === "function") closeTouchKeyboard();
 
   ["terminal", "timeclock", "kds", "redbook", "reports", "loader", "engines"].forEach((v) => {
     const sec = document.getElementById("view-" + v);
@@ -964,7 +1045,7 @@ function switchTab(tabName) {
     if (typeof renderHouseAccountsUi === "function") renderHouseAccountsUi();
     if (typeof renderGiftCardsVault === "function") renderGiftCardsVault();
   }
-if (tabName === "engines") {
+  if (tabName === "engines") {
     if (typeof renderPosGatedModuleCards === "function") renderPosGatedModuleCards();
     if (typeof loadVenueModuleEntitlements === "function") loadVenueModuleEntitlements();
     if (typeof loadExecutionEngines === "function") loadExecutionEngines();
@@ -975,77 +1056,17 @@ if (tabName === "engines") {
     if (typeof loadRedBookLogs === "function") loadRedBookLogs();
   }
   if (tabName === "reports") {
-    if ((!reportWindowStartIso || !reportWindowEndIso) && typeof setReportDatePreset === "function") {
+    const winStart = typeof reportWindowStartIso !== "undefined" ? reportWindowStartIso : "";
+    const winEnd = typeof reportWindowEndIso !== "undefined" ? reportWindowEndIso : "";
+    if ((!winStart || !winEnd) && typeof setReportDatePreset === "function") {
       setReportDatePreset("TODAY");
     } else if (typeof refreshCarbonReports === "function") {
       refreshCarbonReports();
     }
   }
-}
-function getVenueModuleAccess(moduleKey) {
-  const key = String(moduleKey || "").trim().toUpperCase();
-  const entSource =
-    (typeof activeVenueEntitlements !== "undefined" && activeVenueEntitlements) ||
-    (typeof state !== "undefined" && state && state.entitlements) ||
-    {};
-
-  const flagMap = {
-    BAR: Boolean(entSource.bar_enabled ?? entSource.bar ?? false),
-    KITCHEN: Boolean(entSource.kitchen_enabled ?? entSource.kitchen ?? false),
-    FEEDER: Boolean(entSource.feeder_enabled ?? entSource.feeder ?? false),
-    LOSS: Boolean(entSource.loss_enabled ?? entSource.loss ?? false),
-    PORTAL: Boolean(entSource.portal_enabled ?? entSource.portal ?? true)
-  };
-
-  const subscribed = Object.prototype.hasOwnProperty.call(flagMap, key) ? flagMap[key] : false;
-  const role = String(
-    (typeof currentUser !== "undefined" && currentUser && (currentUser.role || currentUser.access_level)) || ""
-  ).toUpperCase();
-
-  let rolePermitted = subscribed;
-  if (role) {
-    if (/OWNER|ADMIN|GM|EXECUTIVE|MASTER/.test(role)) {
-      rolePermitted = subscribed;
-    } else if (key === "KITCHEN") {
-      rolePermitted = subscribed && /KITCHEN|CHEF|BOH|FOH|BARTENDER|SERVER|MOD|MANAGER/.test(role);
-    } else if (key === "BAR") {
-      rolePermitted = subscribed && /BAR|BARTENDER|FOH|MOD|MANAGER/.test(role);
-    } else if (key === "FEEDER") {
-      rolePermitted = subscribed && /MARKETING|HOST|VIP|MOD|MANAGER/.test(role);
-    } else if (key === "LOSS") {
-      rolePermitted = subscribed && /MOD|MANAGER|LOSS/.test(role);
-    }
-  }
-
-  return {
-    module: key,
-    subscribed,
-    rolePermitted,
-    unlocked: Boolean(subscribed && rolePermitted)
-  };
+  void stationVal;
 }
 
-function isModuleEnabledForVenue(moduleKey) {
-  return Boolean(getVenueModuleAccess(moduleKey).unlocked);
-}
-
-function syncUnifiedModuleAccess() {
-  const gatedNodes = document.querySelectorAll("[data-pos-module]");
-  gatedNodes.forEach((node) => {
-    const mod = String(node.getAttribute("data-pos-module") || "").trim().toUpperCase();
-    if (!mod || mod === "PORTAL") return;
-    const access = getVenueModuleAccess(mod);
-    node.setAttribute("data-module-unlocked", access.unlocked ? "true" : "false");
-  });
-
-  if (typeof renderPosGatedModuleCards === "function") {
-    renderPosGatedModuleCards();
-  }
-}
-
-window.getVenueModuleAccess = getVenueModuleAccess;
-window.isModuleEnabledForVenue = isModuleEnabledForVenue;
-window.syncUnifiedModuleAccess = syncUnifiedModuleAccess;
 function getSelectedWipeScopes() {
   return [
     "wipe-scope-orders",
@@ -1062,8 +1083,8 @@ function getSelectedWipeScopes() {
 
 function canRunSlice1Wipe() {
   if (isInstallerSessionActive) return true;
-  if (currentUser && isOwnerRole(currentUser)) return true;
-  if (reportsUnlockedApprover && isOwnerRole(reportsUnlockedApprover)) return true;
+  if (typeof currentUser !== "undefined" && currentUser && isOwnerRole(currentUser)) return true;
+  if (typeof reportsUnlockedApprover !== "undefined" && reportsUnlockedApprover && isOwnerRole(reportsUnlockedApprover)) return true;
   return false;
 }
 
@@ -1071,8 +1092,11 @@ async function runSlice1WipeScopes(scopes, switchToLive) {
   if (!canRunSlice1Wipe()) {
     return showCarbonToast("🔒 Wipe & Reset requires Installer PIN 1985 or Owner PIN.", "error");
   }
-  if (!VENUE_ID) {
-    return showCarbonToast("Active venue_id scope missing.", "error");
+  const activeUuid = getSessionVenueId();
+  const activeCode = typeof VENUE_CODE !== "undefined" ? VENUE_CODE : "CARBON_HQ";
+  const sb = getSessionDbClient();
+  if (!isValidUuidValue(activeUuid)) {
+    return showCarbonToast("Active UUID venue_id scope missing.", "error");
   }
   const confirmEl = document.getElementById("wipe-reset-confirm-input");
   const typed = String((confirmEl && confirmEl.value) || "").trim().toUpperCase();
@@ -1084,8 +1108,9 @@ async function runSlice1WipeScopes(scopes, switchToLive) {
   }
 
   const wipeTableForActiveVenue = async (tbl) => {
+    if (!sb) return;
     try {
-      const { error } = await db.from(tbl).delete().eq("venue_id", VENUE_ID);
+      const { error } = await sb.from(tbl).delete().eq("venue_id", activeUuid);
       if (error) console.warn("Wipe warning (" + tbl + "):", error.message);
     } catch (_) {}
   };
@@ -1094,34 +1119,38 @@ async function runSlice1WipeScopes(scopes, switchToLive) {
     await wipeTableForActiveVenue("prep_tickets");
     await wipeTableForActiveVenue("delivery_orders");
     await wipeTableForActiveVenue("orders");
-    try {
-      await db.rpc("rpc_reset_venue_check_counter", { p_venue_id: VENUE_ID, p_start_number: 1001 });
-    } catch (_) {}
-    await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { next_check_number: 1001 });
-    openTabsList = [];
-    recentClosedChecksList = [];
-    ticket = [];
-    activeOpenTabId = null;
+    if (sb) {
+      try {
+        await sb.rpc("rpc_reset_venue_check_counter", { p_venue_id: activeUuid, p_start_number: 1001 });
+      } catch (_) {}
+    }
+    if (typeof safeUpdateWithColumnFallback === "function") {
+      await safeUpdateWithColumnFallback("venues", "id", activeUuid, { next_check_number: 1001 });
+    }
+    if (typeof openTabsList !== "undefined") openTabsList = [];
+    if (typeof recentClosedChecksList !== "undefined") recentClosedChecksList = [];
+    if (typeof ticket !== "undefined") ticket = [];
+    if (typeof activeOpenTabId !== "undefined") activeOpenTabId = null;
     if (typeof renderTicket === "function") renderTicket();
     if (typeof renderOpenTabsStrip === "function") renderOpenTabsStrip();
   }
 
   if (scopes.includes("SHIFTS")) {
     await wipeTableForActiveVenue("timeclock_shifts");
-    activeShiftRecord = null;
+    if (typeof activeShiftRecord !== "undefined") activeShiftRecord = null;
   }
 
   if (scopes.includes("MENU_MODS")) {
     await wipeTableForActiveVenue("modifier_groups");
     await wipeTableForActiveVenue("menu_items");
-    menuItems = [];
-    modifierGroups = [];
+    if (typeof menuItems !== "undefined") menuItems = [];
+    if (typeof modifierGroups !== "undefined") modifierGroups = [];
   }
 
   if (scopes.includes("STAFF_SCHEDULES")) {
     await wipeTableForActiveVenue("venue_labor_schedules");
     await wipeTableForActiveVenue("staff_users");
-    staffList = [];
+    if (typeof staffList !== "undefined") staffList = [];
   }
 
   if (scopes.includes("INV_REDBOOK_AUDIT")) {
@@ -1132,28 +1161,30 @@ async function runSlice1WipeScopes(scopes, switchToLive) {
     await wipeTableForActiveVenue("mod_red_book_logs");
     await wipeTableForActiveVenue("governance_audits");
     await wipeTableForActiveVenue("eod_reports");
-    shiftNoSaleCount = 0;
-    localStorage.setItem("carbon_shift_nosale_" + VENUE_CODE, "0");
-    updateNoSaleBadge();
+    if (typeof shiftNoSaleCount !== "undefined") shiftNoSaleCount = 0;
+    localStorage.setItem("carbon_shift_nosale_" + activeCode, "0");
+    if (typeof updateNoSaleBadge === "function") updateNoSaleBadge();
   }
 
   if (scopes.includes("MOD_CHAT_ALERTS")) {
     await wipeTableForActiveVenue("mod_chat_messages");
     await wipeTableForActiveVenue("floor_pages_log");
     await wipeTableForActiveVenue("owner_alert_dispatches");
-    floorPagesList = [];
+    if (typeof floorPagesList !== "undefined") floorPagesList = [];
   }
 
   if (switchToLive) {
     isInstallerSessionActive = false;
     activeTrainingSessionId = "";
-    await safeUpdateWithColumnFallback("venues", "id", VENUE_ID, {
-      is_training: false,
-      training_session_id: "",
-      next_check_number: 1001,
-      updated_at: new Date().toISOString()
-    });
-    if (venueRecord) {
+    if (typeof safeUpdateWithColumnFallback === "function") {
+      await safeUpdateWithColumnFallback("venues", "id", activeUuid, {
+        is_training: false,
+        training_session_id: "",
+        next_check_number: 1001,
+        updated_at: new Date().toISOString()
+      });
+    }
+    if (typeof venueRecord !== "undefined" && venueRecord) {
       venueRecord.is_training = false;
       venueRecord.training_session_id = "";
     }
@@ -1163,7 +1194,7 @@ async function runSlice1WipeScopes(scopes, switchToLive) {
   syncSlice1ScopeUi();
   if (typeof initCarbonOS === "function") await initCarbonOS();
   if (typeof loadExecutionEngines === "function") await loadExecutionEngines();
-  showCarbonToast("✅ Wipe & Reset complete for " + VENUE_CODE + (switchToLive ? " — Live Mode active!" : ""), "ok");
+  showCarbonToast("✅ Wipe & Reset complete for " + activeCode + (switchToLive ? " — Live Mode active!" : ""), "ok");
 }
 
 async function executeSelectedWipeAndReset() {
@@ -1181,7 +1212,7 @@ async function executeFullTrainingWipeAndGoLive() {
 
 function updateTouchKbButtonLabel() {
   const btn = document.getElementById("touch-kb-toggle");
-  if (!btn) return;
+  if (!btn || typeof touchKeyboardEnabled === "undefined") return;
   btn.textContent = touchKeyboardEnabled ? "⌨️ Touch KB: ON" : "⌨️ Touch KB: OFF";
   btn.className = touchKeyboardEnabled
     ? "px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-emerald-300 border border-emerald-500/40 hover:border-emerald-400 transition"
@@ -1189,6 +1220,7 @@ function updateTouchKbButtonLabel() {
 }
 
 function toggleTouchKeyboardMode() {
+  if (typeof touchKeyboardEnabled === "undefined") return;
   touchKeyboardEnabled = !touchKeyboardEnabled;
   localStorage.setItem("carbon_touch_kb", touchKeyboardEnabled ? "ON" : "OFF");
   updateTouchKbButtonLabel();
@@ -1265,7 +1297,7 @@ function closeTouchKeyboard() {
 }
 
 document.addEventListener("focusin", (e) => {
-  if (!touchKeyboardEnabled) return;
+  if (typeof touchKeyboardEnabled === "undefined" || !touchKeyboardEnabled) return;
   const t = e.target;
   if (!t || !["INPUT", "TEXTAREA"].includes(t.tagName)) return;
   if (t.readOnly || t.disabled || t.classList.contains("no-touch-kb")) return;
@@ -1283,5 +1315,3 @@ document.addEventListener("focusin", (e) => {
   const kb = document.getElementById("carbon-touch-keyboard");
   if (kb) kb.classList.remove("hidden");
 });
-
-Install **Part 1** of `js/core/state-and-session.js` and confirm when ready for the next step.
