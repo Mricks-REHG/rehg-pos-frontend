@@ -1739,7 +1739,10 @@
       }
       renderAllTabs();
     }
-
+window.renderFeederModulePanel = renderAllTabs;
+window.refreshFeederEngineView = renderAllTabs;
+window.loadFeederReservations = function () { return refreshAllTelemetry(false); };
+    
     function switchActiveVenue(rawVenue) {
       const sanitized = sanitizeVenueId(rawVenue);
       state.venueId = sanitized;
@@ -3622,6 +3625,7 @@
 <!-- ========================================================================= -->
 <script>
 (function () {
+  if (window.CarbonTrojanEnergizer && window.CarbonTrojanEnergizer._unifiedBus) return;
   if (window.CarbonTrojanEnergizer) return;
 
   const OUTBOX_KEY = 'carbon_silent_outbox_v1';
