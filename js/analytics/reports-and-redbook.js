@@ -3116,5 +3116,107 @@ function computeDynamicCategoryRollup(closedOrders, customCats) {
 
   return Object.values(map);
 }
+function buildCarbonZReportEmailPayload(opts) {
+  const input = opts && typeof opts === "object" ? opts : {};
+  const cfg = typeof getCarbonReportEmailConfig === "function" ? getCarbonReportEmailConfig() : {};
+  const snap = input.snapshot || input.z_report || latestReportSnapshot || {};
+  const recipients =
+    Array.isArray(input.recipients) && input.recipients.length
+      ? input.recipients.map((e) => String(e).trim()).filter(Boolean)
+      : Array.isArray(cfg.recipients)
+      ? cfg.recipients.slice()
+      : [];
+
+  const canonicalSender = "reports@rehgcarbon.com";
+  const resolvedVenueId =
+    input.venue_id ||
+    snap.venue_id ||
+    (typeof VENUE_ID !== "undefined" && VENUE_ID ? VENUE_ID : null);
+  const resolvedVenueCode =
+    input.venue_code ||
+    snap.venue_code ||
+    (typeof VENUE_CODE !== "undefined" && VENUE_CODE ? VENUE_CODE : null);
+  const venueLabel =
+    snap.venue_name ||
+    (typeof venueRecord !== "undefined" && venueRecord && venueRecord.name) ||
+    resolvedVenueCode ||
+    "REHG Carbon Venue";
+  const businessDate =
+    snap.business_date ||
+    input.business_date ||
+    (typeof toLocalIsoDateStr === "function" ? toLocalIsoDateStr(new Date()) : "");
+
+  const grossSales = Number(snap.gross_sales || 0);
+  const netSales = Number(snap.net_sales || 0);
+  const taxCollected = Number(snap.tax_collected || 0);
+  const ccTips = Number(snap.cc_tips_total ?? snap.credit_card_tips_entered ?? 0);
+  const autoGrat = Number(snap.auto_grat_total ?? snap.gratuity ?? 0);
+  const expectedCash = Number(snap.expected_cash_due ?? snap.cash_due_to_house ?? 0);
+
+  const subject = String(
+    input.subject ||
+      "[REHG CARBON Z-REPORT] " +
+        venueLabel +
+        (businessDate ? " • " + businessDate : "") +
+        " • Venue ID: " +
+        String(resolvedVenueId || "UNSCOPED")
+  ).trim();
+
+  const textBody = String(
+    input.textBody ||
+      input.summary_text ||
+      [
+        "REHG CARBON Z-REPORT",
+        "Venue: " + venueLabel + (resolvedVenueCode ? " (" + resolvedVenueCode + ")" : ""),
+        "Venue ID: " + String(resolvedVenueId || "UNSCOPED"),
+        "Business Date: " + businessDate,
+        "Gross Sales: " + fmt(grossSales),
+        "Net Sales: " + fmt(netSales),
+        "Tax Collected: " + fmt(taxCollected),
+        "Auto-Gratuity: " + fmt(autoGrat),
+        "CC Tips: " + fmt(ccTips),
+        "Expected Cash Due: " + fmt(expectedCash)
+      ].join("\n")
+  ).trim();
+
+  const htmlBody = String(
+    input.htmlBody ||
+      "<div><h3>REHG CARBON Z-REPORT</h3><p><strong>Venue:</strong> " +
+        escHtml(venueLabel) +
+        " | <strong>venue_id:</strong> " +
+        escHtml(String(resolvedVenueId || "")) +
+        "</p><p><strong>Business Date:</strong> " +
+        escHtml(businessDate) +
+        "</p><p>Gross Sales: " +
+        fmt(grossSales) +
+        " | Net Sales: " +
+        fmt(netSales) +
+        " | Expected Cash Due: " +
+        fmt(expectedCash) +
+        "</p></div>"
+  ).trim();
+
+  return {
+    from: canonicalSender,
+    replyTo: canonicalSender,
+    sender: canonicalSender,
+    venue_id: resolvedVenueId,
+    venue_code: resolvedVenueCode,
+    business_date: businessDate,
+    generated_at: new Date().toISOString(),
+    recipients,
+    subject,
+    textBody,
+    htmlBody,
+    text: textBody,
+    html: htmlBody,
+    z_report: snap,
+    summary: Object.assign({}, snap, input.summary || {}, {
+      venue_id: resolvedVenueId,
+      venue_code: resolvedVenueCode,
+      sender_email: canonicalSender
+    })
+  };
+}
 
 window.buildCarbonZReportEmailPayload = buildCarbonZReportEmailPayload;
