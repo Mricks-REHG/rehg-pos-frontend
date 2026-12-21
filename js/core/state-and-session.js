@@ -346,13 +346,7 @@ async function fetchActiveShiftForUser(user) {
 
   return null;
 }
-```[cite: 26]
 
----
-
-### Part 2 of 2 (`js/core/state-and-session.js`)
-
-```javascript
 async function checkStaffOpenChecksBlocker(user, actionLabel) {
   if (!user || typeof fetchScopedOrFallback !== "function") return false;
   const roleU = getNormalizedRole(user).toUpperCase();
