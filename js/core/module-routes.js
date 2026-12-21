@@ -1,10 +1,12 @@
 (function () {
+  const ALL_FOUR_SUITES_STRIPE_URL = "https://buy.stripe.com/fZuaEPgTL2iA7Wd7n55Ne10";
+  const SINGLE_LICENSE_STRIPE_URL = "https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11";
   const MODULE_STRIPE_LINKS = {
-    BAR: "https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06",
-    KITCHEN: "https://buy.stripe.com/6oU3cn9rj9L2foFfTB5Ne05",
-    FEEDER: "https://buy.stripe.com/3cI6oz0UN1ewekB9vd5Ne07",
-    LOSS: "https://buy.stripe.com/6oU8wH46Z6yQ2BT6j15Ne08",
-    PORTAL: "https://buy.stripe.com/7sY3cneLDe1i6S94aT5Ne0n"
+    BAR: SINGLE_LICENSE_STRIPE_URL,
+    KITCHEN: SINGLE_LICENSE_STRIPE_URL,
+    FEEDER: SINGLE_LICENSE_STRIPE_URL,
+    LOSS: SINGLE_LICENSE_STRIPE_URL,
+    BUNDLE_ALL_4: ALL_FOUR_SUITES_STRIPE_URL
   };
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -13,33 +15,37 @@
       key: "BAR",
       title: "CARBON | BAR — Beverage & Pour Engine",
       shortName: "CARBON | BAR",
-      routePath: "/bar",
+      routePath: "./index (49).html",
       iconFile: "./carbon-bar-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.BAR
+      stripeUrl: MODULE_STRIPE_LINKS.BAR,
+      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
     },
     KITCHEN: {
       key: "KITCHEN",
       title: "CARBON | KITCHEN — Culinary & Prep Engine",
       shortName: "CARBON | KITCHEN",
-      routePath: "/kitchen",
+      routePath: "./index (53).html",
       iconFile: "./carbon-kitchen-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.KITCHEN
+      stripeUrl: MODULE_STRIPE_LINKS.KITCHEN,
+      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
     },
     FEEDER: {
       key: "FEEDER",
       title: "CARBON | FEEDER — VIP, Reservations & Marketing ROI Suite",
       shortName: "CARBON | FEEDER",
-      routePath: "/feeder",
+      routePath: "./index (51).html",
       iconFile: "./carbon-feeder-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.FEEDER
+      stripeUrl: MODULE_STRIPE_LINKS.FEEDER,
+      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
     },
     LOSS: {
       key: "LOSS",
       title: "CARBON | LOSS — Loss Prevention Engine",
       shortName: "CARBON | LOSS",
-      routePath: "/loss",
+      routePath: "./index (52).html",
       iconFile: "./carbon-loss-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.LOSS
+      stripeUrl: MODULE_STRIPE_LINKS.LOSS,
+      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
     }
   };
 
@@ -47,16 +53,16 @@
     return typeof isInstallerSessionActive !== "undefined" && Boolean(isInstallerSessionActive);
   }
 
- function safeEscape(val) {
+  function safeEscape(val) {
     const str = String(val == null ? "" : val);
     return typeof escHtml === "function"
       ? escHtml(str)
       : str
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#39;");
+          .replace(/&/g, "&")
+          .replace(/</g, "<")
+          .replace(/>/g, ">")
+          .replace(/"/g, """)
+          .replace(/'/g, "'");
   }
 
   function resolveActiveVenueUuid() {
@@ -103,8 +109,7 @@
 
   function buildModuleAppUrl(moduleKey) {
     const cfg = getModuleRouteConfig(moduleKey);
-    if (!cfg) return window.location.pathname || "/";
-    const base = window.location.origin || "";
+    if (!cfg) return "./index.html";
     const params = new URLSearchParams();
     const venueCode = resolveActiveVenueCode();
     if (venueCode) params.set("venue", venueCode);
@@ -114,18 +119,19 @@
       params.set("v", venueUuid);
     }
     const qs = params.toString();
-    return `${base}${cfg.routePath}${qs ? "?" + qs : ""}`;
+    return `${cfg.routePath}${qs ? "?" + qs : ""}`;
   }
 
-  function buildUpgradeCheckoutUrl(moduleKey) {
+  function buildUpgradeCheckoutUrl(moduleKey, bundleAll) {
     const cleanKey = String(moduleKey || "MODULE").trim().toUpperCase();
     const cfg = getModuleRouteConfig(cleanKey);
-    const stripeMap = typeof EXTENSION_STRIPE_LINKS !== "undefined" ? EXTENSION_STRIPE_LINKS : {};
-    const baseUrl = (cfg && cfg.stripeUrl) || stripeMap[cleanKey] || MODULE_STRIPE_LINKS.PORTAL;
+    const baseUrl = bundleAll
+      ? ALL_FOUR_SUITES_STRIPE_URL
+      : (cfg && cfg.stripeUrl) || SINGLE_LICENSE_STRIPE_URL;
     const venueUuid = resolveActiveVenueUuid();
     const venueCode = resolveActiveVenueCode();
     const scopeId = venueUuid || venueCode;
-    const refTag = scopeId ? `${scopeId}__${cleanKey}` : cleanKey;
+    const refTag = scopeId ? `${scopeId}__${bundleAll ? "ALL_4_SUITES" : cleanKey}` : cleanKey;
     const sep = baseUrl.includes("?") ? "&" : "?";
     return `${baseUrl}${sep}client_reference_id=${encodeURIComponent(refTag)}`;
   }
@@ -185,11 +191,13 @@
     }
     const cfg = getModuleRouteConfig(cleanKey);
     const label = cfg ? cfg.shortName : cleanKey;
-    const checkoutUrl = buildUpgradeCheckoutUrl(cleanKey);
-    const safeUrl = safeEscape(checkoutUrl);
+    const singleUrl = buildUpgradeCheckoutUrl(cleanKey, false);
+    const bundleUrl = buildUpgradeCheckoutUrl(cleanKey, true);
+    const safeSingleUrl = safeEscape(singleUrl);
+    const safeBundleUrl = safeEscape(bundleUrl);
     const safeLabel = safeEscape(label);
 
-    const msg = `ACCESS DENIED — ${label} requires Stripe payment activation (${checkoutUrl}).`;
+    const msg = `ACCESS DENIED — ${label} requires Stripe payment activation ($497 Single / $1,595 All 4 Suites).`;
     if (typeof showCarbonToast === "function") {
       showCarbonToast(msg, "warn");
     }
@@ -208,14 +216,15 @@
         '<div class="space-y-1">' +
           '<div class="font-black uppercase text-amber-300">🔒 ACCESS DENIED — ' +
             safeLabel +
-            "</div>" +
+          "</div>" +
           '<div class="text-slate-300">Activate ' +
             safeLabel +
-            " via Stripe payment to enable module access and POS sync.</div>" +
+            " via Stripe payment ($497 Single License or $1,595 All 4 Suites) to enable module access and POS sync.</div>" +
         "</div>" +
-        '<a href="' +
-          safeUrl +
-          '" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black uppercase">↗ Activate via Stripe</a>';
+        '<div class="flex flex-wrap gap-2">' +
+          '<a href="' + safeSingleUrl + '" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black uppercase">↗ Single ($497)</a>' +
+          '<a href="' + safeBundleUrl + '" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black uppercase">↗ All 4 Suites ($1,595)</a>' +
+        "</div>";
     }
 
     if (typeof openExecutivePinModal === "function") {
@@ -223,7 +232,7 @@
         "UPGRADE_" + cleanKey,
         "Module Entitlement & Role Gate",
         `🔒 ACCESS DENIED • ${safeLabel}`,
-        `ACCESS DENIED — This venue does not have active Stripe entitlement for <strong>${safeLabel}</strong>. Activate via <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="underline text-amber-300">${safeUrl}</a> or enter Installer PIN 1985 / authorized executive PIN.`
+        `ACCESS DENIED — Activate <strong>${safeLabel}</strong> via <a href="${safeSingleUrl}" target="_blank" rel="noopener noreferrer" class="underline text-amber-300">Single License ($497)</a> or <a href="${safeBundleUrl}" target="_blank" rel="noopener noreferrer" class="underline text-emerald-300">All 4 Suites ($1,595)</a>, or enter Installer PIN 1985 / authorized executive PIN.`
       );
     }
   }
@@ -247,8 +256,8 @@
   function detectModuleFromCurrentRoute() {
     const path = String(window.location.pathname || "").toLowerCase();
     for (const key of Object.keys(MODULE_ROUTE_DEFS)) {
-      const route = MODULE_ROUTE_DEFS[key].routePath;
-      if (path.endsWith(route) || path.includes(route + "/")) {
+      const route = String(MODULE_ROUTE_DEFS[key].routePath || "").toLowerCase().replace(/^\.\//, "");
+      if (route && (path.endsWith("/" + route) || path.endsWith(route))) {
         applyModulePwaManifest(key);
         triggerModuleSync(key);
         return key;
@@ -286,7 +295,8 @@
 
         const safeName = safeEscape(cfg.shortName);
         const safeDetail = safeEscape(detailLine);
-        const stripeHref = safeEscape(buildUpgradeCheckoutUrl(k));
+        const singleHref = safeEscape(buildUpgradeCheckoutUrl(k, false));
+        const bundleHref = safeEscape(buildUpgradeCheckoutUrl(k, true));
         const borderClass = access.unlocked ? "border-emerald-500/30" : "border-rose-500/30";
 
         const actionHtml = access.unlocked
@@ -297,16 +307,22 @@
             safeName +
             "</button>" +
             '<a href="' +
-            stripeHref +
-            '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-bold uppercase text-[10px]">Stripe Plan Link</a>' +
+            singleHref +
+            '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-bold uppercase text-[10px]">Single License ($497)</a>' +
+            '<a href="' +
+            bundleHref +
+            '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold uppercase text-[10px]">All 4 Suites ($1,595)</a>' +
             "</div>"
           : '<div class="space-y-1.5">' +
             '<button type="button" onclick="window.CarbonModuleRoutes.promptUpgrade(\'' +
             k +
             '\')" class="w-full py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 font-black uppercase">ACCESS DENIED</button>' +
             '<a href="' +
-            stripeHref +
-            '" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Activate via Stripe</a>' +
+            singleHref +
+            '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-black uppercase">🔒 Single ($497)</a>' +
+            '<a href="' +
+            bundleHref +
+            '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-black uppercase">⚡ All 4 Suites ($1,595)</a>' +
             "</div>";
 
         return (
