@@ -532,5 +532,3 @@
     installRealtimeListeners();
   }
 })();
-
-Save this into `js/core/carbon-energizer.js` and let me know when you're ready for **Pass 2 (`js/core/module-routes.js`)**.
