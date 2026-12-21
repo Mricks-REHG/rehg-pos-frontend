@@ -494,9 +494,14 @@ async function commitBulkImport() {
         if (subRaw && typeof saveVenueSubgroup === "function") {
           await saveVenueSubgroup(dept, subRaw);
         }
-        const skuCode = typeof normalizeCarbonSku === "function"
-          ? normalizeCarbonSku(r.sku_code || r.sku, { venueCode: VENUE_CODE, department: dept, category: cat, name })
-          : String(r.sku_code || "").trim();
+       const skuCode = typeof normalizeCarbonSku === "function"
+  ? normalizeCarbonSku(r.sku_code || r.sku, {
+      venueCode: VENUE_CODE,
+      department: dept,
+      category: cat,
+      name
+    })
+  : String(r.sku_code || "").trim();
         const modGroupsArr = String(r.modifier_group || r.modifier_groups || "")
           .split(/[;|,]/)
           .map((x) => x.trim())
