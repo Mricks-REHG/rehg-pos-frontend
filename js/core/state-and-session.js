@@ -702,7 +702,7 @@ async function loginStaff(user, fastResume) {
   if (nameEl) nameEl.textContent = user.full_name;
   if (roleEl) roleEl.textContent = tier + (user.custom_title ? " • " + user.custom_title : "");
 
-  ["tab-terminal", "tab-kds", "tab-loader", "tab-engines", "mode-ownerskin"].forEach((id) => {
+
     const el = document.getElementById(id);
     if (el) el.classList.add("hidden");
   });
@@ -718,7 +718,6 @@ async function loginStaff(user, fastResume) {
   syncUnifiedModuleAccess();
 
   if (isCurrentUserMgmt()) {
-    ["tab-loader", "tab-engines"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.remove("hidden");
     });
@@ -777,7 +776,7 @@ function freezeScreenLock() {
     if (el) el.classList.add("hidden");
   });
 
-  ["terminal", "timeclock", "kds", "redbook", "reports", "loader", "engines"].forEach((v) => {
+  ["terminal", "timeclock", "kds", "redbook", "reports", "loader"].forEach((v) => {
     const sec = document.getElementById("view-" + v);
     if (sec) sec.classList.add("hidden");
   });
