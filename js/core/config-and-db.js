@@ -945,6 +945,7 @@ async function initCarbonOS() {
 
   try {
     await resolveVenueUuidSafe();
+    await hydrateVenueSubgroupsFromDb();
     const [venueRes, staffRows, menuRows, modRows, liqRows, foodRows, dryRows, entRes, modEntRes, alertRes, pagesRows, haRows, gcRows] = await Promise.all([
       UUID_REGEX.test(String(VENUE_ID || "")) ? db.from("venues").select("*").eq("id", VENUE_ID).maybeSingle() : Promise.resolve({ data: null }),
       fetchScopedOrFallback("staff_users", null, true, 300),
