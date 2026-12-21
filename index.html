@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>REHG Carbon™ | Carbon Terminal & Execution Engines</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    (function quietTailwindCdnWarning() {
+      if (typeof console === "undefined" || typeof console.warn !== "function") return;
+      const origWarn = console.warn.bind(console);
+      console.warn = function (...args) {
+        const first = args && args[0] != null ? String(args[0]) : "";
+        if (first.indexOf("cdn.tailwindcss.com should not be used in production") !== -1) return;
+        origWarn(...args);
+      };
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="css/carbon-terminal.css" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><circle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%2310b981%22/></svg>" />
