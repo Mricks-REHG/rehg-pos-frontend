@@ -5,7 +5,10 @@ const _params = new URLSearchParams(window.location.search);
 const _rawV = _params.get("v");
 const _safeV = _rawV && !/^\d+(\.\d+)*$/.test(_rawV.trim()) ? _rawV.trim() : null;
 const _rawUrlVenue = (_params.get("venue") || _params.get("venue_id") || _safeV || "").trim();
-const _rawStoredVenue = (localStorage.getItem("carbon_pos_venue_code") || localStorage.getItem("rehg_pos_venue_id") || "").trim();
+const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "").toUpperCase();
+if (VENUE_CODE) {
+  localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
+});
 
 const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "CARBON_HQ").toUpperCase();
 localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
