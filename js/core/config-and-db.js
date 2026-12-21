@@ -8,7 +8,7 @@ const _rawUrlVenue = (_params.get("venue") || _params.get("venue_id") || _safeV 
 const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "").toUpperCase();
 if (VENUE_CODE) {
   localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
-});
+} catch (_) {}
 
 const VENUE_CODE = (_rawUrlVenue || _rawStoredVenue || "CARBON_HQ").toUpperCase();
 localStorage.setItem("carbon_pos_venue_code", VENUE_CODE);
