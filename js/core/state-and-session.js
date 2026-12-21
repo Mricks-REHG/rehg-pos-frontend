@@ -7,11 +7,12 @@ const OWNER_ONLY_TIERS = ["OWNER"];
 const INSTALLER_TIERS = ["INSTALLER", "OWNER", "ADMIN"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXTENSION_STRIPE_LINKS = {
-  PORTAL: "https://buy.stripe.com/7sY3cneLDe1i6S94aT5Ne0n",
-  BAR: "https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06",
-  KITCHEN: "https://buy.stripe.com/6oU3cn9rj9L2foFfTB5Ne05",
-  LOSS: "https://buy.stripe.com/6oU8wH46Z6yQ2BT6j15Ne08",
-  FEEDER: "https://buy.stripe.com/3cI6oz0UN1ewekB9vd5Ne07"
+  SINGLE: "https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11",
+  ALL_FOUR: "https://buy.stripe.com/fZuaEPgTL2iA7Wd7n55Ne10",
+  BAR: "https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11",
+  KITCHEN: "https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11",
+  LOSS: "https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11",
+  FEEDER: "https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11"
 };
 
 let isInstallerSessionActive = false;
@@ -445,10 +446,9 @@ async function verifyPin(pin) {
     syncSlice1ScopeUi();
     syncUnifiedModuleAccess();
     await confirmEnterSalesRegister(false);
-    if (typeof mountInstallerStudioPanel === "function") await mountInstallerStudioPanel();
     syncSlice1ScopeUi();
     syncUnifiedModuleAccess();
-    switchTab("engines");
+    switchTab("reports");
     showCarbonToast("🛠️ INSTALLER MODE (PIN 1985) active for " + activeCode, "warn");
     return;
   }
