@@ -2,7 +2,6 @@ const SUPABASE_URL = "https://ruvyxmpokjdzkagbltac.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dnl4bXBva2pkemthZ2JsdGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NzMyNjQsImV4cCI6MjExMDQ0OTI2NH0.boILrcxFURxXBL6zvWgTaMZHFkO8QmfUMq2X1B1XugQ";
 
 const _params = new URLSearchParams(window.location.search);
-const _params = new URLSearchParams(window.location.search);
 const _rawV = _params.get("v");
 const _safeV = _rawV && !/^\d+(\.\d+)*$/.test(_rawV.trim()) ? _rawV.trim() : null;
 const _rawUrlVenue = (_params.get("venue") || _params.get("venue_id") || _safeV || "").trim();
