@@ -1497,7 +1497,13 @@ function managerRecallCheck(tabId) {
 async function loadExecutionEngines() {
   if (typeof loadOpenTabs === "function") await loadOpenTabs();
   const period = (document.getElementById("cogs-rollup-period") || {}).value || "DAILY";
-
+async function loadExecutionEngines() {
+  if (typeof loadOpenTabs === "function") await loadOpenTabs();
+  const period = (document.getElementById("cogs-rollup-period") || {}).value || "DAILY";
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  };
   const [allOrders, shifts, audits, zReports, entRes, rollupRes, dispatches, pages] = await Promise.all([
     fetchScopedOrFallback("orders", "created_at", false, 500),
     fetchScopedOrFallback("timeclock_shifts", "clock_in", false, 300),
