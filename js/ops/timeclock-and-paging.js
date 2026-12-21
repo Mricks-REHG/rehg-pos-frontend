@@ -657,29 +657,12 @@ async function enableClockedInDevicePush() {
 }
 
 function syncCommHubHeaderButtons() {
-  const unlocked = isCommHubUnlocked();
-  const modBtn = document.getElementById("page-mod-btn");
-  const bbBtn = document.getElementById("page-barback-btn");
-  if (modBtn) modBtn.textContent = unlocked ? "💬 Shift Comm Hub" : "🔒 Shift Comm Hub";
-  if (bbBtn) bbBtn.textContent = unlocked ? "🧊 Barback / Supplies" : "🔒 Barback Hub";
-  const instChk = document.getElementById("inst-ent-push");
-  if (instChk && instChk.nextElementSibling) {
-    instChk.nextElementSibling.textContent = "💬 Comm Hub + Push";
-  }
+  return;
 }
 
 function upgradeCommModalsToInternalHub() {
-  const instChk = document.getElementById("inst-ent-push");
-  if (instChk) {
-    const isChecked = Boolean(instChk.checked);
-    venueEntitlements.mobile_push_enabled = isChecked;
-    venueEntitlements.comm_hub_enabled = isChecked;
-    localStorage.setItem("carbon_comm_hub_" + VENUE_CODE, isChecked ? "1" : "0");
-    safeUpdateWithColumnFallback("venues", "id", VENUE_ID, { comm_hub_enabled: isChecked });
-  } else if (isCommHubUnlocked()) {
-    venueEntitlements.mobile_push_enabled = true;
-    venueEntitlements.comm_hub_enabled = true;
-  }
+  return;
+}
 
   const smsLink = document.getElementById("page-mod-native-sms-link");
   if (smsLink && !document.getElementById("internal-hub-push-pair-btn")) {
