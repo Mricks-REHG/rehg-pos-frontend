@@ -737,7 +737,7 @@ async function closeAndPushCheck(paymentMeta) {
         items: itemsSnapshot
       },
       itemsSnapshot
-    );
+    ); 
   }
 
   const autoClaimedTipTotal = ccTipVal + (activePaymentMethod !== "CASH" ? totals.autoGrat : 0);
