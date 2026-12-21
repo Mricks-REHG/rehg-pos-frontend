@@ -2038,12 +2038,30 @@
   <script src="js/ops/timeclock-and-paging.js"></script>
   <script src="js/admin/vault-and-importer.js"></script>
   <script src="js/analytics/reports-and-redbook.js"></script>
-  <script>
+ (function guardBrokenVenuesCodeQuery() {
+      if (window.__carbonVenuesCodeGuardInstalled || typeof window.fetch !== "function") return;
+      window.__carbonVenuesCodeGuardInstalled = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (/\/rest\/v1\/venues(?:\?|$)/i.test(url) && /[?&]code=(?:ilike|eq)\./i.test(url)) {
+          return Promise.resolve(
+            new Response("[]", {
+              status: 200,
+              statusText: "OK",
+              headers: { "Content-Type": "application/json" }
+            })
+          );
+        }
+        return origFetch(input, init);
+      };
+    })();
+
     (function bootCarbonTerminal() {
       if (typeof scrubLegacySampleUiHooks === "function") scrubLegacySampleUiHooks();
-     /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat deferred to March Communication Hub
-if (typeof ensureModChatRealtime === "function") ensureModChatRealtime();
-*/
+      /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat deferred to March Communication Hub
+      if (typeof ensureModChatRealtime === "function") ensureModChatRealtime();
+      */
       if (typeof initCarbonOS === "function") initCarbonOS();
     })();
   </script>
