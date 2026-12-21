@@ -1083,30 +1083,44 @@ function renderReportsDashboard(
 
 function isCartridgeUnlocked(key) {
   if (typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive) {
-    return ["BAR", "KITCHEN", "FEEDER", "LOSS", "PORTAL"].includes(String(key || "").toUpperCase());
+    return ["BAR", "KITCHEN", "FEEDER", "LOSS"].includes(String(key || "").toUpperCase());
   }
   const e = venueEntitlements || {};
   if (key === "LOSS") return Boolean(e.loss_engine_enabled || e.loss_engine_active || e.loss_enabled);
   if (key === "KITCHEN") return Boolean(e.kitchen_engine_enabled || e.kitchen_engine_active || e.kitchen_enabled);
   if (key === "BAR") return Boolean(e.bar_engine_enabled || e.bar_engine_active || e.bar_enabled);
   if (key === "FEEDER") return Boolean(e.feeder_engine_enabled || e.feeder_engine_active || e.feeder_enabled);
-  if (key === "PORTAL") return Boolean(e.sovereign_portal_enabled || e.portal_active || e.portal_enabled);
   return false;
 }
 
-function resolveModuleCheckoutHref(key) {
+function resolveModuleCheckoutHref(key, bundleAll) {
   if (window.CarbonModuleRoutes && typeof window.CarbonModuleRoutes.buildUpgradeUrl === "function") {
-    return window.CarbonModuleRoutes.buildUpgradeUrl(key);
+    return window.CarbonModuleRoutes.buildUpgradeUrl(key, Boolean(bundleAll));
   }
-  const links = typeof EXTENSION_STRIPE_LINKS !== "undefined" ? EXTENSION_STRIPE_LINKS : {};
-  const raw = links[key] || links.PORTAL || "#";
+  const raw = bundleAll
+    ? "https://buy.stripe.com/fZuaEPgTL2iA7Wd7n55Ne10"
+    : "https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11";
   return formatStripeUrlWithRef(raw);
 }
 
-function formatSuiteUrlWithParams(rawUrl) {
-  const base = String(rawUrl || "").split("?")[0];
-  const sep = base.indexOf("?") === -1 ? "?" : "&";
-  return base + sep + "v=" + encodeURIComponent(VENUE_ID || "") + "&venue=" + encodeURIComponent(VENUE_CODE);
+function formatSuiteUrlWithParams(moduleKeyOrFile) {
+  const mapByKey = {
+    BAR: "./index (49).html",
+    KITCHEN: "./index (53).html",
+    FEEDER: "./index (51).html",
+    LOSS: "./index (52).html"
+  };
+  const keyU = String(moduleKeyOrFile || "").trim().toUpperCase();
+  const rawBase = mapByKey[keyU] || String(moduleKeyOrFile || "./index.html").split("?")[0];
+  const base = /^https?:\/\//i.test(rawBase) ? "./index.html" : rawBase;
+  const params = new URLSearchParams();
+  if (typeof VENUE_CODE !== "undefined" && VENUE_CODE) params.set("venue", String(VENUE_CODE));
+  if (typeof VENUE_ID !== "undefined" && VENUE_ID) {
+    params.set("venue_id", String(VENUE_ID));
+    params.set("v", String(VENUE_ID));
+  }
+  const qs = params.toString();
+  return base + (qs ? "?" + qs : "");
 }
 
 function formatStripeUrlWithRef(rawUrl) {
@@ -1138,7 +1152,9 @@ function renderReportsExtensionCartridges(snap) {
       badge: "🔴 CARBON | LOSS",
       accent: "text-rose-400",
       border: "border-rose-500/40",
-      stripeUrl: resolveModuleCheckoutHref("LOSS"),
+      routeLabel: "./index (52).html",
+      singleUrl: resolveModuleCheckoutHref("LOSS", false),
+      bundleUrl: resolveModuleCheckoutHref("LOSS", true),
       bodyHtml: isCartridgeUnlocked("LOSS")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           "<div>Overrides + No-Sales: <strong class=\"text-rose-400\">" +
@@ -1162,12 +1178,7 @@ function renderReportsExtensionCartridges(snap) {
           snap.no_sale_count +
           "</strong> No-Sale pop(s) & <strong>" +
           snap.packaging_units_depleted +
-          "</strong> pkg units logged.</div>" +
-          '<div class="rounded-lg bg-slate-950 border border-rose-500/30 px-2.5 py-1.5 flex items-center justify-between text-[11px]">' +
-          '<span class="text-rose-300 font-bold">Top Anomaly Station:</span>' +
-          '<span class="blur-sm select-none font-mono text-white">' +
-          escHtml(topCulprit) +
-          " • WELL_1</span></div></div>"
+          "</strong> pkg units logged.</div></div>"
     },
     {
       key: "KITCHEN",
@@ -1175,7 +1186,9 @@ function renderReportsExtensionCartridges(snap) {
       badge: "🟢 CARBON | KITCHEN",
       accent: "text-emerald-400",
       border: "border-emerald-500/40",
-      stripeUrl: resolveModuleCheckoutHref("KITCHEN"),
+      routeLabel: "./index (53).html",
+      singleUrl: resolveModuleCheckoutHref("KITCHEN", false),
+      bundleUrl: resolveModuleCheckoutHref("KITCHEN", true),
       bodyHtml: isCartridgeUnlocked("KITCHEN")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           '<div>Live Food COGS: <strong class="text-emerald-300">' +
@@ -1188,10 +1201,7 @@ function renderReportsExtensionCartridges(snap) {
           '<div class="font-black text-rose-300 uppercase">ACCESS DENIED</div>' +
           "<div>Food COGS running at <strong>" +
           snap.food_cogs_pct.toFixed(1) +
-          "%</strong> vs. 22% guardrail.</div>" +
-          '<div class="rounded-lg bg-slate-950 border border-emerald-500/30 px-2.5 py-1.5 text-[11px] text-amber-300 font-bold">Est. Yield Drift Leak: ' +
-          fmt(foodLeakDollars) +
-          "</div></div>"
+          "%</strong> vs. 22% guardrail.</div></div>"
     },
     {
       key: "BAR",
@@ -1199,7 +1209,9 @@ function renderReportsExtensionCartridges(snap) {
       badge: "🟡 CARBON | BAR",
       accent: "text-amber-400",
       border: "border-amber-500/40",
-      stripeUrl: resolveModuleCheckoutHref("BAR"),
+      routeLabel: "./index (49).html",
+      singleUrl: resolveModuleCheckoutHref("BAR", false),
+      bundleUrl: resolveModuleCheckoutHref("BAR", true),
       bodyHtml: isCartridgeUnlocked("BAR")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           '<div>Theoretical Depletion: <strong class="text-amber-300">' +
@@ -1214,12 +1226,9 @@ function renderReportsExtensionCartridges(snap) {
           '<div class="font-black text-rose-300 uppercase">ACCESS DENIED</div>' +
           "<div><strong>" +
           snap.liquor_oz_depleted.toFixed(1) +
-          ' oz</strong> depleted in <code class="text-amber-300">inventory_depletion_log</code> (' +
+          " oz</strong> depleted (" +
           snap.bar_cogs_pct.toFixed(1) +
-          "% vs. 14% target).</div>" +
-          '<div class="rounded-lg bg-slate-950 border border-amber-500/30 px-2.5 py-1.5 text-[11px] text-amber-200 font-bold">Pour Target Variance: ' +
-          fmt(barLeakDollars) +
-          "</div></div>"
+          "% vs. 14% target).</div></div>"
     },
     {
       key: "FEEDER",
@@ -1227,7 +1236,9 @@ function renderReportsExtensionCartridges(snap) {
       badge: "🔵 CARBON | FEEDER",
       accent: "text-sky-400",
       border: "border-sky-500/40",
-      stripeUrl: resolveModuleCheckoutHref("FEEDER"),
+      routeLabel: "./index (51).html",
+      singleUrl: resolveModuleCheckoutHref("FEEDER", false),
+      bundleUrl: resolveModuleCheckoutHref("FEEDER", true),
       bodyHtml: isCartridgeUnlocked("FEEDER")
         ? '<div class="text-xs text-slate-200 space-y-1.5">' +
           '<div>VIP Booths / Checks: <strong class="text-sky-300">' +
@@ -1246,10 +1257,7 @@ function renderReportsExtensionCartridges(snap) {
           snap.vip_orders_count +
           " check(s)</strong> (" +
           fmt(snap.vip_revenue) +
-          ") • Deposits: <strong>" +
-          fmt(snap.prepaid_deposits_total) +
-          "</strong>.</div>" +
-          '<div class="rounded-lg bg-slate-950 border border-sky-500/30 px-2.5 py-1.5 text-[11px] text-sky-200 font-bold">Unlock Prepaid VIP Booth Deposits & SMS Feeder</div></div>'
+          ").</div></div>"
     }
   ];
 
@@ -1260,14 +1268,13 @@ function renderReportsExtensionCartridges(snap) {
           c.key +
           '\')" class="w-full text-center py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase transition">↗ Open ' +
           c.key +
-          " Module</button>"
-        : "";
-      const stripeCta =
-        '<a href="' +
-        escHtml(c.stripeUrl) +
-        '" target="_blank" rel="noopener noreferrer" class="block text-center py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase transition">' +
-        (c.unlocked ? "Stripe Checkout Link" : "🔓 Activate via Stripe") +
-        "</a>";
+          " (" +
+          escHtml(c.routeLabel) +
+          ")</button>"
+        : '<button type="button" onclick="window.CarbonModuleRoutes && window.CarbonModuleRoutes.promptUpgrade(\'' +
+          c.key +
+          '\')" class="w-full text-center py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 text-xs font-black uppercase transition">ACCESS DENIED</button>';
+
       return (
         '<div class="titanium-panel rounded-2xl p-4 border ' +
         c.border +
@@ -1286,7 +1293,12 @@ function renderReportsExtensionCartridges(snap) {
         "</div>" +
         '<div class="space-y-1.5">' +
         openBtn +
-        stripeCta +
+        '<a href="' +
+        escHtml(c.singleUrl) +
+        '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-black uppercase transition">Single License ($497)</a>' +
+        '<a href="' +
+        escHtml(c.bundleUrl) +
+        '" target="_blank" rel="noopener noreferrer" class="block text-center py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-xs font-black uppercase transition">All 4 Suites ($1,595)</a>' +
         "</div></div>"
       );
     })
