@@ -212,22 +212,43 @@
           </div>
         </div>
 
+       <!-- Live POS Mode + Period Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex p-1 bg-[#0B101E] border border-slate-800 rounded-lg gap-1">
+            <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-[#10B981] text-[#050811]">
+              ⚡ CARBON POS LIVE AUTOPILOT
+            </button>
+          </div>
+
+          <div class="inline-flex p-1 bg-[#0B101E] border border-slate-800 rounded-lg gap-1">
+            <button type="button" data-period="TODAY" onclick="setPeriodFilter('TODAY')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/50">Today</button>
+            <button type="button" data-period="WTD" onclick="setPeriodFilter('WTD')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white border border-transparent">WTD</button>
+            <button type="button" data-period="MTD" onclick="setPeriodFilter('MTD')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white border border-transparent">MTD</button>
+            <button type="button" data-period="CUSTOM" onclick="setPeriodFilter('CUSTOM')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white border border-transparent">Custom</button>
+          </div>
+
+          <div id="custom-date-wrap" class="hidden items-center gap-1.5">
+            <input id="filter-date-start" type="date" onchange="refreshAllTelemetry()" class="carbon-input rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+            <span class="text-slate-500 text-xs">→</span>
+            <input id="filter-date-end" type="date" onchange="refreshAllTelemetry()" class="carbon-input rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+          </div>
+        </div>
+
         <!-- Executive Action Buttons -->
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="refreshAllTelemetry()" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-[#10B981]/50 text-[#10B981] text-xs font-bold transition">
+            🔄 Sync Core
+          </button>
           <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-800 text-slate-200 text-xs font-semibold transition">
             🖨️ Print Brief
           </button>
           <button type="button" onclick="triggerPwaInstall()" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-800 text-slate-200 text-xs font-semibold transition">
-            📲 Install
-          </button>
-          <button type="button" onclick="jumpToVaultConfig()" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold transition">
-            ⚙️ Vault Config
+            📲 Install Mobile Download
           </button>
           <button type="button" onclick="lockOutSession()" class="px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-600 border border-red-700/80 text-white text-xs font-bold transition">
             🔒 Lock Out
           </button>
         </div>
-      </div>
 
       <!-- 2. FULL-WIDTH SEGMENTED TITANIUM COMMAND RAIL -->
       <nav aria-label="Carbon Kitchen Navigation" class="w-full grid grid-cols-2 lg:grid-cols-5 gap-1.5 p-1.5 bg-[#0B101E]/95 border border-slate-800/80 rounded-xl">
@@ -260,27 +281,7 @@
   <!-- ========================================================================= -->
   <main class="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
 
-    <!-- STANDALONE CSV BRIDGE BAR ($497 DIY / $49.99 MO CLIENTS) -->
-    <section id="standalone-bridge-bar" class="hidden carbon-card rounded-xl p-4 border-l-4 border-l-sovereign no-print">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-lg bg-sovereign/15 border border-sovereign/40 text-sovereign font-mono text-[10px] font-bold uppercase">STANDALONE / CSV BRIDGE ACTIVE</span>
-            <h2 class="text-sm font-bold text-white">External POS Culinary Sales & PMIX CSV Ingestion (Toast / Square / Aloha / Micros / Clover)</h2>
-          </div>
-          <p class="text-xs text-slate-400 mt-1">Import competitor POS food sales & entree/to-go ring counts (`item_name, category_bucket, screen_target, qty_sold, gross_sales, order_mode`) directly into your Culinary P&L and Packaging Sleeper.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#050811] text-xs font-extrabold transition">
-            📤 Upload POS Food PMIX CSV
-            <input type="file" accept=".csv,.txt" class="hidden" onchange="handleStandalonePmixUpload(event)" />
-          </label>
-          <button type="button" onclick="downloadPmixCsvSchema()" class="px-3 py-2 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold transition">
-            ⬇️ CSV Header Template
-          </button>
-        </div>
-      </div>
-    </section>
+    
 
     <!-- ======================================================================= -->
     <!-- TAB 1 — CULINARY C-SUITE, DUAL-MARGIN COMMAND & REAL-TIME KITCHEN P&L   -->
@@ -307,6 +308,7 @@
             <input id="quick-lounge-target" type="number" step="0.5" min="5" max="60" onchange="updateDualGuardrailsFromBar()" class="carbon-input w-20 rounded-lg px-2 py-1 text-right font-mono text-xs font-bold text-sovereign" />
             <span class="font-mono text-xs text-slate-400">%</span>
           </div>
+        </div>
           <button type="button" onclick="restoreRehgGuardrails()" class="px-3.5 py-2 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-[#10B981]/50 text-[#10B981] text-xs font-bold transition">
             ↺ Restore REHG Recommended (28% / 20%)
           </button>
@@ -375,13 +377,12 @@
 
           <div class="overflow-x-auto flex-1">
             <table class="w-full text-left border-collapse text-xs">
-              <thead>
+          <thead>
                 <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
                   <th class="py-2.5 px-2.5">Culinary Category Bucket</th>
                   <th class="py-2.5 px-2.5 text-right">Units</th>
                   <th class="py-2.5 px-2.5 text-right">Gross Sales</th>
                   <th class="py-2.5 px-2.5 text-right">Theo / Logged COGS</th>
-                  <th class="py-2.5 px-2.5 text-right">Bucket %</th>
                   <th class="py-2.5 px-2.5">Margin Status</th>
                 </tr>
               </thead>
@@ -403,7 +404,13 @@
                 ⚡ Sync P&L Vault
               </button>
             </div>
-
+<div id="kitchen-pnl-entitlement-gate" class="hidden rounded-lg bg-obsidian/95 border border-sovereign/50 p-4 space-y-2.5 text-xs">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-sovereign font-extrabold">ENTITLEMENT REQUIRED — REAL-TIME P&L & CARBON | LOSS SYNC</div>
+              <p class="text-slate-300">Activate Kitchen & Loss telemetry sync via Stripe ($497 Single License) or unlock with Installer PIN <code class="text-[#10B981]">1985</code>.</p>
+              <a href="https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11" target="_blank" rel="noopener noreferrer" class="inline-block px-4 py-2 rounded-lg bg-sovereign hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase transition">
+                ⚡ Upgrade / Activate Now ($497)
+              </a>
+            </div>
             <div id="owner-pnl-ledger-rows" class="space-y-2.5 font-mono text-xs"></div>
 
             <div class="carbon-subcard rounded-lg p-3.5 space-y-2 border-l-4 border-l-crimson">
@@ -675,6 +682,10 @@
             </div>
 
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+              <div class="carbon-subcard rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+              <label for="cfg-plate-approval-threshold" class="text-[11px] font-semibold text-slate-300">Plate Pre-Approval Threshold ($):</label>
+              <input id="cfg-plate-approval-threshold" type="number" step="0.50" min="0" value="10.00" onchange="updatePlateApprovalThreshold(this.value)" class="carbon-input w-24 rounded-lg px-2 py-1 text-right font-mono text-xs font-bold text-[#10B981]" />
+            </div>
               <span id="plate-live-csuite-pill" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-mono text-[10px] font-bold">ENTER COST & PRICE</span>
               <button type="submit" class="px-4 py-2.5 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#050811] font-extrabold text-xs uppercase tracking-wider transition">
                 🚀 Submit Plate to Owner
@@ -1160,7 +1171,85 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
       </div>
 
       <!-- SYMMETRICAL ROW 2: Vault & Guardrail Config (Left 6) + Sovereign PIN & Schema Health (Right 6) -->
-      <div id="vault-config-section" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+     <div id="vault-config-section" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div class="border-b border-slate-800 pb-3">
+            <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-[10px] font-bold uppercase">CHEF / KM POS INVENTORY WORKFLOW</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">Start Inventory, Completed Invoice & Owner Portal Submit</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Accumulates onto standing prior inventory across Tabs 02, 03 & 04 using dynamic core-spine SKUs.</p>
+          </div>
+
+          <div class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Active Invoice Reference</label>
+                <input id="km-invoice-ref-input" type="text" placeholder="INV-001" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Invoice Image Attachment</label>
+                <input id="km-invoice-image-input" type="file" accept="image/*" class="carbon-input w-full rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+              </div>
+            </div>
+            <div id="km-uploaded-invoices-list" class="carbon-subcard rounded-lg p-2.5 font-mono text-xs text-slate-400">
+              0 invoice images queued for Owner Portal submission.
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+            <button type="button" onclick="startKitchenInventoryAccumulation()" class="px-3.5 py-2 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-[#10B981]/50 text-[#10B981] text-xs font-extrabold uppercase transition">
+              ▶ Start Inventory
+            </button>
+            <button type="button" onclick="completeKitchenInvoiceWithUpload()" class="px-3.5 py-2 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-sovereign/50 text-sovereign text-xs font-extrabold uppercase transition">
+              🧾 Completed Invoice
+            </button>
+            <button type="button" onclick="submitKitchenInventoryToOwnerPortal()" class="px-4 py-2 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#050811] text-xs font-extrabold uppercase transition">
+              🚀 Submit
+            </button>
+          </div>
+        </div>
+
+        <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div class="border-b border-slate-800 pb-3">
+            <span class="px-2 py-0.5 rounded-lg bg-sovereign/15 border border-sovereign/40 text-sovereign font-mono text-[10px] font-bold uppercase">INSTALLER & VENUE SCOPE</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">Discovered Active Venues & Installer Feature Toggles</h3>
+          </div>
+
+          <div class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Discovered Active Venues</label>
+                <select id="cfg-venue-select" onchange="selectDiscoveredVenue(this.value)" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Active Venue Scope ID</label>
+                <input id="cfg-venue-custom" type="text" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono" />
+              </div>
+            </div>
+
+            <div id="installer-feature-toggles-box" class="carbon-subcard rounded-lg p-3 space-y-2 text-xs font-mono">
+              <div class="text-[10px] uppercase text-[#10B981] font-bold">Installer Feature & Permission Toggles</div>
+              <label class="flex items-center justify-between gap-2 text-slate-200">
+                <span>Butcher Yield & Plate R&D</span>
+                <input id="toggle-feat-butcher" type="checkbox" checked onchange="saveInstallerFeatureToggles()" class="accent-[#10B981]" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-slate-200">
+                <span>Walk-In Count & Packaging Sleeper</span>
+                <input id="toggle-feat-sleeper" type="checkbox" checked onchange="saveInstallerFeatureToggles()" class="accent-[#10B981]" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-slate-200">
+                <span>Real-Time P&L & LOSS Sync</span>
+                <input id="toggle-feat-pnl" type="checkbox" checked onchange="saveInstallerFeatureToggles()" class="accent-[#10B981]" />
+              </label>
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-2 border-t border-slate-800/80">
+            <button type="button" onclick="saveVaultConnectionConfig()" class="px-4 py-2.5 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#050811] font-extrabold text-xs uppercase tracking-wider transition">
+              🔌 Save Scope & Re-Sync Live Telemetry
+            </button>
+          </div>
+        </div>
+      </div>
 
         <!-- Row 2 Left (xl:col-span-6): Supabase `rehg-pos-core` Connection & Live Venue Selector -->
         <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
@@ -3945,7 +4034,100 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
         showToast('On iOS/iPadOS Safari: tap Share -> Add to Home Screen to install CARBON | KITCHEN.', 'emerald');
       }
     }
+function updatePlateApprovalThreshold(val) {
+      const parsed = Math.max(0, parseFloat(val) || 10.0);
+      state.plateApprovalThreshold = parsed;
+      recalcPlateBuilder();
+      renderCsuitePlateQueue();
+    }
 
+    function saveInstallerFeatureToggles() {
+      state.installerFeatures = {
+        butcherYield: Boolean(document.getElementById('toggle-feat-butcher')?.checked),
+        sleeperAudit: Boolean(document.getElementById('toggle-feat-sleeper')?.checked),
+        pnlSync: Boolean(document.getElementById('toggle-feat-pnl')?.checked)
+      };
+      computeAndRenderAll();
+    }
+
+    function startKitchenInventoryAccumulation() {
+      const priorInv = readLocalJson(STORAGE_KEYS.LOCAL_INV);
+      const merged = new Map();
+      priorInv.forEach(r => {
+        const norm = normalizeInventoryRow(r);
+        merged.set(norm.item_name.toUpperCase(), norm);
+      });
+      state.inventory.forEach(r => {
+        const key = r.item_name.toUpperCase();
+        const prev = merged.get(key);
+        if (prev) {
+          r.on_hand = Number((Number(prev.on_hand || 0) + Number(r.on_hand || 0)).toFixed(2));
+        }
+        merged.set(key, r);
+      });
+      state.inventory = Array.from(merged.values());
+      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
+      computeAndRenderAll();
+      showToast('Started Inventory accumulation onto standing prior inventory across Tabs 02, 03 & 04.');
+    }
+
+    function completeKitchenInvoiceWithUpload() {
+      const invRef = String(document.getElementById('km-invoice-ref-input')?.value || '').trim() || ('INV-' + Date.now().toString().slice(-5));
+      const fileInput = document.getElementById('km-invoice-image-input');
+      const file = fileInput?.files?.[0] || null;
+
+      const finishEntry = (imgDataUrl) => {
+        state.queuedInvoiceUploads = state.queuedInvoiceUploads || [];
+        state.queuedInvoiceUploads.push({
+          invoice_ref: invRef,
+          file_name: file ? file.name : (invRef + '_scan.jpg'),
+          image_data: imgDataUrl || '',
+          captured_at: new Date().toISOString()
+        });
+        const listEl = document.getElementById('km-uploaded-invoices-list');
+        if (listEl) {
+          listEl.textContent = state.queuedInvoiceUploads.length + ' invoice image(s) queued (latest: ' + invRef + ').';
+        }
+        if (document.getElementById('km-invoice-ref-input')) document.getElementById('km-invoice-ref-input').value = '';
+        if (fileInput) fileInput.value = '';
+        showToast('Completed ' + invRef + ' — ready for next invoice.');
+      };
+
+      if (file && typeof FileReader === 'function') {
+        const reader = new FileReader();
+        reader.onload = e => finishEntry(String(e.target?.result || ''));
+        reader.readAsDataURL(file);
+      } else {
+        finishEntry('');
+      }
+    }
+
+    async function submitKitchenInventoryToOwnerPortal() {
+      const uploads = state.queuedInvoiceUploads || [];
+      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
+      await safeInsertOrUpsert('kitchen_invoice_receipts', {
+        venue_id: state.venueId,
+        invoice_number: uploads[uploads.length - 1]?.invoice_ref || ('PORTAL-' + Date.now().toString().slice(-5)),
+        purveyor: 'POS_INVENTORY_SUBMIT',
+        qty_received: state.inventory.reduce((s, i) => s + (Number(i.on_hand) || 0), 0),
+        total_line_cost: Number(state.lastMetrics.walkInAssetValue.toFixed(2)),
+        invoice_images: uploads,
+        created_at: new Date().toISOString()
+      });
+      await pushRealtimePnlSnapshot('KITCHEN_INVENTORY_PORTAL_SUBMIT');
+      if (window.CarbonTrojanEnergizer && typeof window.CarbonTrojanEnergizer.energize === 'function') {
+        window.CarbonTrojanEnergizer.energize({
+          type: 'KITCHEN_INVENTORY_SUBMITTED',
+          venue_id: state.venueId,
+          invoices: uploads
+        }, 'KITCHEN');
+      }
+      state.queuedInvoiceUploads = [];
+      const listEl = document.getElementById('km-uploaded-invoices-list');
+      if (listEl) listEl.textContent = '0 invoice images queued for Owner Portal submission.';
+      computeAndRenderAll();
+      showToast('Submitted inventory & invoice images to Owner Portal and triggered live sync across tabs.');
+    }
     document.addEventListener('DOMContentLoaded', () => {
       const todayIso = new Date().toISOString().slice(0, 10);
       const sInp = document.getElementById('filter-date-start');
