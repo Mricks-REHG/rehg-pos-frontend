@@ -207,14 +207,11 @@
         </div>
       </div>
 
-      <!-- Center: Dual-Mode Ingestion Switch -->
+      <!-- Center: Live POS Mode Switch -->
       <div class="flex flex-wrap items-center gap-2">
         <div class="inline-flex flex-wrap rounded-lg bg-[#0B101E] p-1 border border-slate-800/90">
           <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-3 py-1.5 rounded-md text-[11px] font-extrabold tracking-wide transition bg-bourbon text-obsidian shadow">
             ⚡ CARBON POS LIVE AUTOPILOT
-          </button>
-          <button id="mode-btn-csv" type="button" onclick="setIngestionMode('EXTERNAL_CSV')" class="px-3 py-1.5 rounded-md text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white">
-            📂 STANDALONE / CSV BRIDGE
           </button>
         </div>
       </div>
@@ -225,17 +222,12 @@
           🔄 Sync Core
         </button>
         <button type="button" onclick="triggerPwaInstall()" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slatepanel border border-titanium hover:border-bourbon text-slate-200 text-xs font-semibold transition">
-          📲 Install
-        </button>
-        <button type="button" onclick="switchTab('tab-5')" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slatepanel border border-bourbon/40 text-bourbon text-xs font-semibold transition">
-          ⚙️ Vault Config
+          📲 Install Mobile Download
         </button>
         <button type="button" onclick="lockSession()" class="px-3 py-1.5 rounded-lg bg-crimson/20 hover:bg-crimson border border-crimson text-white text-xs font-bold transition">
           🔒 Lock Out
         </button>
       </div>
-    </div>
-
     <!-- FULL-WIDTH 5-COLUMN SEGMENTED TITANIUM COMMAND RAIL -->
     <nav class="max-w-[1600px] mx-auto px-3 sm:px-6 pb-3 pt-1">
       <div class="w-full grid grid-cols-2 lg:grid-cols-5 gap-1.5 p-1.5 bg-[#0B101E]/95 border border-slate-800/80 rounded-xl">
@@ -270,27 +262,6 @@
   <!-- ========================================================================= -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
 
-    <!-- STANDALONE / CSV BRIDGE BANNER ($497 DIY / $49.99 MO CLIENTS) -->
-    <section id="csv-bridge-banner" class="hidden carbon-card rounded-2xl p-4 border-l-4 border-l-bourbon no-print">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-bourbon/20 text-bourbon font-mono text-[10px] font-bold uppercase">STANDALONE / CSV BRIDGE ACTIVE</span>
-            <h2 class="text-sm font-bold text-white">Toast / Square / Aloha / SkyTab Beverage Mix & Z-Tape Importer</h2>
-          </div>
-          <p class="text-xs text-slate-400 mt-1">Upload external POS PMIX CSV (`item_name, category_bucket, qty_sold, gross_sales, unit_cogs, is_vip_bottle, sold_at`) to drive Real-Time Beverage P&L and Citrus-to-Spirit cross-checks.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-bourbon hover:bg-amber-400 text-obsidian text-xs font-extrabold transition">
-            📤 Upload POS PMIX CSV
-            <input type="file" accept=".csv,.txt" class="hidden" onchange="handleExternalPmixCsv(event)" />
-          </label>
-          <button type="button" onclick="downloadCsvBridgeHeader()" class="px-3 py-2 rounded-xl bg-gunmetal hover:bg-slatepanel border border-titanium text-slate-300 text-xs font-semibold transition">
-            ⬇️ Download Blank CSV Header
-          </button>
-        </div>
-      </div>
-    </section>
 
     <!-- ======================================================================= -->
     <!-- TAB 1 — BEVERAGE C-SUITE, DUAL-MARGIN COMMAND & REAL-TIME BEVERAGE P&L  -->
@@ -323,9 +294,6 @@
             <input id="quick-vip-target" type="number" step="0.5" min="1" max="50" onchange="updateDualGuardrailsFromQuick()" class="w-14 bg-transparent font-mono font-bold text-bourbon text-right focus:outline-none" />
             <span class="text-[10px] font-mono text-slate-500">(REHG 8.0%)</span>
           </div>
-          <button type="button" onclick="restoreRehgRecommendedGuardrails()" class="px-3 py-1.5 rounded-xl bg-gunmetal hover:bg-slatepanel border border-bourbon/50 text-bourbon text-[11px] font-bold transition">
-            ↺ Restore REHG (14% / 8%)
-          </button>
           <button type="button" onclick="syncPnlSnapshotToSupabase(true, this)" class="px-3 py-1.5 rounded-xl bg-emeraldVault/20 hover:bg-emeraldVault/30 border border-emeraldVault/50 text-emeraldVault text-[11px] font-bold transition">
             ⚡ Push P&L Snapshot
           </button>
@@ -421,128 +389,131 @@
     <!-- ======================================================================= -->
     <section id="tab-2" class="bar-tab-panel hidden">
       <!-- ROW 1: SYMMETRICAL BUILDER DECK (6 COLS SKU ENGINE | 6 COLS R&D BUILDER) -->
+      <div class="carbon-card rounded-2xl p-5 flex flex-col space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-titanium pb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-white uppercase tracking-wider">Active Dual-Price Beverage SKU Catalog</h2>
+            <p class="text-xs text-slate-400">Live target prices recalculate automatically whenever Owner adjusts Bar / VIP Guardrail %</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="catalog-subcat-filter" onchange="renderTab2()" class="carbon-input rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="">All Sub-Categories</option>
+            </select>
+            <input id="catalog-search-input" type="text" oninput="renderTab2()" placeholder="Filter brand / zone..." class="carbon-input rounded-lg px-3 py-1.5 text-xs w-52" />
+            <button id="catalog-filter-reset" type="button" onclick="var f=document.getElementById('catalog-subcat-filter');var q=document.getElementById('catalog-search-input');if(f)f.value='';if(q)q.value='';renderTab2();" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-titanium">Clear</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slatepanel">
+              <tr class="border-b border-titanium text-[10px] uppercase tracking-wider text-slate-400">
+                <th class="py-2 px-2.5">Brand / Zone</th>
+                <th class="py-2 px-2.5">Size / Net Oz</th>
+                <th class="py-2 px-2.5 text-right">Unit Cost</th>
+                <th class="py-2 px-2.5 text-right">Bar Price / %</th>
+                <th class="py-2 px-2.5 text-right">Target Bar $</th>
+                <th class="py-2 px-2.5 text-right">VIP Price / %</th>
+                <th class="py-2 px-2.5">Margin Status</th>
+              </tr>
+            </thead>
+            <tbody id="sku-catalog-tbody" class="divide-y divide-titanium/50 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <!-- Left (xl:col-span-6): Dual-Price SKU & Draft Yield Engine -->
         <div class="xl:col-span-6 carbon-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
           <div class="space-y-4">
-            <div class="flex items-center justify-between border-b border-titanium pb-3">
-              <div>
-                <h2 class="text-sm font-extrabold text-white uppercase tracking-wider">Dual-Price SKU & Draft Yield Engine</h2>
-                <p class="text-xs text-slate-400">Supports Standard Bar Pour ($) + VIP Bottle ($) + Keg Net Salable Oz</p>
-              </div>
-              <span id="draft-yield-pill" class="px-2.5 py-1 rounded-lg bg-bourbon/15 text-bourbon font-mono text-[10px] font-bold shrink-0">92.0% KEG YIELD</span>
+            <div class="border-b border-titanium pb-3">
+              <h2 class="text-sm font-extrabold text-white uppercase tracking-wider">Bar Manager Cocktail R&D Spec Builder</h2>
+              <p class="text-xs text-slate-400">Build down to <code class="text-bourbon">0.25 oz</code> + garnish/citrus unit cost + terminal spec card</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Brand / SKU Name *</label>
-                <input id="sku-brand-name" type="text" placeholder="Enter live brand or SKU" class="w-full carbon-input rounded-lg px-3 py-2 text-xs" />
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Cocktail / Drink Name *</label>
+                <input id="rnd-cocktail-name" type="text" placeholder="Signature Cocktail Name" class="w-full carbon-input rounded-lg px-3 py-2 text-xs" />
               </div>
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">SKU Code (Optional)</label>
-                <input id="sku-code-input" type="text" placeholder="Auto if blank" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+                <label class="block text-[10px] uppercase text-bourbon font-extrabold mb-1">POS Terminal Screen Target *</label>
+                <select id="rnd-pos-screen" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-bold text-bourbon">
+                  <option value="SPEED_SCREEN">⚡ Speed Screen (SPEED_SCREEN)</option>
+                  <option value="SPIRIT_SCREEN">🥃 Spirit Screen (SPIRIT_SCREEN)</option>
+                </select>
               </div>
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">9-Bucket Category</label>
-                <select id="sku-category-bucket" onchange="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs">
-                  <option value="WELL_SPIRITS">Well Spirits</option>
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Category Bucket</label>
+                <select id="rnd-category" onchange="recalcRndSpec()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs">
+                  <option value="CRAFT_COCKTAILS">Craft Cocktails</option>
+                  <option value="WELL_SPIRITS">Well Spirits / Highball</option>
                   <option value="CALL_TOP_SHELF">Call / Top-Shelf</option>
-                  <option value="CRAFT_COCKTAILS">Craft Cocktails (Batch/Base)</option>
-                  <option value="VIP_BOTTLE_SERVICE">VIP Bottle Service</option>
+                  <option value="VIP_BOTTLE_SERVICE">VIP Bottle Package</option>
                   <option value="DRAFT_PACKAGED_BEER">Draft & Packaged Beer</option>
                   <option value="WINE_CHAMPAGNE">Wine / Champagne</option>
                   <option value="REDBULL_ENERGY">Red Bull & Energy</option>
-                  <option value="GUEST_WATER">Guest Bottled/Sparkling Water</option>
-                  <option value="STAFF_WATER">Staff Water / Shift Beverages</option>
                 </select>
               </div>
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Spirit / Beverage Family</label>
-                <select id="sku-spirit-family" class="w-full carbon-input rounded-lg px-3 py-2 text-xs">
-                  <option value="TEQUILA">Tequila / Mezcal</option>
-                  <option value="VODKA">Vodka</option>
-                  <option value="WHISKEY">Whiskey / Bourbon / Cognac</option>
-                  <option value="RUM_GIN">Rum / Gin</option>
-                  <option value="CORDIAL_MIXER">Liqueur / Cordial / Mixer</option>
-                  <option value="BEER_DRAFT">Draft / Beer / Seltzer</option>
-                  <option value="WINE_CHAMP">Wine / Champagne</option>
-                  <option value="ENERGY_WATER">Red Bull / Water / Non-Alc</option>
-                </select>
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Exact Garnish / Citrus Cost ($)</label>
+                <input id="rnd-garnish-cost" type="number" step="0.05" min="0" value="0.25" oninput="recalcRndSpec()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
               </div>
-          <div>
-            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Sub-Category (Cocktail / Drink / Custom)</label>
-            <input id="sku-sub-category" list="sku-subcat-suggestions" type="text" placeholder="e.g. Signature Cocktail, Mocktail, IPA, Pinot" class="w-full carbon-input rounded-lg px-3 py-2 text-xs" />
-            <datalist id="sku-subcat-suggestions">
-              <option value="Signature Cocktail"></option>
-              <option value="Classic Cocktail"></option>
-              <option value="Craft Beer / IPA"></option>
-              <option value="Lager / Pilsner"></option>
-              <option value="Red Wine"></option>
-              <option value="White Wine"></option>
-              <option value="Sparkling / Champagne"></option>
-              <option value="Mocktail / Zero-Proof"></option>
-            </datalist>
-          </div>
+            </div>
+
+            <div class="rounded-lg bg-obsidian border border-titanium p-3 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recipe Pour Lines (0.25 oz precision)</span>
+                <button type="button" onclick="addRndIngredientRow()" class="px-2.5 py-1 rounded-lg bg-gunmetal hover:bg-slatepanel border border-bourbon/40 text-bourbon text-[11px] font-bold">+ Add Line</button>
+              </div>
+              <div id="rnd-ingredients-container" class="space-y-2"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Storage Zone</label>
-                <select id="sku-storage-zone" class="w-full carbon-input rounded-lg px-3 py-2 text-xs">
-                  <option value="MAIN_WELL">Main Well</option>
-                  <option value="BACK_BAR">Back Bar</option>
-                  <option value="VIP_LIQUOR_CAGE">VIP Liquor Cage</option>
-                  <option value="DRY_STORAGE_RB_WATER">Red Bull / Water Dry Storage</option>
-                  <option value="WALKIN_KEG_COOLER">Walk-In Keg Cooler</option>
-                </select>
+                <label class="block text-[10px] uppercase text-bourbon font-bold mb-1">Proposed Bar Price ($)</label>
+                <input id="rnd-proposed-price" type="number" step="0.50" min="0" value="0" oninput="recalcRndSpec()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
               </div>
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Container Size</label>
-                <select id="sku-container-type" onchange="handleContainerTypeChange()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono">
-                  <option value="750ML">750ml Bottle (25.36 oz)</option>
-                  <option value="1L">1.0L Bottle (33.81 oz)</option>
-                  <option value="1_75L">1.75L Handle (59.17 oz)</option>
-                  <option value="HALF_KEG">Half-Barrel Keg (1,984 oz)</option>
-                  <option value="SIXTEL_KEG">Sixtel Keg (661 oz)</option>
-                  <option value="CAN_8_4OZ">8.4 oz Can (Red Bull)</option>
-                  <option value="BOTTLE_12OZ">12 oz Bottle / Can</option>
-                  <option value="WATER_16_9OZ">16.9 oz / 500ml Water</option>
-                </select>
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">VIP / Pitcher Price ($)</label>
+                <input id="rnd-vip-price" type="number" step="1" min="0" value="0" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
               </div>
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Unit Cost ($ / Bottle, Keg, Can)</label>
-                <input id="sku-unit-cost" type="number" step="0.01" min="0" value="0" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Est. Popularity (1-100)</label>
+                <input id="rnd-popularity" type="number" step="5" min="1" max="100" value="75" oninput="recalcRndSpec()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Glassware & Ice</label>
+                <input id="rnd-glass-ice" type="text" placeholder="Rocks Glass • King Cube" class="w-full carbon-input rounded-lg px-3 py-2 text-xs" />
               </div>
               <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Units Per Case & Par Units</label>
-                <div class="grid grid-cols-2 gap-2">
-                  <input id="sku-units-case" type="number" step="1" min="1" value="12" placeholder="Case Qty" class="w-full carbon-input rounded-lg px-2.5 py-2 text-xs font-mono" />
-                  <input id="sku-par-units" type="number" step="1" min="0" value="6" placeholder="Par Units" class="w-full carbon-input rounded-lg px-2.5 py-2 text-xs font-mono" />
-                </div>
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Standard Pour Size (Oz)</label>
-                <input id="sku-pour-oz" type="number" step="0.25" min="0.25" value="1.50" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Distributor / Vendor</label>
-                <input id="sku-vendor-name" type="text" placeholder="Distributor Name" class="w-full carbon-input rounded-lg px-3 py-2 text-xs" />
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase text-bourbon font-bold mb-1">Standard Bar Pour Price ($)</label>
-                <input id="sku-bar-price" type="number" step="0.25" min="0" value="0" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase text-bourbon font-bold mb-1">VIP Bottle Price ($)</label>
-                <input id="sku-vip-price" type="number" step="1" min="0" value="0" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Bartender POS Spec Card Notes</label>
+                <input id="rnd-prep-notes" type="text" placeholder="Hard shake 10s, double strain, expressed peel" class="w-full carbon-input rounded-lg px-3 py-2 text-xs" />
               </div>
             </div>
           </div>
 
           <div class="space-y-3 pt-2">
-            <div id="sku-math-preview" class="rounded-lg bg-obsidian border border-titanium p-3 text-[11px] font-mono text-slate-300 space-y-1"></div>
-            <button type="button" onclick="saveLiquorSku(this)" class="w-full py-2.5 rounded-lg bg-bourbon hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase tracking-wider transition">
-              + Save / Update Dual-Price SKU in liquor_inventory
+            <div id="rnd-live-calc-box" class="rounded-lg bg-obsidian border border-titanium p-3.5 text-xs font-mono space-y-1"></div>
+            <button type="button" onclick="submitCocktailSpecToOwner(this)" class="w-full py-2.5 rounded-lg bg-bourbon hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase tracking-wider transition shadow-lg shadow-bourbon/15">
+              📤 Submit Recipe to Owner Approval Queue
             </button>
           </div>
         </div>
+
+        <div class="xl:col-span-6 carbon-card rounded-2xl p-5 flex flex-col space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-titanium pb-3">
+            <div>
+              <h2 class="text-base font-extrabold text-white">C-Suite Cocktail Approval Queue & 1-Click Live POS Push</h2>
+              <p class="text-xs text-slate-400">Owner confirms <code class="text-bourbon">⚡ Speed Screen</code> vs <code class="text-bourbon">🥃 Spirit Screen</code> and pushes directly to <code class="text-emeraldVault">rehg-pos-core.menu_items</code>.</p>
+            </div>
+            <span id="rnd-queue-role-pill" class="px-2.5 py-1 rounded-lg bg-obsidian border border-bourbon/40 font-mono text-[11px] text-bourbon">OWNER GATE</span>
+          </div>
+          <div id="rnd-approval-queue-list" class="space-y-3 flex-1 overflow-y-auto max-h-[460px] pr-1"></div>
+        </div>
+      </div>
+    </section>
 
         <!-- Right (xl:col-span-6): Bar Manager Cocktail R&D Spec Builder -->
         <div class="xl:col-span-6 carbon-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
@@ -998,6 +969,17 @@
             </div>
 
             <!-- Owner-Isolated Guardrail & PIN Controls -->
+            <div id="bar-installer-feature-toggles" class="rounded-xl bg-obsidian border border-titanium p-3.5 space-y-2 text-xs font-mono">
+              <div class="text-[10px] uppercase text-bourbon font-extrabold">Installer Feature & Permission Toggles</div>
+              <label class="flex items-center justify-between gap-2 text-slate-200">
+                <span>Cocktail R&D & Live POS Push</span>
+                <input id="bar-toggle-rnd" type="checkbox" checked onchange="renderAllViews()" class="accent-bourbon" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-slate-200">
+                <span>0.1-Tenth Count & Citrus Sleeper</span>
+                <input id="bar-toggle-sleeper" type="checkbox" checked onchange="renderAllViews()" class="accent-bourbon" />
+              </label>
+            </div>
             <div id="owner-vault-controls" class="rounded-xl bg-obsidian border border-bourbon/40 p-4 space-y-3">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-bourbon">Owner Customizable Guardrails</span>
