@@ -754,21 +754,14 @@
     <!-- ======================================================================= -->
     <!-- TAB 5 — BAR LABOR PACING, BULK CATALOG IMPORTER & GUARDRAIL CONFIG      -->
     <!-- ======================================================================= -->
-    <section id="tab-5" class="bar-tab-panel hidden space-y-6">
+   <section id="tab-5" class="bar-tab-panel hidden space-y-6">
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <!-- Bar Labor Pacing + 60-Second Bulk SKU Importer (7 Cols) -->
         <div class="xl:col-span-7 space-y-6">
           <div class="carbon-card rounded-2xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-titanium pb-3">
               <div>
-                <h2 class="text-base font-extrabold text-white">Bartender & Barback Labor Pacing (SPLH & Labor %)</h2>
-                <p class="text-xs text-slate-400">Reads <code class="text-bourbon">timeclock_shifts</code> + beverage <code class="text-bourbon">orders</code> (or manual standalone shift entry).</p>
-              </div>
-              <div class="flex items-center gap-2 text-xs">
-                <input id="manual-shift-role" type="text" placeholder="Bartender / Barback" class="carbon-input rounded-lg px-2.5 py-1 text-xs w-36" />
-                <input id="manual-shift-hrs" type="number" step="0.5" min="0.5" placeholder="Hrs" class="carbon-input rounded-lg px-2 py-1 text-xs font-mono w-16" />
-                <input id="manual-shift-rate" type="number" step="0.5" min="2.13" placeholder="$/Hr" class="carbon-input rounded-lg px-2 py-1 text-xs font-mono w-20" />
-                <button type="button" onclick="logStandaloneBarShift()" class="px-3 py-1.5 rounded-lg bg-bourbon text-obsidian font-extrabold text-xs">+ Shift</button>
+                <h2 class="text-base font-extrabold text-white">Bartender & Barback Labor Pacing (POS Single Source of Truth)</h2>
+                <p class="text-xs text-slate-400">Driven directly from POS `timeclock_shifts` and beverage `orders`.</p>
               </div>
             </div>
             <div class="overflow-x-auto max-h-60">
@@ -787,74 +780,59 @@
             </div>
           </div>
 
-          <!-- 60-Second Bulk CSV / Paste SKU Importer -->
           <div class="carbon-card rounded-2xl p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-titanium pb-3">
               <div>
-                <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">60-Second Bulk Beverage Catalog CSV / Paste Importer</h3>
-                <p class="text-xs text-slate-400">Columns: <code class="text-bourbon">brand_name, category_bucket, storage_zone, container_type, unit_cost, standard_pour_price, vip_bottle_price, par_units, on_hand_units</code></p>
+                <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Bar / KM POS Inventory Workflow</h3>
+                <p class="text-xs text-slate-400">Accumulates onto standing prior inventory across Tabs 02, 03 & 04 using dynamic core-spine SKUs.</p>
               </div>
-              <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-gunmetal hover:bg-slatepanel border border-bourbon/50 text-bourbon text-xs font-bold">
-                📂 Load CSV File
-                <input type="file" accept=".csv,.txt" class="hidden" onchange="handleBulkCatalogCsvFile(event)" />
-              </label>
             </div>
-            <textarea id="bulk-sku-paste" rows="5" placeholder="brand_name,category_bucket,storage_zone,container_type,unit_cost,standard_pour_price,vip_bottle_price,par_units,on_hand_units" class="w-full carbon-input rounded-xl p-3 text-xs font-mono"></textarea>
-            <button type="button" onclick="importBulkCatalogPaste(this)" class="w-full py-2.5 rounded-xl bg-bourbon hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase tracking-wider transition">
-              ⚡ Bulk Upsert SKUs into liquor_inventory
-            </button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Active Invoice Reference</label>
+                <input id="bar-invoice-ref-input" type="text" placeholder="INV-001" class="w-full carbon-input rounded-xl px-3 py-2 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Invoice Image Upload</label>
+                <input id="bar-invoice-image-input" type="file" accept="image/*" class="w-full carbon-input rounded-xl px-2.5 py-1.5 text-xs font-mono" />
+              </div>
+            </div>
+            <div id="bar-uploaded-invoices-list" class="rounded-xl bg-obsidian border border-titanium p-2.5 font-mono text-xs text-slate-400">
+              0 invoice images queued for Owner Portal submission.
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" onclick="startBarInventoryAccumulation()" class="px-3.5 py-2 rounded-xl bg-gunmetal hover:bg-slatepanel border border-bourbon/50 text-bourbon text-xs font-extrabold uppercase transition">
+                Start Inventory
+              </button>
+              <button type="button" onclick="completeBarInvoiceWithUpload()" class="px-3.5 py-2 rounded-xl bg-gunmetal hover:bg-slatepanel border border-emeraldVault/50 text-emeraldVault text-xs font-extrabold uppercase transition">
+                Completed Invoice
+              </button>
+              <button type="button" onclick="submitBarInventoryToOwnerPortal(this)" class="px-4 py-2 rounded-xl bg-bourbon hover:bg-amber-400 text-obsidian text-xs font-extrabold uppercase transition">
+                Submit
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Sovereign Vault & Dual-Guardrail Governance Config (5 Cols) -->
         <div class="xl:col-span-5 carbon-card rounded-2xl p-5 space-y-4">
           <div class="border-b border-titanium pb-3 flex items-center justify-between">
             <div>
               <h2 class="text-base font-extrabold text-white">Vault & Sovereign Guardrail Config</h2>
-              <p class="text-xs text-slate-400">Pre-wired to <code class="text-emeraldVault">rehg-pos-core</code> with live venue switcher</p>
+              <p class="text-xs text-slate-400">Installer-locked connection • Multi-unit Discovered Active Venues</p>
             </div>
           </div>
 
           <div class="space-y-3 text-xs">
             <div>
-              <label class="block text-[10px] uppercase text-bourbon font-extrabold mb-1">Active Venue Scope (Live Selector + Custom ID)</label>
+              <label class="block text-[10px] uppercase text-bourbon font-extrabold mb-1">Discovered Active Venues</label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <select id="cfg-venue-select" onchange="selectKnownVenue(this.value)" class="carbon-input rounded-xl px-3 py-2 text-xs font-mono"></select>
-                <input id="cfg-venue-id" list="known-venues-datalist" type="text" placeholder="Venue UUID or Slug" class="carbon-input rounded-xl px-3 py-2 text-xs font-mono" />
+                <input id="cfg-venue-id" list="known-venues-datalist" type="text" readonly class="carbon-input rounded-xl px-3 py-2 text-xs font-mono opacity-80" />
                 <datalist id="known-venues-datalist"></datalist>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Supabase URL</label>
-                <input id="cfg-sb-url" type="text" class="w-full carbon-input rounded-xl px-3 py-2 text-[11px] font-mono" />
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Publishable Key</label>
-                <input id="cfg-sb-key" type="password" autocomplete="new-password" class="w-full carbon-input rounded-xl px-3 py-2 text-[11px] font-mono" />
-              </div>
-            </div>
-
-            <!-- Owner-Isolated Guardrail & PIN Controls -->
-            <div id="bar-installer-feature-toggles" class="rounded-xl bg-obsidian border border-titanium p-3.5 space-y-2 text-xs font-mono">
-              <div class="text-[10px] uppercase text-bourbon font-extrabold">Installer Feature & Permission Toggles</div>
-              <label class="flex items-center justify-between gap-2 text-slate-200">
-                <span>Cocktail R&D & Live POS Push</span>
-                <input id="bar-toggle-rnd" type="checkbox" checked onchange="renderAllViews()" class="accent-bourbon" />
-              </label>
-              <label class="flex items-center justify-between gap-2 text-slate-200">
-                <span>0.1-Tenth Count & Citrus Sleeper</span>
-                <input id="bar-toggle-sleeper" type="checkbox" checked onchange="renderAllViews()" class="accent-bourbon" />
-              </label>
-            </div>
             <div id="owner-vault-controls" class="rounded-xl bg-obsidian border border-bourbon/40 p-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-extrabold uppercase tracking-wider text-bourbon">Owner Customizable Guardrails</span>
-                <button type="button" onclick="restoreRehgRecommendedGuardrails()" class="px-2.5 py-1 rounded-lg bg-bourbon/20 hover:bg-bourbon/30 text-bourbon text-[10px] font-bold">
-                  Restore REHG Recommended (14% / 8%)
-                </button>
-              </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Standard Bar Pour Target %</label>
@@ -884,7 +862,7 @@
             </div>
 
             <button type="button" onclick="saveVaultAndGuardrailConfig(this)" class="w-full py-2.5 rounded-xl bg-bourbon hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase tracking-wider transition">
-              💾 Save Vault & Guardrail Configuration
+              Save Vault & Guardrail Configuration
             </button>
           </div>
         </div>
@@ -1289,8 +1267,102 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       }
     }
 
-    async function discoverDistinctVenues() {
+   async function discoverDistinctVenues() {
+      const merged = new Map();
+      (state.venuesCatalog || []).forEach(function (v) {
+        if (v && v.id) merged.set(String(v.id).toLowerCase(), v);
+      });
+      if (state.sb) {
+        for (const tbl of ['orders', 'liquor_inventory', 'menu_items']) {
+          try {
+            const res = await state.sb.from(tbl).select('venue_id').limit(250);
+            if (!res.error && Array.isArray(res.data)) {
+              res.data.forEach(function (r) {
+                const vid = r && r.venue_id ? String(r.venue_id).toLowerCase() : '';
+                if (isValidUuid(vid) && !merged.has(vid)) {
+                  merged.set(vid, { id: vid, slug: vid.slice(0, 8), name: vid.slice(0, 8) });
+                }
+              });
+            }
+          } catch (_e) {}
+        }
+      }
+      state.knownVenues = Array.from(merged.values());
       populateVenueSelectors();
+    }
+
+    function startBarInventoryAccumulation() {
+      markLocalInventoryWrite();
+      const seen = new Map();
+      (state.liquorInventory || []).forEach(function (sku) {
+        const key = String(sku.sku_code || sku.brand_name || sku.id || '').trim().toUpperCase();
+        if (!key) return;
+        const prev = seen.get(key);
+        if (prev) {
+          prev.on_hand_units = Number((Number(prev.on_hand_units || 0) + Number(sku.on_hand_units || 0)).toFixed(2));
+        } else {
+          seen.set(key, Object.assign({}, sku, { on_hand_units: Number(sku.on_hand_units || 0) }));
+        }
+      });
+      state.liquorInventory = Array.from(seen.values());
+      renderAllViews();
+      notify('Started Inventory accumulation across Tabs 02, 03 & 04 using dynamic SKUs', 'ok');
+    }
+
+    function completeBarInvoiceWithUpload() {
+      const invRef = String(document.getElementById('bar-invoice-ref-input')?.value || '').trim() || ('INV-' + Date.now().toString().slice(-5));
+      const fileEl = document.getElementById('bar-invoice-image-input');
+      const file = fileEl && fileEl.files ? fileEl.files[0] : null;
+      const pushUpload = function (dataUrl) {
+        state.queuedBarInvoiceUploads = state.queuedBarInvoiceUploads || [];
+        state.queuedBarInvoiceUploads.push({
+          invoice_ref: invRef,
+          file_name: file ? file.name : (invRef + '.jpg'),
+          image_data: dataUrl || '',
+          captured_at: new Date().toISOString()
+        });
+        const box = document.getElementById('bar-uploaded-invoices-list');
+        if (box) box.textContent = state.queuedBarInvoiceUploads.length + ' invoice image(s) queued (latest: ' + invRef + ')';
+        if (document.getElementById('bar-invoice-ref-input')) document.getElementById('bar-invoice-ref-input').value = '';
+        if (fileEl) fileEl.value = '';
+        notify('Completed ' + invRef + ' — ready for next invoice', 'ok');
+      };
+      if (file && typeof FileReader === 'function') {
+        const reader = new FileReader();
+        reader.onload = function (e) { pushUpload(String((e.target && e.target.result) || '')); };
+        reader.readAsDataURL(file);
+      } else {
+        pushUpload('');
+      }
+    }
+
+    async function submitBarInventoryToOwnerPortal(btnEl) {
+      return withAsyncLock('submit-bar-inv-portal', btnEl, '⏳ Submitting...', async function () {
+        const uploads = state.queuedBarInvoiceUploads || [];
+        const latestRef = (uploads[uploads.length - 1] && uploads[uploads.length - 1].invoice_ref) || ('BAR-PORTAL-' + Date.now().toString().slice(-5));
+        await safeInsertOrFallback('bar_invoice_receipts', {
+          venue_id: state.venueId,
+          invoice_number: latestRef,
+          vendor_name: 'POS_INVENTORY_SUBMIT',
+          units_received: (state.liquorInventory || []).reduce(function (s, i) { return s + (Number(i.on_hand_units) || 0); }, 0),
+          total_line_cost: Number(((state.lastComputedPnl && state.lastComputedPnl.activeInventoryAsset) || 0).toFixed(2)),
+          invoice_images: uploads,
+          received_date: new Date().toISOString().slice(0, 10)
+        }, null);
+        await syncPnlSnapshotToSupabase(false, null);
+        if (window.CarbonTrojanEnergizer && typeof window.CarbonTrojanEnergizer.energize === 'function') {
+          window.CarbonTrojanEnergizer.energize({
+            type: 'BAR_INVENTORY_SUBMITTED',
+            venue_id: state.venueId,
+            invoices: uploads
+          });
+        }
+        state.queuedBarInvoiceUploads = [];
+        const box = document.getElementById('bar-uploaded-invoices-list');
+        if (box) box.textContent = '0 invoice images queued for Owner Portal submission.';
+        renderAllViews();
+        notify('Submitted inventory & invoice images to Owner Portal and energized live sync', 'ok');
+      });
     }
 
     function populateVenueSelectors() {
