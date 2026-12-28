@@ -1603,110 +1603,109 @@
     }
 
     function handleStealthPinInput(inputEl) {
-      const digits = String(inputEl.value || '').replace(/\D/g, '').slice(0, 4);
-      inputEl.value = digits;
-      if (digits.length === 4) {
-        verifyStealthPin(digits);
-      }
+  const digits = String(inputEl.value || '').replace(/\D/g, '').slice(0, 4);
+  inputEl.value = digits;
+  if (digits.length === 4) {
+    verifyStealthPin(digits);
+  }
+}
+
+function verifyStealthPin(code) {
+  const masterPin = '2424';
+  const ceoFallbackPin = '1316';
+  const configuredOwner = String(state.ownerPin || '2424').trim();
+  const configuredMkt = String(state.mktPin || '3131').trim();
+
+  if (code === masterPin || code === ceoFallbackPin || code === configuredOwner) {
+    wipePinInput();
+    unlockSessionWithRole('OWNER');
+    return;
+  }
+  if (code === configuredMkt) {
+    wipePinInput();
+    unlockSessionWithRole('MARKETING');
+    return;
+  }
+
+  wipePinInput();
+  const shell = document.getElementById('pin-pill-shell');
+  if (shell) {
+    shell.classList.remove('pin-shake');
+    void shell.offsetWidth;
+    shell.classList.add('pin-shake');
+  }
+}
+
+function unlockSessionWithRole(role) {
+  const upper = String(role || 'OWNER').toUpperCase();
+  state.role = (upper === 'MARKETING' || upper === 'PIN_MKT' || upper === 'PIN-MKT') ? 'MARKETING' : 'OWNER';
+  document.getElementById('pin-gate-overlay').classList.add('hidden');
+  document.getElementById('app-header').classList.remove('hidden');
+  document.getElementById('app-main').classList.remove('hidden');
+  applyRoleIsolationUI();
+  refreshAllTelemetry(false);
+}
+
+function lockSession() {
+  state.role = null;
+  wipePinInput();
+  document.getElementById('app-header').classList.add('hidden');
+  document.getElementById('app-main').classList.add('hidden');
+  document.getElementById('pin-gate-overlay').classList.remove('hidden');
+  setTimeout(focusPinInput, 60);
+}
+// === END OF PART 4 ===
+function applyRoleIsolationUI() {
+  const isOwner = state.role === 'OWNER';
+  const badge = document.getElementById('header-role-badge');
+  if (badge) {
+    if (isOwner) {
+      badge.textContent = 'SOVEREIGN C-SUITE';
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-feederCyan/15 text-feederCyan border border-feederCyan/40';
+    } else {
+      badge.textContent = 'MARKETING (PIN-MKT) CONCIERGE';
+      badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-emeraldVault/15 text-emeraldVault border border-emeraldVault/40';
     }
+  }
 
-    function verifyStealthPin(code) {
-      const masterPin = '2424';
-      const ceoFallbackPin = '1316';
-      const configuredOwner = String(state.ownerPin || '2424').trim();
-      const configuredMkt = String(state.mktPin || '3131').trim();
+  document.querySelectorAll('.owner-only-el').forEach(el => {
+    if (isOwner) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  });
 
-      if (code === masterPin || code === ceoFallbackPin || code === configuredOwner) {
-        wipePinInput();
-        unlockSessionWithRole('OWNER');
-        return;
-      }
-      if (code === configuredMkt) {
-        wipePinInput();
-        unlockSessionWithRole('PIN_MKT');
-        return;
-      }
-
-      // Wrong PIN: shake stealth pill & wipe cleanly
-      wipePinInput();
-      const shell = document.getElementById('pin-pill-shell');
-      if (shell) {
-        shell.classList.remove('pin-shake');
-        void shell.offsetWidth;
-        shell.classList.add('pin-shake');
-      }
+  // Tab 4 Role-Isolated Right Card (Owner Fraud Gate vs PIN-MKT Status Tracker)
+  const ownerGate = document.getElementById('owner-settlement-gate-panel');
+  const mktStatus = document.getElementById('mkt-settlement-status-panel');
+  if (ownerGate && mktStatus) {
+    if (isOwner) {
+      ownerGate.classList.remove('hidden');
+      ownerGate.classList.add('flex');
+      mktStatus.classList.add('hidden');
+      mktStatus.classList.remove('flex');
+    } else {
+      ownerGate.classList.add('hidden');
+      ownerGate.classList.remove('flex');
+      mktStatus.classList.remove('hidden');
+      mktStatus.classList.add('flex');
     }
+  }
 
-    function unlockSessionWithRole(role) {
-      state.role = role;
-      document.getElementById('pin-gate-overlay').classList.add('hidden');
-      document.getElementById('app-header').classList.remove('hidden');
-      document.getElementById('app-main').classList.remove('hidden');
-      applyRoleIsolationUI();
-      refreshAllTelemetry(false);
-    }
-
-    function lockSession() {
-      state.role = null;
-      wipePinInput();
-      document.getElementById('app-header').classList.add('hidden');
-      document.getElementById('app-main').classList.add('hidden');
-      document.getElementById('pin-gate-overlay').classList.remove('hidden');
-      setTimeout(focusPinInput, 60);
-    }
-    // === END OF PART 4 ===
-    function applyRoleIsolationUI() {
-      const isOwner = state.role === 'OWNER';
-      const badge = document.getElementById('header-role-badge');
-      if (badge) {
-        if (isOwner) {
-          badge.textContent = 'SOVEREIGN C-SUITE';
-          badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-feederCyan/15 text-feederCyan border border-feederCyan/40';
-        } else {
-          badge.textContent = 'PIN-MKT CONCIERGE & MARKETING';
-          badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-emeraldVault/15 text-emeraldVault border border-emeraldVault/40';
-        }
-      }
-
-      document.querySelectorAll('.owner-only-el').forEach(el => {
-        if (isOwner) el.classList.remove('hidden');
-        else el.classList.add('hidden');
-      });
-
-      // Tab 4 Role-Isolated Right Card (Owner Fraud Gate vs PIN-MKT Status Tracker)
-      const ownerGate = document.getElementById('owner-settlement-gate-panel');
-      const mktStatus = document.getElementById('mkt-settlement-status-panel');
-      if (ownerGate && mktStatus) {
-        if (isOwner) {
-          ownerGate.classList.remove('hidden');
-          ownerGate.classList.add('flex');
-          mktStatus.classList.add('hidden');
-          mktStatus.classList.remove('flex');
-        } else {
-          ownerGate.classList.add('hidden');
-          ownerGate.classList.remove('flex');
-          mktStatus.classList.remove('hidden');
-          mktStatus.classList.add('flex');
-        }
-      }
-
-      // Tab 5 Role-Isolated GAS Provisioner & Guardrail Config
-      const ownerGas = document.getElementById('owner-gas-bridge-panel');
-      const mktGas = document.getElementById('mkt-gas-locked-panel');
-      const ownerGuard = document.getElementById('owner-guardrail-controls');
-      const mktGuard = document.getElementById('mkt-guardrail-readonly');
-      if (ownerGas && mktGas) {
-        ownerGas.classList.toggle('hidden', !isOwner);
-        ownerGas.classList.toggle('flex', isOwner);
-        mktGas.classList.toggle('hidden', isOwner);
-        mktGas.classList.toggle('flex', !isOwner);
-      }
-      if (ownerGuard && mktGuard) {
-        ownerGuard.classList.toggle('hidden', !isOwner);
-        mktGuard.classList.toggle('hidden', isOwner);
-      }
-    }
-
+  // Tab 5 Role-Isolated GAS Provisioner & Guardrail Config
+  const ownerGas = document.getElementById('owner-gas-bridge-panel');
+  const mktGas = document.getElementById('mkt-gas-locked-panel');
+  const ownerGuard = document.getElementById('owner-guardrail-controls');
+  const mktGuard = document.getElementById('mkt-guardrail-readonly');
+  if (ownerGas && mktGas) {
+    ownerGas.classList.toggle('hidden', !isOwner);
+    ownerGas.classList.toggle('flex', isOwner);
+    mktGas.classList.toggle('hidden', isOwner);
+    mktGas.classList.toggle('flex', !isOwner);
+  }
+  if (ownerGuard && mktGuard) {
+    ownerGuard.classList.toggle('hidden', !isOwner);
+    mktGuard.classList.toggle('hidden', isOwner);
+  }
+}
     // =========================================================================
     // NAVIGATION, INGESTION MODE, MULTI-TENANT SCOPE & DATE HORIZON
     // =========================================================================
