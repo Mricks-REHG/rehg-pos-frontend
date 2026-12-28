@@ -189,17 +189,17 @@
 
   <script>
     // Self-contained gate handler so PIN entry never breaks
-    window._pinGateBusy = false;
-    window.handleNativePinInput = async function (inputEl) {
-      const clean = String(inputEl.value || '').replace(/\D/g, '').slice(0, 4);
-      if (inputEl.value !== clean) inputEl.value = clean;
-      if (typeof state !== 'undefined') state.enteredPin = clean;
-      if (clean.length === 4 && !window._pinGateBusy) {
-        if (typeof submitPinGate === 'function') {
-          await submitPinGate();
-        }
-      }
-    };
+ window._pinGateBusy = false;
+window.handleNativePinInput = async function (inputEl) {
+  const clean = String(inputEl.value || '').replace(/\D/g, '').slice(0, 4);
+  if (inputEl.value !== clean) inputEl.value = clean;
+  if (typeof state !== 'undefined') state.enteredPin = clean;
+  if (clean.length === 4 && !window._pinGateBusy) {
+    if (typeof submitPinGate === 'function') {
+      await submitPinGate();
+    }
+  }
+};
   </script>
 
   <!-- ========================================================================= -->
