@@ -1774,78 +1774,78 @@ async function fetchScopedOrFallback(tableName, orderCol = null, limitCount = 50
       }
     }
 
-    function handleStealthPinInput(inputEl) {
-      const digits = String(inputEl.value || '').replace(/[^0-9]/g, '').slice(0, 4);
-      if (inputEl.value !== digits) inputEl.value = digits;
-      if (digits.length === 4) {
-        verifyStealthPin(digits);
-      }
+   function handleStealthPinInput(inputEl) {
+  const digits = String(inputEl.value || '').replace(/[^0-9]/g, '').slice(0, 4);
+  if (inputEl.value !== digits) inputEl.value = digits;
+  if (digits.length === 4) {
+    verifyStealthPin(digits);
+  }
+}
+
+function verifyStealthPin(pin) {
+  const pill = document.getElementById('stealth-pin-pill');
+  const inp = document.getElementById('stealth-pin-input');
+  const ownerMatch = (pin === MASTER_SOVEREIGN_PIN || pin === state.ownerPin);
+  const chefMatch = (!ownerMatch && pin === state.chefPin);
+
+  if (ownerMatch || chefMatch) {
+    state.role = ownerMatch ? 'OWNER' : 'MANAGER';
+    if (inp) inp.value = '';
+    const gate = document.getElementById('pin-gate-overlay');
+    if (gate) gate.classList.add('hidden');
+    applyRoleGovernanceUI();
+    refreshAllTelemetry();
+    showToast(
+      ownerMatch
+        ? 'Sovereign C-Suite Mode Unlocked — Dual Margin & Loss Sync Active.'
+        : 'Kitchen Manager Operational Mode Active (PIN-M).',
+      'emerald'
+    );
+  } else {
+    if (inp) inp.value = '';
+    if (pill) {
+      pill.classList.remove('pin-shake');
+      void pill.offsetWidth;
+      pill.classList.add('pin-shake');
+      pill.style.borderColor = '#EF4444';
+      setTimeout(() => { pill.style.borderColor = ''; }, 500);
     }
+    wipeAndFocusStealthPin();
+  }
+}
 
-    function verifyStealthPin(pin) {
-      const pill = document.getElementById('stealth-pin-pill');
-      const inp = document.getElementById('stealth-pin-input');
-      const ownerMatch = (pin === MASTER_SOVEREIGN_PIN || pin === state.ownerPin);
-      const chefMatch = (!ownerMatch && pin === state.chefPin);
+function lockOutSession() {
+  state.role = null;
+  const gate = document.getElementById('pin-gate-overlay');
+  if (gate) gate.classList.remove('hidden');
+  wipeAndFocusStealthPin();
+}
 
-      if (ownerMatch || chefMatch) {
-        state.role = ownerMatch ? 'OWNER' : 'CHEF';
-        if (inp) inp.value = '';
-        const gate = document.getElementById('pin-gate-overlay');
-        if (gate) gate.classList.add('hidden');
-        applyRoleGovernanceUI();
-        refreshAllTelemetry();
-        showToast(
-          ownerMatch
-            ? 'Sovereign C-Suite Mode Unlocked — Dual Margin & Loss Sync Active.'
-            : 'Exec Chef / KM Operational Mode Active (PIN-M).',
-          'emerald'
-        );
-      } else {
-        if (inp) inp.value = '';
-        if (pill) {
-          pill.classList.remove('pin-shake');
-          void pill.offsetWidth;
-          pill.classList.add('pin-shake');
-          pill.style.borderColor = '#EF4444';
-          setTimeout(() => { pill.style.borderColor = ''; }, 500);
-        }
-        wipeAndFocusStealthPin();
-      }
+function applyRoleGovernanceUI() {
+  const isOwner = state.role === 'OWNER';
+  document.querySelectorAll('.owner-only').forEach(el => {
+    el.classList.toggle('hidden', !isOwner);
+  });
+  document.querySelectorAll('.chef-only').forEach(el => {
+    el.classList.toggle('hidden', isOwner);
+  });
+
+  const roleBadge = document.getElementById('header-role-badge');
+  if (roleBadge) {
+    if (isOwner) {
+      roleBadge.textContent = 'SOVEREIGN C-SUITE';
+      roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-sovereign/15 text-sovereign border border-sovereign/40';
+    } else {
+      roleBadge.textContent = 'KITCHEN MANAGER (PIN-M)';
+      roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
     }
+  }
 
-    function lockOutSession() {
-      state.role = null;
-      const gate = document.getElementById('pin-gate-overlay');
-      if (gate) gate.classList.remove('hidden');
-      wipeAndFocusStealthPin();
-    }
-
-    function applyRoleGovernanceUI() {
-      const isOwner = state.role === 'OWNER';
-      document.querySelectorAll('.owner-only').forEach(el => {
-        el.classList.toggle('hidden', !isOwner);
-      });
-      document.querySelectorAll('.chef-only').forEach(el => {
-        el.classList.toggle('hidden', isOwner);
-      });
-
-      const roleBadge = document.getElementById('header-role-badge');
-      if (roleBadge) {
-        if (isOwner) {
-          roleBadge.textContent = 'SOVEREIGN C-SUITE';
-          roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-sovereign/15 text-sovereign border border-sovereign/40';
-        } else {
-          roleBadge.textContent = 'EXEC CHEF / KM (PIN-M)';
-          roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
-        }
-      }
-
-      const countColHeader = document.getElementById('count-col-header-dynamic');
-      if (countColHeader) {
-        countColHeader.textContent = isOwner ? 'Forensic Variance $' : 'Par Restock Status';
-      }
-    }
+  const countColHeader = document.getElementById('count-col-header-dynamic');
+  if (countColHeader) {
+    countColHeader.textContent = isOwner ? 'Forensic Variance $' : 'Par Restock Status';
+  }
+}
 // === END OF PART 4 ===
     // =========================================================================
     // 5. NAVIGATION, DUAL-MODE INGESTION, PERIOD FILTERS & GUARDRAIL SYNC
