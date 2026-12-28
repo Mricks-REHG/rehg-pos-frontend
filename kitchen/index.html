@@ -211,31 +211,9 @@
             <input id="filter-date-end" type="date" onchange="refreshAllTelemetry()" class="carbon-input rounded-lg px-2.5 py-1.5 text-xs font-mono" />
           </div>
         </div>
-
-       <!-- Live POS Mode + Period Controls -->
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex p-1 bg-[#0B101E] border border-slate-800 rounded-lg gap-1">
-            <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-[#10B981] text-[#050811]">
-              ⚡ CARBON POS LIVE AUTOPILOT
-            </button>
-          </div>
-
-          <div class="inline-flex p-1 bg-[#0B101E] border border-slate-800 rounded-lg gap-1">
-            <button type="button" data-period="TODAY" onclick="setPeriodFilter('TODAY')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/50">Today</button>
-            <button type="button" data-period="WTD" onclick="setPeriodFilter('WTD')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white border border-transparent">WTD</button>
-            <button type="button" data-period="MTD" onclick="setPeriodFilter('MTD')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white border border-transparent">MTD</button>
-            <button type="button" data-period="CUSTOM" onclick="setPeriodFilter('CUSTOM')" class="period-btn px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white border border-transparent">Custom</button>
-          </div>
-
-          <div id="custom-date-wrap" class="hidden items-center gap-1.5">
-            <input id="filter-date-start" type="date" onchange="refreshAllTelemetry()" class="carbon-input rounded-lg px-2.5 py-1.5 text-xs font-mono" />
-            <span class="text-slate-500 text-xs">→</span>
-            <input id="filter-date-end" type="date" onchange="refreshAllTelemetry()" class="carbon-input rounded-lg px-2.5 py-1.5 text-xs font-mono" />
-          </div>
-        </div>
-
+        
         <!-- Executive Action Buttons -->
-        <<div class="flex flex-wrap items-center gap-2">
+       <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="refreshAllTelemetry()" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-[#10B981]/50 text-[#10B981] text-xs font-bold transition">
             🔄 Sync Core
           </button>
@@ -249,6 +227,7 @@
             🔒 Lock Out
           </button>
         </div>
+      </div>
 
       <!-- 2. FULL-WIDTH SEGMENTED TITANIUM COMMAND RAIL -->
       <nav aria-label="Carbon Kitchen Navigation" class="w-full grid grid-cols-2 lg:grid-cols-5 gap-1.5 p-1.5 bg-[#0B101E]/95 border border-slate-800/80 rounded-xl">
@@ -2541,33 +2520,6 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       } else {
         finishEntry('');
       }
-    }
-
-    async function submitKitchenInventoryToOwnerPortal() {
-      const uploads = state.queuedInvoiceUploads || [];
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
-      await safeInsertOrUpsert('kitchen_invoice_receipts', {
-        venue_id: state.venueId,
-        invoice_number: uploads[uploads.length - 1]?.invoice_ref || ('PORTAL-' + Date.now().toString().slice(-5)),
-        purveyor: 'POS_INVENTORY_SUBMIT',
-        qty_received: state.inventory.reduce((s, i) => s + (Number(i.on_hand) || 0), 0),
-        total_line_cost: Number(state.lastMetrics.walkInAssetValue.toFixed(2)),
-        invoice_images: uploads,
-        created_at: new Date().toISOString()
-      });
-      await pushRealtimePnlSnapshot('KITCHEN_INVENTORY_PORTAL_SUBMIT');
-      if (window.CarbonTrojanEnergizer && typeof window.CarbonTrojanEnergizer.energize === 'function') {
-        window.CarbonTrojanEnergizer.energize({
-          type: 'KITCHEN_INVENTORY_SUBMITTED',
-          venue_id: state.venueId,
-          invoices: uploads
-        }, 'KITCHEN');
-      }
-      state.queuedInvoiceUploads = [];
-      const listEl = document.getElementById('km-uploaded-invoices-list');
-      if (listEl) listEl.textContent = '0 invoice images queued for Owner Portal submission.';
-      computeAndRenderAll();
-      showToast('Submitted inventory & invoice images to Owner Portal and triggered live sync across tabs.');
     }
 
     function renderTab1Dashboard(bucketStats) {
