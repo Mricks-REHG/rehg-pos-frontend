@@ -1445,7 +1445,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       if (inp) inp.focus();
     }
 
-    function handleGatePinInput(inputEl) {
+   function handleGatePinInput(inputEl) {
       const digits = String(inputEl.value || '').replace(/\D/g, '').slice(0, 4);
       inputEl.value = digits;
       if (digits.length === 4) {
@@ -1482,7 +1482,8 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
     }
 
     function unlockWithRole(roleName) {
-      state.role = roleName;
+      const upper = String(roleName || 'OWNER').toUpperCase();
+      state.role = (upper === 'MANAGER' || upper === 'PIN-M' || upper === 'MOD' || upper === 'CHEF') ? 'MANAGER' : 'OWNER';
       wipePinInputClean();
       const inp = document.getElementById('gate-pin-input');
       if (inp) inp.blur();
@@ -1491,9 +1492,9 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       applyRoleIsolationUI();
       renderAllViews();
       notify(
-        roleName === 'OWNER'
+        state.role === 'OWNER'
           ? 'Sovereign Owner C-Suite Unlocked — Live POS Push & Shrinkage/Sleeper Active'
-          : 'Bar Manager Operational Mode (PIN-M) Active — Par, PO & R&D Enabled',
+          : 'Manager Operational Mode (PIN-M) Active — Par, PO & R&D Enabled',
         'ok'
       );
     }
@@ -1505,7 +1506,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       if (overlay) overlay.classList.remove('hidden');
       setTimeout(focusGatePinInput, 60);
     }
-
     function applyRoleIsolationUI() {
       const isOwner = state.role === 'OWNER';
       const badge = document.getElementById('role-badge');
@@ -1514,7 +1514,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
           badge.textContent = 'SOVEREIGN OWNER';
           badge.className = 'ml-0.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-bourbon/20 text-bourbon border border-bourbon/50';
         } else {
-          badge.textContent = 'BAR MANAGER (PIN-M)';
+          badge.textContent = 'MANAGER (PIN-M)';
           badge.className = 'ml-0.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-800 text-slate-200 border border-titanium';
         }
       }
@@ -1536,6 +1536,55 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
           ? 'Owner View: Commits physical count + silently syncs missing oz, cans, water & citrus sleepers to CARBON™ | LOSS & Real-Time P&L.'
           : 'Operational View (PIN-M): Updates live shelf counts, restock par needs & prep logs.';
       }
+    }
+
+    async function getModuleEntitlements() {
+      const activeVenueUuid = resolveVenueId();
+      const sb = resolveDbClient();
+      const installerOpen = typeof window.isInstallerSessionActive !== "undefined" && Boolean(window.isInstallerSessionActive);
+      const baseState = {
+        venue_id: activeVenueUuid,
+        bar_enabled: installerOpen,
+        kitchen_enabled: installerOpen,
+        loss_enabled: installerOpen,
+        feeder_enabled: installerOpen,
+        plan_tier: installerOpen ? "INSTALLER_1985" : "POS_CORE_DAY1"
+      };
+      if (!sb || !activeVenueUuid) return baseState;
+
+      try {
+        const [entRes, modRes, guardRes, alertRes] = await Promise.all([
+          sb.from("venue_entitlements").select("*").eq("venue_id", activeVenueUuid).maybeSingle(),
+          sb.from("venue_module_entitlements").select("*").eq("venue_id", activeVenueUuid).maybeSingle(),
+          sb.from("venue_bar_guardrails").select("*").eq("venue_id", activeVenueUuid).maybeSingle(),
+          sb.from("venue_alert_settings").select("*").eq("venue_id", activeVenueUuid).maybeSingle()
+        ]);
+        const merged = Object.assign(
+          {},
+          baseState,
+          (entRes && !entRes.error && entRes.data) || {},
+          (modRes && !modRes.error && modRes.data) || {}
+        );
+        const posGuard = Object.assign(
+          {},
+          (alertRes && !alertRes.error && alertRes.data) || {},
+          (guardRes && !guardRes.error && guardRes.data) || {}
+        );
+        if (typeof state !== "undefined" && state && state.guardrails && posGuard) {
+          if (Number(posGuard.bar_pour_target_pct) > 0) state.guardrails.bar_pour_target_pct = Number(posGuard.bar_pour_target_pct);
+          if (Number(posGuard.vip_bottle_target_pct) > 0) state.guardrails.vip_bottle_target_pct = Number(posGuard.vip_bottle_target_pct);
+          if (posGuard.draft_foam_loss_pct != null) state.guardrails.draft_foam_loss_pct = Number(posGuard.draft_foam_loss_pct);
+          if (Number(posGuard.bar_labor_target_pct) > 0) state.guardrails.bar_labor_target_pct = Number(posGuard.bar_labor_target_pct);
+        }
+        if (installerOpen) {
+          merged.bar_enabled = true;
+          merged.kitchen_enabled = true;
+          merged.loss_enabled = true;
+          merged.feeder_enabled = true;
+        }
+        return merged;
+      } catch (_e) {}
+      return baseState;
     }
 
     // =========================================================================
