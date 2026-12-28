@@ -1380,9 +1380,10 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
     // =========================================================================
     // 1. LOCKED REHG-POS-CORE CONSTANTS & SAFE ESCAPING
     // =========================================================================
-    const DEFAULT_SUPABASE_URL = 'https://ruvyxmpokjdzkagbltac.supabase.co';
-    const DEFAULT_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dnl4bXBva2pkemthZ2JsdGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NzMyNjQsImV4cCI6MjExMDQ0OTI2NH0.boILrcxFURxXBL6zvWgTaMZHFkO8QmfUMq2X1B1XugQ';
-    const DEFAULT_VENUE_ID = 'CARBON_HQ';
+const DEFAULT_SUPABASE_URL = 'https://ruvyxmpokjdzkagbltac.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dnl4bXBva2pkemthZ2JsdGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5NzMyNDAsImV4cCI6MjA4OTU0OTI0MH0.2jA5wP260s4p_k7Q6t7d_b3m2n1o0p9q8r7s6t5u4v3w2x1y0z';
+const DEFAULT_VENUE_ID = 'CARBON_HQ';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const MASTER_SOVEREIGN_PIN = '2424';
     const DEFAULT_CHEF_PIN = '5555';
     const REHG_RECOMMENDED_DINING_TARGET = 28.0;
@@ -1452,33 +1453,47 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
       return n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     }
 
-    function sanitizeVenueId(raw) {
-      if (!raw || typeof raw !== 'string') return DEFAULT_VENUE_ID;
-      const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, '');
-      if (cleaned.length < 3) return DEFAULT_VENUE_ID;
-      return cleaned;
-    }
+   function sanitizeVenueId(raw) {
+  if (!raw || typeof raw !== 'string') return DEFAULT_VENUE_ID;
+  const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, '');
+  if (cleaned.length < 3) return DEFAULT_VENUE_ID;
+  return cleaned;
+}
 
-    function resolveInitialVenueId() {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        // STRICT: ONLY parse ?venue= or ?venue_id= (NEVER ?v= cache-busters)
-        const urlVenue = params.get('venue') || params.get('venue_id');
-        if (urlVenue) {
-          const valid = sanitizeVenueId(urlVenue);
-          localStorage.setItem(STORAGE_KEYS.VENUE_ID, valid);
-          return valid;
-        }
-        const stored = localStorage.getItem(STORAGE_KEYS.VENUE_ID);
-        const healed = sanitizeVenueId(stored || DEFAULT_VENUE_ID);
-        if (stored !== healed) {
-          localStorage.setItem(STORAGE_KEYS.VENUE_ID, healed);
-        }
-        return healed;
-      } catch (_e) {
-        return DEFAULT_VENUE_ID;
-      }
+function slugifyTenant(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+function resolveInitialVenueId() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramVenueId = String(params.get('venue_id') || '').trim();
+    const paramVenue = String(params.get('venue') || '').trim();
+    if (paramVenueId && UUID_PATTERN.test(paramVenueId)) {
+      const uuidLower = paramVenueId.toLowerCase();
+      localStorage.setItem('rehg_kitchen_venue_uuid', uuidLower);
+      return uuidLower;
     }
+    if (paramVenue) {
+      const valid = sanitizeVenueId(paramVenue);
+      localStorage.setItem(STORAGE_KEYS.VENUE_ID, valid);
+      return valid;
+    }
+    const stored = localStorage.getItem(STORAGE_KEYS.VENUE_ID);
+    const healed = sanitizeVenueId(stored || DEFAULT_VENUE_ID);
+    if (stored !== healed) {
+      localStorage.setItem(STORAGE_KEYS.VENUE_ID, healed);
+    }
+    return healed;
+  } catch (_e) {
+    return DEFAULT_VENUE_ID;
+  }
+}
 
     // =========================================================================
     // 2. CENTRAL RUNTIME STATE (ZERO MOCK DATA)
@@ -1624,54 +1639,79 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
     }
 
     // Resilient reader: attempts .eq('venue_id', state.venueId), seamlessly falls back to unscoped .select('*') on 400/42703
-    async function fetchScopedOrFallback(tableName, orderCol = null, limitCount = 500) {
-      if (!state.sbClient || state.missingTableCache.has(tableName)) {
-        return { rows: [], live: false };
-      }
-      try {
-        // Attempt 1: Scoped by venue_id unless cached as unscoped base POS table
-        if (!state.unscopedTableCache.has(tableName)) {
-          const isUuidVenue = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.venueId || '').trim());
-        let q = state.sbClient.from(tableName).select('*');
-        if (isUuidVenue) q = q.eq('venue_id', state.venueId);
-          if (orderCol) q = q.order(orderCol, { ascending: false });
-          if (limitCount) q = q.limit(limitCount);
-          const { data, error } = await q;
-          if (!error && Array.isArray(data)) {
-            return { rows: data, live: true };
-          }
-          if (error) {
-            const msg = String(error.message || '') + ' ' + String(error.details || '');
-            const code = String(error.code || '');
-            if (code === '42P01' || code === 'PGRST205' || msg.toLowerCase().includes('does not exist') || msg.toLowerCase().includes('could not find the table')) {
-              state.missingTableCache.add(tableName);
-              return { rows: [], live: false };
-            }
-            // Missing venue_id or orderCol -> remember unscoped fallback
-            state.unscopedTableCache.add(tableName);
-          }
-        }
-
-        // Attempt 2: Unscoped .select('*') without risky order column
-        let qFallback = state.sbClient.from(tableName).select('*');
-        if (limitCount) qFallback = qFallback.limit(limitCount);
-        const { data: fbData, error: fbErr } = await qFallback;
-        if (!fbErr && Array.isArray(fbData)) {
-          const isUuidFilter = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.venueId || '').trim());
-              const filtered = isUuidFilter ? fbData.filter(r => !r.venue_id || String(r.venue_id).toLowerCase() === String(state.venueId).trim().toLowerCase()) : fbData;
-          return { rows: filtered, live: true };
-        }
-        if (fbErr) {
-          const code = String(fbErr.code || '');
-          if (code === '42P01' || code === 'PGRST205') {
-            state.missingTableCache.add(tableName);
-          }
-        }
-        return { rows: [], live: false };
-      } catch (_e) {
-        return { rows: [], live: false };
+   async function resolveVenueUuidIfNeeded() {
+  if (!state.sbClient) return null;
+  if (UUID_PATTERN.test(String(state.venueId || '').trim())) {
+    const u = String(state.venueId).trim().toLowerCase();
+    state.resolvedVenueUuid = u;
+    localStorage.setItem('rehg_kitchen_venue_uuid', u);
+    return u;
+  }
+  const cached = localStorage.getItem('rehg_kitchen_venue_uuid');
+  if (cached && UUID_PATTERN.test(cached)) return cached.toLowerCase();
+  const slugCandidate = slugifyTenant(state.venueId);
+  try {
+    if (slugCandidate) {
+      const { data: vRow } = await state.sbClient
+        .from('venues')
+        .select('id, slug, name')
+        .eq('slug', slugCandidate)
+        .limit(1)
+        .maybeSingle();
+      if (vRow?.id && UUID_PATTERN.test(String(vRow.id))) {
+        const u = String(vRow.id).toLowerCase();
+        state.resolvedVenueUuid = u;
+        localStorage.setItem('rehg_kitchen_venue_uuid', u);
+        return u;
       }
     }
+  } catch (_e) {}
+  return null;
+}
+
+async function fetchScopedOrFallback(tableName, orderCol = null, limitCount = 500) {
+  if (!state.sbClient || state.missingTableCache.has(tableName)) {
+    return { rows: [], live: false };
+  }
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  try {
+    if (!state.unscopedTableCache.has(tableName)) {
+      let q = state.sbClient.from(tableName).select('*');
+      if (resolvedUuid && UUID_PATTERN.test(resolvedUuid)) q = q.eq('venue_id', resolvedUuid);
+      if (orderCol) q = q.order(orderCol, { ascending: false });
+      if (limitCount) q = q.limit(limitCount);
+      const { data, error } = await q;
+      if (!error && Array.isArray(data)) {
+        return { rows: data, live: true };
+      }
+      if (error) {
+        const msg = String(error.message || '') + ' ' + String(error.details || '');
+        const code = String(error.code || '');
+        if (code === '42P01' || code === 'PGRST205' || msg.toLowerCase().includes('does not exist') || msg.toLowerCase().includes('could not find the table')) {
+          state.missingTableCache.add(tableName);
+          return { rows: [], live: false };
+        }
+        state.unscopedTableCache.add(tableName);
+      }
+    }
+
+    let qFallback = state.sbClient.from(tableName).select('*');
+    if (limitCount) qFallback = qFallback.limit(limitCount);
+    const { data: fbData, error: fbErr } = await qFallback;
+    if (!fbErr && Array.isArray(fbData)) {
+      const filtered = resolvedUuid
+        ? fbData.filter((r) => !r.venue_id || String(r.venue_id).toLowerCase() === resolvedUuid)
+        : fbData;
+      return { rows: filtered, live: true };
+    }
+    if (fbErr && (String(fbErr.code || '') === '42P01' || String(fbErr.code || '') === 'PGRST205')) {
+      state.missingTableCache.add(tableName);
+    }
+    return { rows: [], live: false };
+  } catch (_e) {
+    return { rows: [], live: false };
+  }
+}
 
     // Resilient writer: attempts insert/upsert with venue_id, strips unknown columns or falls back cleanly
     async function safeInsertOrUpsert(tableName, payload, conflictCol = null) {
