@@ -2192,50 +2192,50 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
     }
 
     async function syncPnlSnapshotToSupabase(showToast, btnEl) {
-      return withAsyncLock('push-pnl-snapshot', btnEl, '⏳ Syncing P&L...', async function () {
-        const pnl = computeRealtimeBeveragePnl();
-        if (!state.sb || !isValidUuid(state.activeVenueUuid)) {
-          if (showToast) notify('P&L computed locally — select a provisioned UUID venue to persist', 'warn');
-          return;
-        }
-        const todayIso = new Date().toISOString().slice(0, 10);
-        const scopeKey = state.pnlPeriod || 'TODAY';
-        const payload = {
-          venue_id: state.activeVenueUuid,
-          snapshot_date: todayIso,
-          period_scope: scopeKey,
-          source_engine: 'CARBON_BAR',
-          beverage_gross_sales: Number(pnl.bevGrossSales.toFixed(2)),
-          bar_pour_sales: Number(pnl.barPourSales.toFixed(2)),
-          bar_pour_cogs: Number(pnl.barPourCogs.toFixed(2)),
-          bar_pour_pct: Number(pnl.barPourPct.toFixed(2)),
-          vip_bottle_sales: Number(pnl.vipSales.toFixed(2)),
-          vip_bottle_cogs: Number(pnl.vipCogs.toFixed(2)),
-          vip_bottle_pct: Number(pnl.vipPct.toFixed(2)),
-          staff_hydration_cost: Number(pnl.staffHydrationCost.toFixed(2)),
-          garnish_prep_cost: Number(pnl.garnishPrepCost.toFixed(2)),
-          shrinkage_variance_cost: Number(pnl.shrinkageVarianceCost.toFixed(2)),
-          bar_labor_cost: Number(pnl.barLaborCost.toFixed(2)),
-          bar_labor_pct: Number(pnl.barLaborPct.toFixed(2)),
-          net_beverage_contribution: Number(pnl.netContribution.toFixed(2)),
-          active_inventory_asset: Number(pnl.activeInventoryAsset.toFixed(2)),
-          category_mix_json: pnl.buckets
-        };
-        const existingId = state.pnlSnapshotRowIds[scopeKey];
-        let ok = false;
-        if (existingId) {
-          ok = await safeUpdateById('venue_realtime_pnl_snapshots', existingId, payload, null);
-        }
-        if (!ok) {
-          const res = await safeInsertOrFallback('venue_realtime_pnl_snapshots', payload, null);
-          ok = res.ok;
-          if (res.data && res.data.id) state.pnlSnapshotRowIds[scopeKey] = res.data.id;
-        }
-        if (showToast) {
-          notify(ok ? 'Real-Time Beverage P&L Snapshot synced to rehg-pos-core' : 'Snapshot calculated locally', ok ? 'ok' : 'warn');
-        }
-      });
+  return withAsyncLock('push-pnl-snapshot', btnEl, '⏳ Syncing P&L...', async function () {
+    const pnl = computeRealtimeBeveragePnl();
+    if (!state.sb || !isValidUuid(state.activeVenueUuid)) {
+      if (showToast) notify('P&L computed locally — select a provisioned UUID venue to persist', 'warn');
+      return;
     }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const scopeKey = state.pnlPeriod || 'TODAY';
+    const payload = {
+      venue_id: state.activeVenueUuid,
+      snapshot_date: todayIso,
+      period_scope: scopeKey,
+      source_engine: 'CARBON_BAR',
+      beverage_gross_sales: Number(pnl.bevGrossSales.toFixed(2)),
+      bar_pour_sales: Number(pnl.barPourSales.toFixed(2)),
+      bar_pour_cogs: Number(pnl.barPourCogs.toFixed(2)),
+      bar_pour_pct: Number(pnl.barPourPct.toFixed(2)),
+      vip_bottle_sales: Number(pnl.vipSales.toFixed(2)),
+      vip_bottle_cogs: Number(pnl.vipCogs.toFixed(2)),
+      vip_bottle_pct: Number(pnl.vipPct.toFixed(2)),
+      staff_hydration_cost: Number(pnl.staffHydrationCost.toFixed(2)),
+      garnish_prep_cost: Number(pnl.garnishPrepCost.toFixed(2)),
+      shrinkage_variance_cost: Number(pnl.shrinkageVarianceCost.toFixed(2)),
+      bar_labor_cost: Number(pnl.barLaborCost.toFixed(2)),
+      bar_labor_pct: Number(pnl.barLaborPct.toFixed(2)),
+      net_beverage_contribution: Number(pnl.netContribution.toFixed(2)),
+      active_inventory_asset: Number(pnl.activeInventoryAsset.toFixed(2)),
+      category_mix_json: pnl.buckets
+    };
+    const existingId = state.pnlSnapshotRowIds[scopeKey];
+    let ok = false;
+    if (existingId) {
+      ok = await safeUpdateById('venue_realtime_pnl_snapshots', existingId, payload, null);
+    }
+    if (!ok) {
+      const res = await safeInsertOrFallback('venue_realtime_pnl_snapshots', payload, null);
+      ok = res.ok;
+      if (res.data && res.data.id) state.pnlSnapshotRowIds[scopeKey] = res.data.id;
+    }
+    if (showToast) {
+      notify(ok ? 'Real-Time Beverage P&L Snapshot synced to rehg-pos-core' : 'Snapshot calculated locally', ok ? 'ok' : 'warn');
+    }
+  });
+}
 
     async function updateDualGuardrailsFromQuick() {
       if (state.role !== 'OWNER') return;
@@ -4452,7 +4452,18 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
       }
     }
 
-  window.CarbonTrojanEnergizer = {
+if (!window._carbonEnergizedBarBound) {
+      window._carbonEnergizedBarBound = true;
+      window.addEventListener('carbon:energized', function (ev) {
+        const meta = (ev && ev.detail) || {};
+        if (String(meta.source_app || '').toUpperCase() === 'CARBON_BAR') return;
+        if (typeof scheduleRealtimeBarReconcile === 'function') {
+          scheduleRealtimeBarReconcile('carbon:energized', meta);
+        }
+      });
+    }
+
+    window.CarbonTrojanEnergizer = {
       getVenueId: resolveVenueId,
       recordSilentEvent: recordSilentEvent,
       getModuleEntitlements: getModuleEntitlements,
