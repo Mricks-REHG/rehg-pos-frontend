@@ -4017,73 +4017,111 @@ window.loadLossAudits = refreshAllData;
       await persistShelfInputs(inputs, 'data-mod-shelf-idx', 'Night MOD');
     }
 
-    async function persistShelfInputs(inputs, attrName, countedBy) {
-      const shiftDate = document.getElementById('active-shift-date').value;
-      const updatedRows = [];
+   async function persistShelfInputs(inputs, attrName, countedBy) {
+  const shiftDate = document.getElementById('active-shift-date').value;
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const venueKey = resolvedUuid || state.venueId;
+  const updatedRows = [];
 
-      inputs.forEach((inp) => {
-        const idx = parseInt(inp.getAttribute(attrName), 10);
-        const item = state.shelfAudits[idx];
-        if (!item) return;
-        const val = inp.value.trim() === '' ? null : parseInt(inp.value, 10);
-        item.physical_shelf_count = val;
-        updatedRows.push({
-          venue_id: state.venueId,
-          audit_date: shiftDate,
-          period_type: 'WEEKLY_SCRUB',
-          audit_domain: item.audit_domain || 'PACKAGING',
-          sku_code: item.sku_code,
-          item_name: item.item_name,
-          packaging_category: item.packaging_category || 'DISPOSABLES',
-          unit_cogs: Number(item.unit_cogs || 0),
-          retail_unit_value: Number(item.retail_unit_value || 0),
-          par_level: Number(item.par_level || 0),
-          opening_stock: Number(item.opening_stock || 0),
-          vendor_deliveries: Number(item.vendor_deliveries || 0),
-          layer1_item_mod_burn: Number(item.layer1_item_mod_burn || 0),
-          layer2_ordermode_burn: Number(item.layer2_ordermode_burn || 0),
-          pos_theoretical_burn: Number(item.pos_theoretical_burn || 0),
-          physical_shelf_count: val,
-          counted_by: countedBy,
-          ingestion_mode: state.ingestionMode
-        });
-      });
+  inputs.forEach((inp) => {
+    const idx = parseInt(inp.getAttribute(attrName), 10);
+    const item = state.shelfAudits[idx];
+    if (!item) return;
+    const val = inp.value.trim() === '' ? null : parseInt(inp.value, 10);
+    const theo = Number(item.pos_theoretical_burn || (Number(item.layer1_item_mod_burn || 0) + Number(item.layer2_ordermode_burn || 0)));
+    const expectedEnd = Number(item.opening_stock || 0) + Number(item.vendor_deliveries || 0) - theo;
+    const unitCogs = Number(item.unit_cogs || 0);
+    const uVar = val !== null ? Number((val - expectedEnd).toFixed(3)) : null;
+    const dVar = uVar !== null ? Number((uVar * unitCogs).toFixed(2)) : null;
 
-      if (state.sb && updatedRows.length > 0) {
-        try {
-          const { error } = await state.sb.from('loss_shelf_audits').insert(updatedRows);
-          if (error) throw error;
-        } catch (err) {
-          console.warn('Shelf audit DB write note:', err.message);
+    item.physical_shelf_count = val;
+    updatedRows.push({
+      venue_id: venueKey,
+      audit_date: shiftDate,
+      period_type: 'WEEKLY_SCRUB',
+      source_engine: 'CARBON_LOSS',
+      vector_code: 'VECTOR_08_LOSS_SCRUB',
+      department: item.department || 'LOSS',
+      audit_domain: item.audit_domain || 'PACKAGING',
+      audit_vector: item.audit_vector || item.packaging_category || 'PACKAGING',
+      sku_code: item.sku_code,
+      item_name: item.item_name,
+      packaging_category: item.packaging_category || 'DISPOSABLES',
+      unit_cogs: unitCogs,
+      retail_unit_value: Number(item.retail_unit_value || 0),
+      par_level: Number(item.par_level || 0),
+      opening_stock: Number(item.opening_stock || 0),
+      vendor_deliveries: Number(item.vendor_deliveries || 0),
+      layer1_item_mod_burn: Number(item.layer1_item_mod_burn || 0),
+      layer2_ordermode_burn: Number(item.layer2_ordermode_burn || 0),
+      pos_theoretical_burn: theo,
+      physical_shelf_count: val,
+      theoretical_qty: expectedEnd,
+      counted_qty: val,
+      unit_variance: uVar,
+      dollar_variance: dVar,
+      variance_qty: uVar,
+      variance_dollars: dVar,
+      variance_cost: dVar,
+      counted_by: countedBy,
+      ingestion_mode: state.ingestionMode
+    });
+  });
+
+  if (state.sb && updatedRows.length > 0) {
+    try {
+      const { error } = await state.sb.from('loss_shelf_audits').insert(updatedRows);
+      if (error) throw error;
+    } catch (err) {
+      console.warn('Shelf audit DB write note:', err.message);
+    }
+  }
+  renderAllForensicViews();
+  showToast('Physical Shelf Counts committed to Vault.', 'emerald');
+}
+
+async function persistRecord(tableName, payload, stateArrayKey) {
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const scopedPayload = {
+    ...payload,
+    venue_id: resolvedUuid || payload.venue_id || state.venueId
+  };
+  if (tableName === 'loss_shelf_audits' || tableName === 'venue_realtime_pnl_snapshots') {
+    scopedPayload.source_engine = scopedPayload.source_engine || 'CARBON_LOSS';
+  }
+  const localCopy = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), created_at: new Date().toISOString(), ...scopedPayload };
+  state[stateArrayKey].unshift(localCopy);
+
+  if (state.sb) {
+    try {
+      const { data, error } = await state.sb.from(tableName).insert([scopedPayload]).select();
+      if (!error && data && data[0]) {
+        state[stateArrayKey][0] = data[0];
+      } else if (error && scopedPayload.no_sale_count !== undefined && tableName === 'loss_blind_drops') {
+        const fallbackPayload = { ...scopedPayload };
+        delete fallbackPayload.no_sale_count;
+        const retry = await state.sb.from(tableName).insert([fallbackPayload]).select();
+        if (!retry.error && retry.data && retry.data[0]) {
+          state[stateArrayKey][0] = { ...retry.data[0], no_sale_count: scopedPayload.no_sale_count };
         }
       }
-      renderAllForensicViews();
-      showToast('Physical Shelf Counts committed to Vault.', 'emerald');
+    } catch (err) {
+      console.warn(`Supabase insert note (${tableName}):`, err.message);
     }
+  }
+  renderAllForensicViews();
+}
 
-    async function persistRecord(tableName, payload, stateArrayKey) {
-      const localCopy = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), created_at: new Date().toISOString(), ...payload };
-      state[stateArrayKey].unshift(localCopy);
-
-      if (state.sb) {
-        try {
-          const { data, error } = await state.sb.from(tableName).insert([payload]).select();
-          if (!error && data && data[0]) {
-            state[stateArrayKey][0] = data[0];
-          } else if (error && payload.no_sale_count !== undefined && tableName === 'loss_blind_drops') {
-            const fallbackPayload = { ...payload };
-            delete fallbackPayload.no_sale_count;
-            const retry = await state.sb.from(tableName).insert([fallbackPayload]).select();
-            if (!retry.error && retry.data && retry.data[0]) {
-              state[stateArrayKey][0] = { ...retry.data[0], no_sale_count: payload.no_sale_count };
-            }
-          }
-        } catch (err) {
-          console.warn(`Supabase insert note (${tableName}):`, err.message);
-        }
-      }
-      renderAllForensicViews();
+if (!window._carbonEnergizedLossBound) {
+  window._carbonEnergizedLossBound = true;
+  window.addEventListener('carbon:energized', function (ev) {
+    const meta = (ev && ev.detail) || {};
+    if (String(meta.source_app || '').toUpperCase() === 'CARBON_LOSS') return;
+    if (typeof refreshAllData === 'function') {
+      refreshAllData();
     }
+  });
+}
 
     // =========================================================================
     // 8. BLANK HEADER-ONLY CSV TEMPLATES, PACKAGING IMPORTER & PAYROLL BRIDGE
