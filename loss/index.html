@@ -1723,64 +1723,94 @@
     // =========================================================================
     // 1. PRE-WIRED LIVE SUPABASE DEFAULTS (`rehg-pos-core`) & CLEAN ZERO STATE
     // =========================================================================
-    const DEFAULT_SUPABASE_URL = 'https://ruvyxmpokjdzkagbltac.supabase.co';
-    const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dnl4bXBva2pkemthZ2JsdGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NzMyNjQsImV4cCI6MjExMDQ0OTI2NH0.boILrcxFURxXBL6zvWgTaMZHFkO8QmfUMq2X1B1XugQ';
-    const DEFAULT_VENUE_ID = 'CARBON_HQ';
-    const MASTER_OVERRIDE_PIN = '2424';
-    const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEFAULT_SUPABASE_URL = 'https://ruvyxmpokjdzkagbltac.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dnl4bXBva2pkemthZ2JsdGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5NzMyNDAsImV4cCI6MjA4OTU0OTI0MH0.2jA5wP260s4p_k7Q6t7d_b3m2n1o0p9q8r7s6t5u4v3w2x1y0z';
+const DEFAULT_VENUE_ID = 'CARBON_HQ';
+const MASTER_OVERRIDE_PIN = '2424';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-    const _qp = new URLSearchParams(window.location.search);
-    const _urlVenue = (_qp.get('venue') || _qp.get('venue_id') || '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
-    const _rawStored = localStorage.getItem('rehg_loss_venue_id') || localStorage.getItem('carbon_loss_venue_id') || '';
-    const _cleanStored = _rawStored.replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
-    const INITIAL_VENUE_ID = _urlVenue.length >= 3
-      ? _urlVenue
-      : (!_cleanStored || _cleanStored.length < 3 || _rawStored === '2]' || _rawStored === '2' || _cleanStored === 'DEFAULT_VENUE')
-        ? DEFAULT_VENUE_ID
-        : _cleanStored;
-    localStorage.setItem('rehg_loss_venue_id', INITIAL_VENUE_ID);
-    localStorage.setItem('carbon_loss_venue_id', INITIAL_VENUE_ID);
+function sanitizeVenueId(raw) {
+  if (!raw || typeof raw !== 'string') return DEFAULT_VENUE_ID;
+  const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, '').toUpperCase();
+  return cleaned.length >= 3 ? cleaned : DEFAULT_VENUE_ID;
+}
 
-    const state = {
-      supabaseUrl: localStorage.getItem('carbon_loss_sb_url') || DEFAULT_SUPABASE_URL,
-      supabaseKey: localStorage.getItem('carbon_loss_sb_key') || DEFAULT_SUPABASE_ANON_KEY,
-      venueId: INITIAL_VENUE_ID,
-      resolvedVenueUuid: localStorage.getItem('carbon_loss_venue_uuid') || null,
-      ownerPin: localStorage.getItem('carbon_loss_owner_pin') || '9999',
-      modPin: localStorage.getItem('carbon_loss_mod_pin') || '7777',
-      singleLimit: parseFloat(localStorage.getItem('carbon_loss_single_limit') || '50'),
-      shiftCeiling: parseFloat(localStorage.getItem('carbon_loss_shift_ceiling') || '250'),
-      sovereignWebhook: localStorage.getItem('carbon_loss_webhook') || '',
-      ingestionMode: sessionStorage.getItem('carbon_loss_mode') || localStorage.getItem('carbon_loss_mode') || 'CARBON_POS_LIVE',
-      role: null, // 'OWNER' | 'MOD'
-      enteredPin: '',
-      activeTab: 'tab-41',
-      pkgSubview: 'daily',
-      leakageWindow: 'TODAY', // 'TODAY' | 'WTD' | 'MTD' | 'CUSTOM'
-      laborHorizon: 'WEEKLY', // 'WEEKLY' | 'MONTHLY'
-      laborTargetPct: parseFloat(localStorage.getItem('carbon_loss_labor_target') || '22'),
-      sb: null,
-      realtimeChannel: null,
-      deferredInstallPrompt: null,
-      // Live Telemetry Collections (100% Empty Zero-State Until Supabase Responds)
-      orders: [],
-      governanceAudits: [],
-      depletionLogs: [],
-      blindDrops: [],
-      doorRecons: [],
-      vipSwaps: [],
-      securitySeals: [],
-      shelfAudits: [],
-      liquorInventory: [],
-      foodInventory: [],
-      menuItems: [],
-      timeclockShifts: [],
-      laborSchedules: [],
-      redBookLogs: [],
-      feederReservations: [],
-      feederPromoters: [],
-      lastPlaybookSmsText: ''
-    };
+function slugifyTenant(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+function resolveInitialVenueId() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramVenueId = String(params.get('venue_id') || '').trim();
+    const paramVenue = String(params.get('venue') || '').trim();
+    if (paramVenueId && UUID_PATTERN.test(paramVenueId)) {
+      const uuidLower = paramVenueId.toLowerCase();
+      localStorage.setItem('carbon_loss_venue_uuid', uuidLower);
+      return uuidLower;
+    }
+    if (paramVenue) {
+      const cleanSlug = sanitizeVenueId(paramVenue);
+      localStorage.setItem('rehg_loss_venue_id', cleanSlug);
+      localStorage.setItem('carbon_loss_venue_id', cleanSlug);
+      return cleanSlug;
+    }
+    const storedCode = localStorage.getItem('rehg_loss_venue_id') || localStorage.getItem('carbon_loss_venue_id') || '';
+    return sanitizeVenueId(storedCode || DEFAULT_VENUE_ID);
+  } catch (_e) {
+    return DEFAULT_VENUE_ID;
+  }
+}
+
+const INITIAL_VENUE_ID = resolveInitialVenueId();
+localStorage.setItem('rehg_loss_venue_id', INITIAL_VENUE_ID);
+localStorage.setItem('carbon_loss_venue_id', INITIAL_VENUE_ID);
+
+const state = {
+  supabaseUrl: localStorage.getItem('carbon_loss_sb_url') || DEFAULT_SUPABASE_URL,
+  supabaseKey: localStorage.getItem('carbon_loss_sb_key') || DEFAULT_SUPABASE_ANON_KEY,
+  venueId: INITIAL_VENUE_ID,
+  tenantSlug: slugifyTenant(UUID_PATTERN.test(INITIAL_VENUE_ID) ? '' : INITIAL_VENUE_ID),
+  resolvedVenueUuid: UUID_PATTERN.test(INITIAL_VENUE_ID) ? INITIAL_VENUE_ID : (localStorage.getItem('carbon_loss_venue_uuid') || null),
+  ownerPin: localStorage.getItem('carbon_loss_owner_pin') || '9999',
+  modPin: localStorage.getItem('carbon_loss_mod_pin') || '7777',
+  singleLimit: parseFloat(localStorage.getItem('carbon_loss_single_limit') || '50'),
+  shiftCeiling: parseFloat(localStorage.getItem('carbon_loss_shift_ceiling') || '250'),
+  sovereignWebhook: localStorage.getItem('carbon_loss_webhook') || '',
+  ingestionMode: sessionStorage.getItem('carbon_loss_mode') || localStorage.getItem('carbon_loss_mode') || 'CARBON_POS_LIVE',
+  role: null,
+  enteredPin: '',
+  activeTab: 'tab-41',
+  pkgSubview: 'daily',
+  leakageWindow: 'TODAY',
+  laborHorizon: 'WEEKLY',
+  laborTargetPct: parseFloat(localStorage.getItem('carbon_loss_labor_target') || '22'),
+  sb: null,
+  realtimeChannel: null,
+  deferredInstallPrompt: null,
+  orders: [],
+  governanceAudits: [],
+  depletionLogs: [],
+  blindDrops: [],
+  doorRecons: [],
+  vipSwaps: [],
+  securitySeals: [],
+  shelfAudits: [],
+  liquorInventory: [],
+  foodInventory: [],
+  menuItems: [],
+  timeclockShifts: [],
+  laborSchedules: [],
+  redBookLogs: [],
+  feederReservations: [],
+  feederPromoters: [],
+  lastPlaybookSmsText: ''
+};
 
     // =========================================================================
     // 2. INLINE PWA MANIFEST + INSTALL HANDLER
@@ -2083,53 +2113,75 @@
       }
       refreshAllData();
     }
-
-    async function resolveVenueUuidIfNeeded() {
-      if (!state.sb) return null;
-      if (UUID_PATTERN.test(state.venueId)) return state.venueId;
-      if (state.resolvedVenueUuid && UUID_PATTERN.test(state.resolvedVenueUuid)) return state.resolvedVenueUuid;
-      try {
-        const { data: liveV } = await state.sb.from('governance_audits').select('venue_id').order('created_at', { ascending: false }).limit(1);
-        const { data: liveO } = await state.sb.from('orders').select('venue_id').order('created_at', { ascending: false }).limit(1);
-        const detId = liveV?.[0]?.venue_id || liveO?.[0]?.venue_id;
-        if (detId && UUID_PATTERN.test(detId)) return (state.resolvedVenueUuid = detId);
-        const { data } = await state.sb.from('venues').select('id, venue_code, name').limit(20);
-        if (data && data.length > 0) {
-          const match = data.find((v) =>
-            String(v.venue_code || '').toUpperCase() === state.venueId ||
-            String(v.name || '').toUpperCase().includes(state.venueId)
-          ) || data[0];
-          if (match && match.id) {
-            state.resolvedVenueUuid = match.id;
-            localStorage.setItem('carbon_loss_venue_uuid', match.id);
-            return match.id;
-          }
-        }
-      } catch (_) {}
-      return null;
-    }
-
-    const _unscopedSchemaTables = new Set();
-    async function fetchScopedOrFallback(tableName, orderCol = null, shiftDateCol = null, useUuidFallback = false) {
-      if (!state.sb) return [];
-      const { startIso, endIso } = getActiveDateRange();
-      const venueKey = useUuidFallback && !UUID_PATTERN.test(state.venueId) ? (state.resolvedVenueUuid || null) : state.venueId;
-      try {
-        if (!_unscopedSchemaTables.has(tableName)) {
-          let q = state.sb.from(tableName).select('*');
-          if (venueKey && UUID_PATTERN.test(String(venueKey).trim())) q = q.eq('venue_id', String(venueKey).trim());
-          if (shiftDateCol) q = q.gte(shiftDateCol, startIso).lte(shiftDateCol, endIso);
-          if (orderCol) q = q.order(orderCol, { ascending: false });
-          const { data, error } = await q.limit(500);
-          if (!error && data) return data;
-          _unscopedSchemaTables.add(tableName);
-        }
-        const fb = await state.sb.from(tableName).select('*').limit(500);
-        return fb.data || [];
-      } catch (_) {
-        return [];
+    
+async function resolveVenueUuidIfNeeded() {
+  if (!state.sb) return null;
+  if (UUID_PATTERN.test(String(state.venueId || '').trim())) {
+    const u = String(state.venueId).trim().toLowerCase();
+    state.resolvedVenueUuid = u;
+    localStorage.setItem('carbon_loss_venue_uuid', u);
+    return u;
+  }
+  if (state.resolvedVenueUuid && UUID_PATTERN.test(String(state.resolvedVenueUuid).trim())) {
+    return String(state.resolvedVenueUuid).trim().toLowerCase();
+  }
+  const slugCandidate = slugifyTenant(state.tenantSlug || state.venueId);
+  try {
+    if (slugCandidate) {
+      const { data: byTenant } = await state.sb
+        .from('venues')
+        .select('id, slug, name')
+        .eq('slug', slugCandidate)
+        .limit(1)
+        .maybeSingle();
+      if (byTenant?.id && UUID_PATTERN.test(String(byTenant.id))) {
+        const u = String(byTenant.id).toLowerCase();
+        state.resolvedVenueUuid = u;
+        localStorage.setItem('carbon_loss_venue_uuid', u);
+        return u;
       }
     }
+    const { data: venuesList } = await state.sb.from('venues').select('id, slug, name').limit(25);
+    const match = (venuesList || []).find((v) =>
+      String(v.slug || '').toLowerCase() === slugCandidate ||
+      String(v.name || '').toUpperCase().includes(String(state.venueId || '').toUpperCase())
+    ) || (venuesList && venuesList[0]);
+    if (match?.id && UUID_PATTERN.test(String(match.id))) {
+      const u = String(match.id).toLowerCase();
+      state.resolvedVenueUuid = u;
+      localStorage.setItem('carbon_loss_venue_uuid', u);
+      return u;
+    }
+  } catch (_) {}
+  return null;
+}
+
+const _unscopedSchemaTables = new Set();
+async function fetchScopedOrFallback(tableName, orderCol = null, shiftDateCol = null, useUuidFallback = false) {
+  if (!state.sb) return [];
+  const { startIso, endIso } = getActiveDateRange();
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const venueKey = useUuidFallback ? resolvedUuid : (UUID_PATTERN.test(String(state.venueId || '').trim()) ? String(state.venueId).trim().toLowerCase() : null);
+  try {
+    if (!_unscopedSchemaTables.has(tableName)) {
+      let q = state.sb.from(tableName).select('*');
+      if (venueKey && UUID_PATTERN.test(venueKey)) q = q.eq('venue_id', venueKey);
+      if (shiftDateCol) q = q.gte(shiftDateCol, startIso).lte(shiftDateCol, endIso);
+      if (orderCol) q = q.order(orderCol, { ascending: false });
+      const { data, error } = await q.limit(500);
+      if (!error && data) return data;
+      _unscopedSchemaTables.add(tableName);
+    }
+    const fb = await state.sb.from(tableName).select('*').limit(500);
+    const rows = fb.data || [];
+    if (venueKey && UUID_PATTERN.test(venueKey)) {
+      return rows.filter((r) => !r.venue_id || String(r.venue_id).toLowerCase() === venueKey);
+    }
+    return rows;
+  } catch (_) {
+    return [];
+  }
+}
 
     function filterByActiveTimestampWindow(rows, tsField = 'created_at') {
       const { startIso, endIso } = getActiveDateRange();
