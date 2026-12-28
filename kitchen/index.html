@@ -3784,55 +3784,87 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
     // 11. SILENT DOVETAIL INTO `CARBON | LOSS` & FULL-BOAT REAL-TIME P&L
     // =========================================================================
     async function silentSyncToCarbonLossAndPnl(eventType, varianceRows = []) {
-      if (!state.sbClient) return;
-      for (const vr of varianceRows) {
-        await safeInsertOrUpsert('loss_shelf_audits', {
-          venue_id: state.venueId,
-          department: 'KITCHEN',
-          source_engine: 'CARBON_KITCHEN',
-          audit_vector: vr.vector || 'CENTER_PROTEINS',
-          item_name: vr.sku_name || 'Kitchen Audit Item',
-          theoretical_qty: Number(vr.theoretical_qty || 0),
-          counted_qty: Number(vr.counted_qty || 0),
-          variance_qty: Number(vr.variance_qty || 0),
-          variance_dollars: Number(vr.variance_dollars || 0),
-          notes: String(vr.notes || eventType),
-          created_at: new Date().toISOString()
-        });
-      }
-      await pushRealtimePnlSnapshot(eventType, true);
-    }
+  if (!state.sbClient) return;
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const venueKey = resolvedUuid || state.venueId;
+  const auditDate = new Date().toISOString().slice(0, 10);
 
-    async function pushRealtimePnlSnapshot(triggerReason = 'AUTO_SYNC', silent = false) {
-      if (!state.sbClient) {
-        if (!silent) showToast('Local Vault active — connect Supabase in Vault Config to push cloud P&L snapshot.', 'gold');
-        return;
-      }
-      const m = state.lastMetrics;
-      const payload = {
-        venue_id: state.venueId,
-        source_engine: 'CARBON_KITCHEN',
-        period_scope: state.period,
-        culinary_gross_revenue: Number(m.culinaryRev.toFixed(2)),
-        dining_revenue: Number(m.diningRev.toFixed(2)),
-        lounge_revenue: Number(m.loungeRev.toFixed(2)),
-        guest_food_cogs: Number(m.guestFoodCogs.toFixed(2)),
-        togo_packaging_cogs: Number(m.packagingCogs.toFixed(2)),
-        staff_family_meal_cost: Number(m.staffMealCost.toFixed(2)),
-        boh_labor_dollars: Number(m.bohLaborDollars.toFixed(2)),
-        boh_labor_pct: Number(m.bohLaborPct.toFixed(2)),
-        walkin_inventory_asset: Number(m.walkInAssetValue.toFixed(2)),
-        net_culinary_pnl_contribution: Number(m.pnlContribution.toFixed(2)),
-        dining_guardrail_pct: state.diningTargetPct,
-        lounge_guardrail_pct: state.loungeTargetPct,
-        trigger_event: triggerReason,
-        created_at: new Date().toISOString()
-      };
-      await safeInsertOrUpsert('venue_realtime_pnl_snapshots', payload);
-      if (!silent) {
-        showToast('Synced Real-Time Culinary P&L Snapshot to `venue_realtime_pnl_snapshots`!');
-      }
+  for (const vr of varianceRows) {
+    const varQty = Number(vr.variance_qty || 0);
+    const varDollars = Number(vr.variance_dollars || 0);
+    await safeInsertOrUpsert('loss_shelf_audits', {
+      venue_id: venueKey,
+      audit_date: auditDate,
+      period_type: String(eventType || 'KITCHEN_SCRUB'),
+      department: 'KITCHEN',
+      source_engine: 'CARBON_KITCHEN',
+      vector_code: 'VECTOR_04_' + String(vr.vector || 'CENTER_PROTEINS'),
+      audit_vector: vr.vector || 'CENTER_PROTEINS',
+      packaging_category: vr.vector || 'CENTER_PROTEINS',
+      item_name: vr.sku_name || 'Kitchen Audit Item',
+      opening_stock: Number(vr.theoretical_qty || 0),
+      pos_theoretical_burn: Math.max(0, Number(vr.theoretical_qty || 0) - Number(vr.counted_qty || 0)),
+      physical_shelf_count: Number(vr.counted_qty || 0),
+      theoretical_qty: Number(vr.theoretical_qty || 0),
+      counted_qty: Number(vr.counted_qty || 0),
+      unit_variance: varQty,
+      dollar_variance: varDollars,
+      variance_qty: varQty,
+      variance_dollars: varDollars,
+      variance_cost: varDollars,
+      forensic_notes: String(vr.notes || eventType),
+      notes: String(vr.notes || eventType),
+      ingestion_mode: state.ingestionMode,
+      created_at: new Date().toISOString()
+    });
+  }
+  await pushRealtimePnlSnapshot(eventType, true);
+}
+
+async function pushRealtimePnlSnapshot(triggerReason = 'AUTO_SYNC', silent = false) {
+  if (!state.sbClient) {
+    if (!silent) showToast('Local Vault active — connect Supabase in Vault Config to push cloud P&L snapshot.', 'gold');
+    return;
+  }
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const venueKey = resolvedUuid || state.venueId;
+  const m = state.lastMetrics;
+  const payload = {
+    venue_id: venueKey,
+    snapshot_date: new Date().toISOString().slice(0, 10),
+    source_engine: 'CARBON_KITCHEN',
+    period_scope: state.period,
+    culinary_gross_revenue: Number(m.culinaryRev.toFixed(2)),
+    dining_revenue: Number(m.diningRev.toFixed(2)),
+    lounge_revenue: Number(m.loungeRev.toFixed(2)),
+    guest_food_cogs: Number(m.guestFoodCogs.toFixed(2)),
+    togo_packaging_cogs: Number(m.packagingCogs.toFixed(2)),
+    staff_family_meal_cost: Number(m.staffMealCost.toFixed(2)),
+    boh_labor_dollars: Number(m.bohLaborDollars.toFixed(2)),
+    boh_labor_pct: Number(m.bohLaborPct.toFixed(2)),
+    walkin_inventory_asset: Number(m.walkInAssetValue.toFixed(2)),
+    net_culinary_pnl_contribution: Number(m.pnlContribution.toFixed(2)),
+    dining_guardrail_pct: state.diningTargetPct,
+    lounge_guardrail_pct: state.loungeTargetPct,
+    trigger_event: triggerReason,
+    created_at: new Date().toISOString()
+  };
+  await safeInsertOrUpsert('venue_realtime_pnl_snapshots', payload);
+  if (!silent) {
+    showToast('Synced Real-Time Culinary P&L Snapshot to `venue_realtime_pnl_snapshots`!');
+  }
+}
+
+if (!window._carbonEnergizedKitchenBound) {
+  window._carbonEnergizedKitchenBound = true;
+  window.addEventListener('carbon:energized', function (ev) {
+    const meta = (ev && ev.detail) || {};
+    if (String(meta.source_app || '').toUpperCase() === 'CARBON_KITCHEN') return;
+    if (typeof refreshAllTelemetry === 'function') {
+      refreshAllTelemetry();
     }
+  });
+}
 
     // =========================================================================
     // 12. TAB 5 — BOH LABOR, 60-SEC PURVEYOR CSV BRIDGE & VAULT CONFIG
@@ -4154,44 +4186,6 @@ function updatePlateApprovalThreshold(val) {
       state.plateApprovalThreshold = parsed;
       recalcPlateBuilder();
       renderCsuitePlateQueue();
-    }
-
-    function computeBohLaborMetrics(culinaryRev) {
-      const rows = [];
-      const bohKeywords = ['COOK', 'CHEF', 'PREP', 'DISH', 'EXPO', 'KITCHEN', 'BOH', 'SOUS', 'LINE'];
-
-      state.timeclockShifts.forEach(s => {
-        if (!isWithinActivePeriod(s.clock_in || s.created_at)) return;
-        const roleStr = String(s.role || s.job_title || s.department || '').toUpperCase();
-        if (roleStr && !bohKeywords.some(k => roleStr.includes(k))) return;
-
-        let hrs = Number(s.hours_worked ?? s.total_hours ?? 0);
-        if (!hrs && s.clock_in) {
-          const inMs = new Date(s.clock_in).getTime();
-          const outMs = s.clock_out ? new Date(s.clock_out).getTime() : Date.now();
-          if (!isNaN(inMs) && outMs > inMs) {
-            hrs = (outMs - inMs) / 3600000;
-          }
-        }
-        const rate = Number(s.hourly_rate ?? s.pay_rate ?? 18);
-        const wage = Number(s.total_pay ?? (hrs * rate));
-        if (hrs > 0) {
-          rows.push({
-            staff: String(s.staff_name || s.employee_name || 'BOH Team Member'),
-            role: roleStr || 'LINE_COOK',
-            hours: hrs,
-            rate,
-            wage
-          });
-        }
-      });
-
-      const totalHours = rows.reduce((a, r) => a + r.hours, 0);
-      const totalDollars = rows.reduce((a, r) => a + r.wage, 0);
-      const laborPct = culinaryRev > 0 ? (totalDollars / culinaryRev) * 100 : 0;
-      const splh = totalHours > 0 ? culinaryRev / totalHours : 0;
-
-      return { rows, totalHours, totalDollars, laborPct, splh };
     }
 
     function saveInstallerFeatureToggles() {
