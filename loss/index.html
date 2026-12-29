@@ -975,6 +975,33 @@ window.handleNativePinInput = async function (inputEl) {
                 <tbody id="vip-bottle-tbody" class="divide-y divide-titanium/50 font-mono"></tbody>
               </table>
             </div>
+            </table>
+            </div>
+
+            <div id="tab42-diy-merge-panel" class="mt-4 pt-3 border-t border-titanium space-y-3 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono">
+                <div class="carbon-subcard rounded-lg p-2.5">
+                  <label class="block text-[10px] uppercase text-slate-400">CC Tips Owed ($)</label>
+                  <input id="diy-pos-cc-tips" type="number" step="0.01" onchange="onDiyTipOrRowChange()" class="carbon-input w-full rounded px-2 py-1 mt-1 text-white" />
+                </div>
+                <div class="carbon-subcard rounded-lg p-2.5">
+                  <label class="block text-[10px] uppercase text-slate-400">Cash Tips Paid ($)</label>
+                  <input id="diy-paid-cc-tips" type="number" step="0.01" onchange="onDiyTipOrRowChange()" class="carbon-input w-full rounded px-2 py-1 mt-1 text-sovereign" />
+                </div>
+                <div class="carbon-subcard rounded-lg p-2.5 flex flex-col justify-center">
+                  <span class="text-[10px] uppercase text-slate-400">Tip Variance (Paid − Owed)</span>
+                  <strong id="diy-tip-variance-readout" class="text-sm text-emeraldVault mt-1">$0.00</strong>
+                </div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[10px] uppercase text-sovereign font-bold">25% VIP Deposit Rows (<span id="diy-vip-dep-total">$0.00</span>)</span>
+                <button type="button" onclick="addDiyVipDepositRow()" class="px-2.5 py-1 rounded bg-gunmetal border border-sovereign/50 text-sovereign font-bold text-[10px] no-print">+ 25% VIP Deposit</button>
+              </div>
+              <div id="diy-vip-deposit-list" class="space-y-1.5 font-mono"></div>
+            </div>
+          </div>
+        </div>
+      </section>
           </div>
         </div>
       </section>
@@ -1570,6 +1597,21 @@ window.handleNativePinInput = async function (inputEl) {
               <p class="text-xs text-slate-400 mt-0.5">Cross-checks <code class="text-slate-300">timeclock_shifts</code> against <code class="text-slate-300">orders</code> timestamps to isolate unworked wage padding alongside >1.5% packaging burn.</p>
             </div>
             <div id="lk-timeclock-drift-list" class="space-y-2.5 text-xs"></div>
+            <div id="lk-timeclock-drift-list" class="space-y-2.5 text-xs"></div>
+
+          <div id="tab46-diy-merge-panel" class="mt-4 pt-3 border-t border-titanium space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] uppercase text-crimson font-bold">Walked Tabs & Chargebacks (<span id="diy-cb-total">$0.00</span>)</span>
+              <button type="button" onclick="addDiyChargebackRow()" class="px-2.5 py-1 rounded bg-gunmetal border border-crimson/50 text-crimson font-bold text-[10px] no-print">+ Walkout / Chargeback</button>
+            </div>
+            <div id="diy-chargeback-list" class="space-y-1.5 font-mono"></div>
+            <div class="flex items-center justify-between pt-2 border-t border-titanium/60">
+              <span class="font-mono text-[10px] uppercase text-sovereign font-bold">Staff Xfer / Void / No-Sale Audit (<span id="diy-risk-flag-count">0</span> Flagged)</span>
+              <button type="button" onclick="addDiyStaffRiskRow()" class="px-2.5 py-1 rounded bg-gunmetal border border-sovereign/50 text-sovereign font-bold text-[10px] no-print">+ Staff Audit Row</button>
+            </div>
+            <div id="diy-staff-risk-list" class="space-y-1.5 font-mono"></div>
+          </div>
+        </div>
           </div>
         </div>
 
@@ -1807,10 +1849,41 @@ const state = {
   timeclockShifts: [],
   laborSchedules: [],
   redBookLogs: [],
-  feederReservations: [],
+feederReservations: [],
   feederPromoters: [],
+  posCcTips: 0,
+  paidCcTips: 0,
+  vipDepositRows: [],
+  chargebackRows: [],
+  staffRiskRoster: [],
   lastPlaybookSmsText: ''
 };
+
+function applyDiySnapshotFallback() {
+  if (typeof loadSavedDiyLossSnapshot !== 'function') return;
+  const snap = loadSavedDiyLossSnapshot();
+  if (!snap) return;
+  if (snap.safeAudit) {
+    state.posCcTips = Number(snap.safeAudit.posCcTips ?? state.posCcTips ?? 0);
+    state.paidCcTips = Number(snap.safeAudit.paidCcTips ?? state.paidCcTips ?? 0);
+  }
+  if (Array.isArray(snap.vipDepositRows) && snap.vipDepositRows.length) state.vipDepositRows = snap.vipDepositRows;
+  if (Array.isArray(snap.chargebackRows) && snap.chargebackRows.length) state.chargebackRows = snap.chargebackRows;
+  if (Array.isArray(snap.staffRiskRoster) && snap.staffRiskRoster.length) state.staffRiskRoster = snap.staffRiskRoster;
+}
+
+async function persistDiyLossBridgeSnapshot() {
+  if (typeof syncDiyLossSnapshot !== 'function') return;
+  await syncDiyLossSnapshot({
+    safeAudit: {
+      posCcTips: Number(state.posCcTips || 0),
+      paidCcTips: Number(state.paidCcTips || 0)
+    },
+    vipDepositRows: state.vipDepositRows,
+    chargebackRows: state.chargebackRows,
+    staffRiskRoster: state.staffRiskRoster
+  });
+}
 
     // =========================================================================
     // 2. INLINE PWA MANIFEST + INSTALL HANDLER
@@ -2255,31 +2328,32 @@ async function fetchScopedOrFallback(tableName, orderCol = null, shiftDateCol = 
     // =========================================================================
     // 6. FORENSIC FORMULA ENGINES & RENDERERS (TABS 4.1 -> 4.7)
     // =========================================================================
-    function renderAllForensicViews() {
-      const lblSingle = document.getElementById('label-single-limit');
-      const lblCeiling = document.getElementById('label-shift-ceiling');
-      if (lblSingle) lblSingle.textContent = fmtCurrency(state.singleLimit);
-      if (lblCeiling) lblCeiling.textContent = fmtCurrency(state.shiftCeiling);
+   function renderAllForensicViews() {
+  applyDiySnapshotFallback();
+  const lblSingle = document.getElementById('label-single-limit');
+  const lblCeiling = document.getElementById('label-shift-ceiling');
+  if (lblSingle) lblSingle.textContent = fmtCurrency(state.singleLimit);
+  if (lblCeiling) lblCeiling.textContent = fmtCurrency(state.shiftCeiling);
 
-      const modTotal = state.blindDrops.length + state.doorRecons.length + state.vipSwaps.length + state.securitySeals.length + state.redBookLogs.length;
-      const modCounter = document.getElementById('mod-submission-counter');
-      if (modCounter) modCounter.textContent = `${modTotal} Packets Logged Tonight`;
+  const modTotal = state.blindDrops.length + state.doorRecons.length + state.vipSwaps.length + state.securitySeals.length + state.redBookLogs.length;
+  const modCounter = document.getElementById('mod-submission-counter');
+  if (modCounter) modCounter.textContent = `${modTotal} Packets Logged Tonight`;
 
-      if (state.role === 'MOD') {
-        renderModBlindShelfGrid();
-        renderModScheduleList();
-        return;
-      }
+  if (state.role === 'MOD') {
+    renderModBlindShelfGrid();
+    renderModScheduleList();
+    return;
+  }
 
-      renderWagonWheelMatrix();
-      renderTab42Reconciliations();
-      renderSecurityAndDvrQueue();
-      renderPhantomGuestEngine();
-      renderPackagingVault();
-      renderLaborVsRevenueEngine();
-      renderExecutiveLeakagePlaybook();
-      updateExecutiveKpiStrip();
-    }
+  renderWagonWheelMatrix();
+  renderTab42Reconciliations();
+  renderSecurityAndDvrQueue();
+  renderPhantomGuestEngine();
+  renderPackagingVault();
+  renderLaborVsRevenueEngine();
+  renderExecutiveLeakagePlaybook();
+  updateExecutiveKpiStrip();
+}
 window.renderLossModulePanel = renderAllForensicViews;
 window.refreshLossEngineView = renderAllForensicViews;
 window.loadLossAudits = refreshAllData;
