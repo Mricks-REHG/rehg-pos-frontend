@@ -11,42 +11,39 @@
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const MODULE_ROUTE_DEFS = {
-    BAR: {
-      key: "BAR",
-      title: "CARBON | BAR — Beverage & Pour Engine",
-      shortName: "CARBON | BAR",
-      routePath: "./index (49).html",
-      iconFile: "./carbon-bar-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.BAR,
-      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
-    },
-    KITCHEN: {
-      key: "KITCHEN",
-      title: "CARBON | KITCHEN — Culinary & Prep Engine",
-      shortName: "CARBON | KITCHEN",
-      routePath: "./index (53).html",
-      iconFile: "./carbon-kitchen-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.KITCHEN,
-      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
-    },
-    FEEDER: {
-      key: "FEEDER",
-      title: "CARBON | FEEDER — VIP, Reservations & Marketing ROI Suite",
-      shortName: "CARBON | FEEDER",
-      routePath: "./index (51).html",
-      iconFile: "./carbon-feeder-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.FEEDER,
-      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
-    },
-    LOSS: {
-      key: "LOSS",
-      title: "CARBON | LOSS — Loss Prevention Engine",
-      shortName: "CARBON | LOSS",
-      routePath: "./index (52).html",
-      iconFile: "./carbon-loss-logo.jpeg",
-      stripeUrl: MODULE_STRIPE_LINKS.LOSS,
-      bundleStripeUrl: ALL_FOUR_SUITES_STRIPE_URL
-    }
+    // Replace inside MODULE_ROUTE_DEFS in js/core/module-routes.js:
+BAR: {
+  key: "BAR",
+  shortName: "CARBON | BAR",
+  title: "REHG Carbon™ | BAR",
+  routePath: "./bar/",
+  iconFile: "./carbon-bar-logo.jpeg",
+  stripeUrl: "https://buy.stripe.com/fZu14f0UN4qI0tL8r95Ne06"
+},
+KITCHEN: {
+  key: "KITCHEN",
+  shortName: "CARBON | KITCHEN",
+  title: "REHG Carbon™ | KITCHEN",
+  routePath: "./kitchen/",
+  iconFile: "./carbon-kitchen-logo.jpeg",
+  stripeUrl: "https://buy.stripe.com/6oU3cn9rj9L2foFfTB5Ne05"
+},
+FEEDER: {
+  key: "FEEDER",
+  shortName: "CARBON | FEEDER",
+  title: "REHG Carbon™ | FEEDER",
+  routePath: "./feeder/",
+  iconFile: "./carbon-feeder-logo.jpeg",
+  stripeUrl: "https://buy.stripe.com/3cI6oz0UN1ewekB9vd5Ne07"
+},
+LOSS: {
+  key: "LOSS",
+  shortName: "CARBON | LOSS",
+  title: "REHG Carbon™ | LOSS",
+  routePath: "./loss/",
+  iconFile: "./carbon-loss-logo.jpeg",
+  stripeUrl: "https://buy.stripe.com/6oU8wH46Z6yQ2BT6j15Ne08"
+}
   };
 
   function isInstallerSetupActive() {
