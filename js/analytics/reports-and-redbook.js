@@ -1259,17 +1259,15 @@ function renderReportsExtensionCartridges(snap) {
 
   grid.innerHTML = cards
     .map((c) => {
-      const openBtn = c.unlocked
-        ? '<button type="button" onclick="window.CarbonModuleRoutes && window.CarbonModuleRoutes.openModule(\'' +
-          c.key +
-          '\')" class="w-full text-center py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase transition">↗ Open ' +
-          c.key +
-          " (" +
-          escHtml(c.routeLabel) +
-          ")</button>"
-        : '<button type="button" onclick="window.CarbonModuleRoutes && window.CarbonModuleRoutes.promptUpgrade(\'' +
-          c.key +
-          '\')" class="w-full text-center py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 text-xs font-black uppercase transition">ACCESS DENIED</button>';
+     const openBtn = c.unlocked
+  ? '<button type="button" onclick="window.CarbonModuleRoutes && window.CarbonModuleRoutes.openModule(\'' +
+    c.key +
+    '\')" class="w-full text-center py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase transition">↗ Open ' +
+    c.key +
+    '</button>'
+  : '<button type="button" onclick="window.CarbonModuleRoutes && window.CarbonModuleRoutes.promptUpgrade(\'' +
+    c.key +
+    '\')" class="w-full text-center py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 text-xs font-black uppercase transition">ACCESS DENIED</button>';
 
       return (
         '<div class="titanium-panel rounded-2xl p-4 border ' +
