@@ -1105,20 +1105,16 @@ function resolveModuleCheckoutHref(key, bundleAll) {
 
 function formatSuiteUrlWithParams(moduleKeyOrFile) {
   const mapByKey = {
-    BAR: "./index (49).html",
-    KITCHEN: "./index (53).html",
-    FEEDER: "./index (51).html",
-    LOSS: "./index (52).html"
+    BAR: "https://mricks-rehg.github.io/rehg-pos-frontend/bar/",
+    KITCHEN: "https://mricks-rehg.github.io/rehg-pos-frontend/kitchen/",
+    FEEDER: "https://mricks-rehg.github.io/rehg-pos-frontend/feeder/",
+    LOSS: "https://mricks-rehg.github.io/rehg-pos-frontend/loss/"
   };
   const keyU = String(moduleKeyOrFile || "").trim().toUpperCase();
-  const rawBase = mapByKey[keyU] || String(moduleKeyOrFile || "./index.html").split("?")[0];
-  const base = /^https?:\/\//i.test(rawBase) ? "./index.html" : rawBase;
+  const base = mapByKey[keyU] || String(moduleKeyOrFile || "./index.html").split("?")[0];
   const params = new URLSearchParams();
   if (typeof VENUE_CODE !== "undefined" && VENUE_CODE) params.set("venue", String(VENUE_CODE));
-  if (typeof VENUE_ID !== "undefined" && VENUE_ID) {
-    params.set("venue_id", String(VENUE_ID));
-    params.set("v", String(VENUE_ID));
-  }
+  if (typeof VENUE_ID !== "undefined" && VENUE_ID) params.set("venue_id", String(VENUE_ID));
   const qs = params.toString();
   return base + (qs ? "?" + qs : "");
 }
