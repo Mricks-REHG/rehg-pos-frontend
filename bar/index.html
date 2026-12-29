@@ -228,6 +228,7 @@
           🔒 Lock Out
         </button>
       </div>
+      </div>
     <!-- FULL-WIDTH 5-COLUMN SEGMENTED TITANIUM COMMAND RAIL -->
     <nav class="max-w-[1600px] mx-auto px-3 sm:px-6 pb-3 pt-1">
       <div class="w-full grid grid-cols-2 lg:grid-cols-5 gap-1.5 p-1.5 bg-[#0B101E]/95 border border-slate-800/80 rounded-xl">
@@ -2313,31 +2314,48 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
     }
 
     function recalcSkuPreview() {
-      const cType = document.getElementById('sku-container-type').value;
-      const unitCost = Number(document.getElementById('sku-unit-cost').value) || 0;
-      const pourOz = Number(document.getElementById('sku-pour-oz').value) || 1.5;
-      const barPrice = Number(document.getElementById('sku-bar-price').value) || 0;
-      const vipPrice = Number(document.getElementById('sku-vip-price').value) || 0;
-      const bucket = document.getElementById('sku-category-bucket').value;
-
-      const spec = CONTAINER_SPECS[cType] || CONTAINER_SPECS['750ML'];
-      const netOz = getNetSalableOz(cType, spec.oz);
-      const salableServings = pourOz > 0 ? netOz / pourOz : 1;
-      const pourCogs = salableServings > 0 ? unitCost / salableServings : unitCost;
-
-      const barTarget = Number(state.guardrails.bar_pour_target_pct) || REHG_REC_BAR_TARGET;
-      const vipTarget = Number(state.guardrails.vip_bottle_target_pct) || REHG_REC_VIP_TARGET;
-      const reqBarPrice = barTarget > 0 ? pourCogs / (barTarget / 100) : 0;
-      const reqVipPrice = vipTarget > 0 ? unitCost / (vipTarget / 100) : 0;
-
-      const actualBarPct = barPrice > 0 ? (pourCogs / barPrice) * 100 : 0;
-      const actualVipPct = vipPrice > 0 ? (unitCost / vipPrice) * 100 : 0;
-
+      const cTypeEl = document.getElementById('sku-container-type');
+      const costEl = document.getElementById('sku-unit-cost');
+      const pourEl = document.getElementById('sku-pour-oz');
+      const barEl = document.getElementById('sku-bar-price');
+      const vipEl = document.getElementById('sku-vip-price');
+      const bucketEl = document.getElementById('sku-category-bucket');
+      const preview = document.getElementById('sku-math-preview');
       const yieldPill = document.getElementById('draft-yield-pill');
       if (yieldPill) {
         const netYieldPct = 100 - (Number(state.guardrails.draft_foam_loss_pct) || 8.0);
         yieldPill.textContent = netYieldPct.toFixed(1) + '% KEG YIELD';
       }
+      if (!cTypeEl || !costEl || !pourEl || !barEl || !vipEl || !bucketEl || !preview) return;
+
+      const cType = cTypeEl.value;
+      const unitCost = Number(costEl.value) || 0;
+      const pourOz = Number(pourEl.value) || 1.5;
+      const barPrice = Number(barEl.value) || 0;
+      const vipPrice = Number(vipEl.value) || 0;
+      const bucket = bucketEl.value;
+      const spec = CONTAINER_SPECS[cType] || CONTAINER_SPECS['750ML'];
+      const netOz = getNetSalableOz(cType, spec.oz);
+      const salableServings = pourOz > 0 ? netOz / pourOz : 1;
+      const pourCogs = salableServings > 0 ? unitCost / salableServings : unitCost;
+      const barTarget = Number(state.guardrails.bar_pour_target_pct) || REHG_REC_BAR_TARGET;
+      const vipTarget = Number(state.guardrails.vip_bottle_target_pct) || REHG_REC_VIP_TARGET;
+      const reqBarPrice = barTarget > 0 ? pourCogs / (barTarget / 100) : 0;
+      const reqVipPrice = vipTarget > 0 ? unitCost / (vipTarget / 100) : 0;
+      const actualBarPct = barPrice > 0 ? (pourCogs / barPrice) * 100 : 0;
+      const actualVipPct = vipPrice > 0 ? (unitCost / vipPrice) * 100 : 0;
+
+      if (bucket === 'STAFF_WATER') {
+        preview.innerHTML = '<div class="text-slate-300">Non-Revenue Staff Hydration Bucket • Tracked as Direct Shift Beverage Expense (' + money(unitCost) + '/unit).</div>';
+        return;
+      }
+      preview.innerHTML =
+        '<div>Net Salable Oz: <strong class="text-white">' + netOz.toFixed(2) + ' oz</strong> (' + salableServings.toFixed(1) + ' pours @ ' + pourOz.toFixed(2) + ' oz) • Pour COGS: <strong class="text-bourbon">' + money(pourCogs) + '</strong></div>' +
+        '<div>Required Bar Price @ ' + pct(barTarget) + ': <strong class="text-emeraldVault">' + money(reqBarPrice) + '</strong> ' +
+          (barPrice > 0 ? '(Proposed: ' + pct(actualBarPct) + ')' : '') + '</div>' +
+        '<div>Required VIP Bottle @ ' + pct(vipTarget) + ': <strong class="text-bourbon">' + money(reqVipPrice) + '</strong> ' +
+          (vipPrice > 0 ? '(Proposed: ' + pct(actualVipPct) + ')' : '') + '</div>';
+    }
 
       const preview = document.getElementById('sku-math-preview');
       if (!preview) return;
