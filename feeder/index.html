@@ -217,12 +217,12 @@
         <!-- Dual-Mode Ingestion + Dynamic Multi-Tenant Scope Selector + Actions -->
         <div class="flex flex-wrap items-center gap-2">
           <div class="inline-flex rounded-lg bg-[#0B101E] p-0.5 border border-slate-800">
-            <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition bg-feederCyan/20 text-feederCyan border border-feederCyan/50">
-              ⚡ CARBON POS + GAS LIVE AUTOPILOT
-            </button>
-            <button id="mode-btn-csv" type="button" onclick="setIngestionMode('STANDALONE_CSV')" class="px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition text-slate-400 hover:text-white border border-transparent">
-              📂 STANDALONE / CSV BRIDGE
-            </button>
+          <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition bg-feederCyan/20 text-feederCyan border ...">
+  ⚡ CARBON POS LIVE AUTOPILOT
+</button>
+            <button id="mode-btn-csv" type="button" onclick="setIngestionMode('STANDALONE_CSV')" title="Secondary backup only: use if live POS telemetry is unavailable" class="px-2.5 py-1 rounded-md text-[10px] font-semibold transition text-slate-400 hover:text-slate-200 border border-slate-800">
+  Offline CSV Fallback
+</button>
           </div>
 
           <select id="header-venue-select" onchange="switchActiveVenue(this.value)" title="Multi-Tenant Venue Scope" class="carbon-input rounded-lg px-2.5 py-1 text-xs font-mono font-semibold text-feederCyan">
