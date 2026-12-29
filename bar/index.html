@@ -1187,7 +1187,7 @@ const DEFAULT_VENUE_ID = 'CARBON_HQ';
       venueExplicit: Boolean(initialVenueBoot.explicit),
       venueDisplayLabel: isValidUuid(initialVenueBoot.raw) ? initialVenueBoot.raw.slice(0, 8) : (initialVenueBoot.raw || 'UNSCOPED'),
       sbUrl: localStorage.getItem('rehg_bar_sb_url') || DEFAULT_SUPABASE_URL,
-      sbKey: localStorage.getItem('rehg_bar_sb_key') || DEFAULT_SUPABASE_KEY,
+     sbKey: localStorage.getItem('rehg_bar_sb_key') || DEFAULT_SUPABASE_ANON_KEY,
       sb: null,
       role: null,
       activeTab: 'tab-1',
