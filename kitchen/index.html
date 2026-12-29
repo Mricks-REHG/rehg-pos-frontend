@@ -4023,7 +4023,7 @@ if (!window._carbonEnergizedKitchenBound) {
 
       if (state.role === 'OWNER') {
         const newUrl = (document.getElementById('cfg-sb-url')?.value || DEFAULT_SUPABASE_URL).trim();
-        const newKey = (document.getElementById('cfg-sb-key')?.value || DEFAULT_SUPABASE_KEY).trim();
+       const newKey = (document.getElementById('cfg-sb-key')?.value || DEFAULT_SUPABASE_KEY).trim();
         state.sbUrl = newUrl;
         state.sbKey = newKey;
         localStorage.setItem(STORAGE_KEYS.SB_URL, newUrl);
