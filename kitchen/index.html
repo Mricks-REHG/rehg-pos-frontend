@@ -1217,22 +1217,6 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
             <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">Dual Food-Cost Guardrails & Role PINs</h3>
           </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Owner PIN (4 Digits)</label>
-                <input id="cfg-owner-pin" type="password" inputmode="numeric" maxlength="4" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono tracking-widest" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Exec Chef PIN-M (4 Digits)</label>
-                <input id="cfg-chef-pin" type="password" inputmode="numeric" maxlength="4" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono tracking-widest" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">BOH Labor Target %</label>
-                <input id="cfg-boh-labor-target" type="number" step="0.5" min="5" max="45" value="18.0" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono text-right" />
-              </div>
-            </div>
-          </div>
-
           <div class="flex justify-end pt-2 border-t border-slate-800/80">
             <button type="button" onclick="saveGuardrailAndPinConfig()" class="owner-only px-4 py-2.5 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#050811] font-extrabold text-xs uppercase tracking-wider transition">
               Save Guardrails & Role PINs
