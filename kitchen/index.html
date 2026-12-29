@@ -1217,22 +1217,6 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
             <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">Dual Food-Cost Guardrails & Role PINs</h3>
           </div>
 
-          <div id="owner-pin-guardrail-box" class="owner-only space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Dining Target %</label>
-                <input id="cfg-dining-target" type="number" step="0.5" min="5" max="60" value="28.0" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono text-right text-[#10B981]" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Lounge / Bite Target %</label>
-                <input id="cfg-lounge-target" type="number" step="0.5" min="5" max="60" value="20.0" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono text-right text-sovereign" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Default Q-Factor %</label>
-                <input id="cfg-default-q" type="number" step="0.5" min="0" max="25" value="4.0" class="carbon-input w-full rounded-lg px-3 py-2 text-xs font-mono text-right" />
-              </div>
-            </div>
-
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-[11px] font-semibold text-slate-300 mb-1">Owner PIN (4 Digits)</label>
@@ -2014,6 +1998,9 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       const localSleeper = readLocalJson(STORAGE_KEYS.LOCAL_SLEEPER);
       state.standalonePmixRows = readLocalJson(STORAGE_KEYS.LOCAL_PMIX);
       state.manualBohShifts = readLocalJson(STORAGE_KEYS.LOCAL_LABOR);
+      state.butcherRows = state.butcherRows || [];
+      state.offsetRows = state.offsetRows || [];
+      state.portionRows = state.portionRows || [];
 
       if (state.sbClient) {
         await discoverActiveVenues();
@@ -3012,7 +2999,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       computeAndRenderAll();
       showToast('Pushed "' + spec.plate_name + '" (' + chosenScreen + ') to Live Carbon POS menu_items!');
     }
-// === END OF PART 7 ===
     // =========================================================================
     // 9. TAB 3 — 5-ZONE WALK-IN PAR LEDGER, CHEF PO GATE & PRICE-CREEP RECEIVER
     // =========================================================================
@@ -4148,11 +4134,49 @@ function updatePlateApprovalThreshold(val) {
       computeAndRenderAll();
     }
 
-      state.queuedInvoiceUploads = [];
-      const listEl = document.getElementById('km-uploaded-invoices-list');
-      if (listEl) listEl.textContent = '0 invoice images queued for Owner Portal submission.';
-      computeAndRenderAll();
-      showToast('Submitted inventory & invoice images to Owner Portal and triggered live sync across tabs.');
+  function rollWeekStandingToStart(items) {
+      return (items || []).map(r => {
+        const standing = Number(((Number(r.on_hand) || 0)).toFixed(2));
+        return Object.assign({}, r, {
+          start: standing,
+          on_hand: standing,
+          updated_at: new Date().toISOString()
+        });
+      });
+    }
+
+    function computeButcherTrimYield(row) {
+      const apLb = Math.max(0, parseFloat(row?.apPriceLb) || 0);
+      const rawLbs = Math.max(0, parseFloat(row?.rawLbs) || 0);
+      const trimLbs = Math.max(0, parseFloat(row?.trimLbs) || 0);
+      const portionOz = Math.max(0, parseFloat(row?.portionOz) || 0);
+      const sideCost = Math.max(0, parseFloat(row?.sideCost) || 0);
+      const hasWeights = rawLbs > 0 && trimLbs > 0;
+      const yieldRatio = hasWeights ? Math.min(1, trimLbs / rawLbs) : 1;
+      const epOzCost = (yieldRatio > 0 ? apLb / yieldRatio : apLb) / 16;
+      const plateCost = (epOzCost * portionOz) + sideCost;
+      return {
+        yieldPct: yieldRatio * 100,
+        epOzCost,
+        plateCost,
+        price28: plateCost / 0.28,
+        price22: plateCost / 0.22
+      };
+    }
+
+    function computeMenuMarginOffsetRow(row) {
+      const plateCost = Math.max(0, parseFloat(row?.plateCost) || 0);
+      const menuPrice = Math.max(0, parseFloat(row?.ceilingPrice) || 0);
+      const wkSold = Math.max(0, parseFloat(row?.wkSold) || 0);
+      const foodCostPct = menuPrice > 0 ? (plateCost / menuPrice) * 100 : 0;
+      const weeklyGp = (menuPrice - plateCost) * wkSold;
+      return { foodCostPct, weeklyGp };
+    }
+
+    function computeLinePortionVariance(row) {
+      const targetOz = Math.max(0, parseFloat(row?.targetOz) || 0);
+      const actualOz = Math.max(0, parseFloat(row?.actualOz) || 0);
+      return Number((actualOz - targetOz).toFixed(2));
     }
     document.addEventListener('DOMContentLoaded', () => {
       const todayIso = new Date().toISOString().slice(0, 10);
