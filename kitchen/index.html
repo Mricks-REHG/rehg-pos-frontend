@@ -1148,32 +1148,6 @@ item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yie
       <!-- SYMMETRICAL ROW 2: Vault & Guardrail Config (Left 6) + Sovereign PIN & Schema Health (Right 6) -->
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div>
-              <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-[10px] font-bold uppercase">timeclock_shifts + orders</span>
-              <h2 class="text-sm sm:text-base font-extrabold text-white mt-1">BOH Kitchen Labor Pacing & SPLH (POS Single Source of Truth)</h2>
-              <p class="text-xs text-slate-400 mt-0.5">Driven directly from POS `timeclock_shifts` and culinary `orders`.</p>
-            </div>
-            <span id="boh-labor-target-pill" class="px-2.5 py-1 rounded-lg bg-[#0B101E] border border-slate-800 font-mono text-xs text-[#10B981]">Target <= 18.0% BOH</span>
-          </div>
-
-          <div class="overflow-x-auto flex-1 max-h-64">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="sticky top-0 bg-[#0B101E]">
-                <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
-                  <th class="py-2 px-2">BOH Role / Staff</th>
-                  <th class="py-2 px-2 text-right">Hours</th>
-                  <th class="py-2 px-2 text-right">Rate</th>
-                  <th class="py-2 px-2 text-right">Wage $</th>
-                  <th class="py-2 px-2 text-right">Station SPLH</th>
-                </tr>
-              </thead>
-              <tbody id="boh-labor-tbody" class="divide-y divide-slate-800/60 font-mono"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
           <div class="border-b border-slate-800 pb-3">
             <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-[10px] font-bold uppercase">CHEF / KM POS INVENTORY WORKFLOW</span>
             <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">Start Inventory, Completed Invoice & Owner Portal Submit</h3>
@@ -2521,7 +2495,32 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
         finishEntry('');
       }
     }
-
+async function submitKitchenInventoryToOwnerPortal() {
+      const uploads = state.queuedInvoiceUploads || [];
+      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
+      await safeInsertOrUpsert('kitchen_invoice_receipts', {
+        venue_id: state.venueId,
+        invoice_number: uploads[uploads.length - 1]?.invoice_ref || ('PORTAL-' + Date.now().toString().slice(-5)),
+        purveyor: 'POS_INVENTORY_SUBMIT',
+        qty_received: state.inventory.reduce((s, i) => s + (Number(i.on_hand) || 0), 0),
+        total_line_cost: Number(state.lastMetrics.walkInAssetValue.toFixed(2)),
+        invoice_images: uploads,
+        created_at: new Date().toISOString()
+      });
+      await pushRealtimePnlSnapshot('KITCHEN_INVENTORY_PORTAL_SUBMIT');
+      if (window.CarbonTrojanEnergizer && typeof window.CarbonTrojanEnergizer.energize === 'function') {
+        window.CarbonTrojanEnergizer.energize({
+          type: 'KITCHEN_INVENTORY_SUBMITTED',
+          venue_id: state.venueId,
+          invoices: uploads
+        }, 'KITCHEN');
+      }
+      state.queuedInvoiceUploads = [];
+      const listEl = document.getElementById('km-uploaded-invoices-list');
+      if (listEl) listEl.textContent = '0 invoice images queued for Owner Portal submission.';
+      computeAndRenderAll();
+      showToast('Submitted inventory & invoice images to Owner Portal and triggered live sync across tabs.');
+    }
     function renderTab1Dashboard(bucketStats) {
       const m = state.lastMetrics;
       const isOwner = state.role === 'OWNER';
@@ -4149,78 +4148,6 @@ function updatePlateApprovalThreshold(val) {
       computeAndRenderAll();
     }
 
-    function startKitchenInventoryAccumulation() {
-      const priorInv = readLocalJson(STORAGE_KEYS.LOCAL_INV);
-      const merged = new Map();
-      priorInv.forEach(r => {
-        const norm = normalizeInventoryRow(r);
-        merged.set(norm.item_name.toUpperCase(), norm);
-      });
-      state.inventory.forEach(r => {
-        const key = r.item_name.toUpperCase();
-        const prev = merged.get(key);
-        if (prev) {
-          r.on_hand = Number((Number(prev.on_hand || 0) + Number(r.on_hand || 0)).toFixed(2));
-        }
-        merged.set(key, r);
-      });
-      state.inventory = Array.from(merged.values());
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
-      computeAndRenderAll();
-      showToast('Started Inventory accumulation onto standing prior inventory across Tabs 02, 03 & 04.');
-    }
-
-    function completeKitchenInvoiceWithUpload() {
-      const invRef = String(document.getElementById('km-invoice-ref-input')?.value || '').trim() || ('INV-' + Date.now().toString().slice(-5));
-      const fileInput = document.getElementById('km-invoice-image-input');
-      const file = fileInput?.files?.[0] || null;
-
-      const finishEntry = (imgDataUrl) => {
-        state.queuedInvoiceUploads = state.queuedInvoiceUploads || [];
-        state.queuedInvoiceUploads.push({
-          invoice_ref: invRef,
-          file_name: file ? file.name : (invRef + '_scan.jpg'),
-          image_data: imgDataUrl || '',
-          captured_at: new Date().toISOString()
-        });
-        const listEl = document.getElementById('km-uploaded-invoices-list');
-        if (listEl) {
-          listEl.textContent = state.queuedInvoiceUploads.length + ' invoice image(s) queued (latest: ' + invRef + ').';
-        }
-        if (document.getElementById('km-invoice-ref-input')) document.getElementById('km-invoice-ref-input').value = '';
-        if (fileInput) fileInput.value = '';
-        showToast('Completed ' + invRef + ' — ready for next invoice.');
-      };
-
-      if (file && typeof FileReader === 'function') {
-        const reader = new FileReader();
-        reader.onload = e => finishEntry(String(e.target?.result || ''));
-        reader.readAsDataURL(file);
-      } else {
-        finishEntry('');
-      }
-    }
-
-    async function submitKitchenInventoryToOwnerPortal() {
-      const uploads = state.queuedInvoiceUploads || [];
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
-      await safeInsertOrUpsert('kitchen_invoice_receipts', {
-        venue_id: state.venueId,
-        invoice_number: uploads[uploads.length - 1]?.invoice_ref || ('PORTAL-' + Date.now().toString().slice(-5)),
-        purveyor: 'POS_INVENTORY_SUBMIT',
-        qty_received: state.inventory.reduce((s, i) => s + (Number(i.on_hand) || 0), 0),
-        total_line_cost: Number(state.lastMetrics.walkInAssetValue.toFixed(2)),
-        invoice_images: uploads,
-        created_at: new Date().toISOString()
-      });
-      await pushRealtimePnlSnapshot('KITCHEN_INVENTORY_PORTAL_SUBMIT');
-      if (window.CarbonTrojanEnergizer && typeof window.CarbonTrojanEnergizer.energize === 'function') {
-        window.CarbonTrojanEnergizer.energize({
-          type: 'KITCHEN_INVENTORY_SUBMITTED',
-          venue_id: state.venueId,
-          invoices: uploads
-        }, 'KITCHEN');
-      }
       state.queuedInvoiceUploads = [];
       const listEl = document.getElementById('km-uploaded-invoices-list');
       if (listEl) listEl.textContent = '0 invoice images queued for Owner Portal submission.';
