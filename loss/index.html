@@ -245,9 +245,9 @@ window.handleNativePinInput = async function (inputEl) {
           <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-crimson text-white shadow">
             ⚡ CARBON POS LIVE AUTOPILOT
           </button>
-          <button id="mode-btn-csv" type="button" onclick="setIngestionMode('EXTERNAL_CSV')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white">
-            📂 STANDALONE / CSV BRIDGE
-          </button>
+         <button id="mode-btn-csv" type="button" onclick="setIngestionMode('STANDALONE_CSV')" title="Secondary backup only: use if live POS telemetry is unavailable" class="px-2.5 py-1 rounded-md text-[10px] font-semibold transition text-slate-400 hover:text-slate-200 border border-slate-800">
+  Offline CSV Fallback
+</button>
         </div>
 
         <input id="active-shift-date" type="date" onchange="refreshAllData()" class="carbon-input rounded-xl px-3 py-1.5 text-xs font-mono" />
