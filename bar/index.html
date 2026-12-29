@@ -388,7 +388,111 @@
 <!-- ======================================================================= -->
     <!-- TAB 2 — COCKTAIL R&D HUB, OWNER MARGIN APPROVAL QUEUE & LIVE POS PUSH   -->
     <!-- ======================================================================= -->
-    <section id="tab-2" class="bar-tab-panel hidden">
+   <section id="tab-2" class="bar-tab-panel hidden space-y-6">
+      <div class="carbon-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-titanium pb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-white uppercase tracking-wider">Dual-Price Beverage SKU & Bottle/Keg Form</h2>
+            <p class="text-xs text-slate-400">Creates or updates SKUs in <code class="text-bourbon">liquor_inventory</code> with live pour & VIP pricing math.</p>
+          </div>
+          <span id="draft-yield-pill" class="px-2.5 py-1 rounded-lg bg-obsidian border border-bourbon/40 font-mono text-[11px] text-bourbon">92.0% KEG YIELD</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Brand / SKU Name *</label>
+            <input id="sku-brand-name" type="text" placeholder="e.g. Tito's Vodka / Don Julio" class="w-full carbon-input rounded-lg px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">SKU Code</label>
+            <input id="sku-code-input" type="text" placeholder="Auto-generated if blank" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Container Type</label>
+            <select id="sku-container-type" onchange="handleContainerTypeChange()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs">
+              <option value="750ML">750ml Bottle (25.36 oz)</option>
+              <option value="1L">1.0L Bottle (33.81 oz)</option>
+              <option value="1_75L">1.75L Handle (59.17 oz)</option>
+              <option value="HALF_KEG">Half-Barrel Keg (1984 oz)</option>
+              <option value="SIXTEL_KEG">Sixtel Keg (661 oz)</option>
+              <option value="CAN_8_4OZ">8.4oz Can</option>
+              <option value="BOTTLE_12OZ">12oz Bottle/Can</option>
+              <option value="WATER_16_9OZ">16.9oz Water</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Category Bucket</label>
+            <select id="sku-category-bucket" onchange="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs">
+              <option value="WELL_SPIRITS">Well Spirits</option>
+              <option value="CALL_TOP_SHELF">Call / Top-Shelf</option>
+              <option value="CRAFT_COCKTAILS">Craft Cocktails</option>
+              <option value="VIP_BOTTLE_SERVICE">VIP Bottle Service</option>
+              <option value="DRAFT_PACKAGED_BEER">Draft & Packaged Beer</option>
+              <option value="WINE_CHAMPAGNE">Wine / Champagne</option>
+              <option value="REDBULL_ENERGY">Red Bull & Energy</option>
+              <option value="GUEST_WATER">Guest Bottled/Sparkling Water</option>
+              <option value="STAFF_WATER">Staff Water / Shift Beverages</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Unit Cost ($)</label>
+            <input id="sku-unit-cost" type="number" step="0.01" min="0" value="0" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Units Per Case</label>
+            <input id="sku-units-case" type="number" step="1" min="1" value="12" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Par Units</label>
+            <input id="sku-par-units" type="number" step="0.5" min="0" value="6" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Standard Pour / Serve (oz)</label>
+            <input id="sku-pour-oz" type="number" step="0.05" min="0.25" value="1.50" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-bourbon font-bold mb-1">Bar Pour / Unit Price ($)</label>
+            <input id="sku-bar-price" type="number" step="0.25" min="0" value="0" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-bourbon font-bold mb-1">VIP Bottle Price ($)</label>
+            <input id="sku-vip-price" type="number" step="1" min="0" value="0" oninput="recalcSkuPreview()" class="w-full carbon-input rounded-lg px-3 py-2 text-xs font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Spirit Family & Sub-Category</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <select id="sku-spirit-family" class="carbon-input rounded-lg px-2 py-2 text-xs">
+                <option value="VODKA">Vodka</option>
+                <option value="TEQUILA">Tequila</option>
+                <option value="WHISKEY">Whiskey</option>
+                <option value="RUM_GIN">Rum / Gin</option>
+                <option value="OTHER">Other</option>
+              </select>
+              <input id="sku-sub-category" type="text" placeholder="Sub-Cat" class="carbon-input rounded-lg px-2 py-2 text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Storage Zone & Vendor</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <select id="sku-storage-zone" class="carbon-input rounded-lg px-2 py-2 text-xs">
+                <option value="MAIN_WELL">Main Well</option>
+                <option value="BACK_BAR">Back Bar</option>
+                <option value="VIP_LIQUOR_CAGE">VIP Liquor Cage</option>
+                <option value="DRY_STORAGE_RB_WATER">Dry Storage</option>
+                <option value="WALKIN_KEG_COOLER">Keg Cooler</option>
+              </select>
+              <input id="sku-vendor-name" type="text" placeholder="Vendor" class="carbon-input rounded-lg px-2 py-2 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div id="sku-math-preview" class="rounded-lg bg-obsidian border border-titanium px-3.5 py-2 text-xs font-mono text-slate-300 flex-1 min-w-[260px]"></div>
+          <button type="button" onclick="saveLiquorSku(this)" class="px-5 py-2.5 rounded-lg bg-bourbon hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase tracking-wider transition">
+            + Save Beverage SKU
+          </button>
+        </div>
+      </div>
       <!-- ROW 1: SYMMETRICAL BUILDER DECK (6 COLS SKU ENGINE | 6 COLS R&D BUILDER) -->
       <div class="carbon-card rounded-2xl p-5 flex flex-col space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-titanium pb-3">
@@ -750,6 +854,73 @@
           </div>
         </div>
       </div>
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div class="carbon-card rounded-2xl p-5 space-y-3">
+          <div class="border-b border-titanium pb-2">
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Scale Weight (g) & 18%/14% Spirit Pricer</h3>
+            <p class="text-xs text-slate-400">Converts net bottle grams (<code class="text-bourbon">(scaleG - tareG) / 28g</code>) into tenths & 1.5oz pour prices.</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Scale Gross (g)</label>
+              <input id="diy-scale-g" type="number" step="1" min="0" value="0" oninput="renderDiyEnginePanels()" class="w-full carbon-input rounded-lg px-2.5 py-1.5 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Bottle Tare (g)</label>
+              <input id="diy-tare-g" type="number" step="1" min="0" value="540" oninput="renderDiyEnginePanels()" class="w-full carbon-input rounded-lg px-2.5 py-1.5 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Bottle Cost ($)</label>
+              <input id="diy-btl-cost" type="number" step="0.5" min="0" value="24" oninput="renderDiyEnginePanels()" class="w-full carbon-input rounded-lg px-2.5 py-1.5 font-mono" />
+            </div>
+          </div>
+          <div id="diy-scale-pricer-box" class="rounded-xl bg-obsidian border border-titanium p-3 text-xs font-mono text-slate-300 space-y-1"></div>
+        </div>
+
+        <div class="carbon-card rounded-2xl p-5 space-y-3">
+          <div class="border-b border-titanium pb-2">
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Blind Pour Calibration (1.50 oz ±0.05 oz)</h3>
+            <p class="text-xs text-slate-400">Verifies bartender free-pour accuracy against the <code class="text-bourbon">1.45–1.55 oz</code> tolerance band.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Bartender Name</label>
+              <input id="diy-pour-bartender" type="text" placeholder="Bartender" class="w-full carbon-input rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Measured Pour (oz)</label>
+              <input id="diy-pour-oz" type="number" step="0.05" min="0" value="1.50" oninput="renderDiyEnginePanels()" class="w-full carbon-input rounded-lg px-2.5 py-1.5 font-mono" />
+            </div>
+          </div>
+          <div id="diy-blind-pour-box" class="rounded-xl bg-obsidian border border-titanium p-3 text-xs font-mono text-slate-300"></div>
+        </div>
+
+        <div class="carbon-card rounded-2xl p-5 space-y-3">
+          <div class="border-b border-titanium pb-2">
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Whole-House Bottle Tracker (whBottles)</h3>
+            <p class="text-xs text-slate-400">Tracks <code class="text-bourbon">(start + purch) - well - end</code> across the venue.</p>
+          </div>
+          <div class="grid grid-cols-4 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Start</label>
+              <input id="whStartInput" type="number" step="0.5" min="0" value="0" oninput="updateWhBottlesFromInputs()" class="w-full carbon-input rounded-lg px-2 py-1.5 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">+ Purch</label>
+              <input id="whPurchInput" type="number" step="0.5" min="0" value="0" oninput="updateWhBottlesFromInputs()" class="w-full carbon-input rounded-lg px-2 py-1.5 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">- Well</label>
+              <input id="whWellInput" type="number" step="0.5" min="0" value="0" oninput="updateWhBottlesFromInputs()" class="w-full carbon-input rounded-lg px-2 py-1.5 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">- End</label>
+              <input id="whEndInput" type="number" step="0.5" min="0" value="0" oninput="updateWhBottlesFromInputs()" class="w-full carbon-input rounded-lg px-2 py-1.5 font-mono" />
+            </div>
+          </div>
+          <div id="diy-wh-bottles-box" class="rounded-xl bg-obsidian border border-titanium p-3 text-xs font-mono text-slate-300"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ======================================================================= -->
@@ -868,6 +1039,48 @@
           </div>
         </div>
       </div>
+     <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div class="xl:col-span-7 carbon-card rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-titanium pb-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Bulk SKU CSV Importer & External PMIX Bridge</h3>
+              <p class="text-xs text-slate-400">Format: <code class="text-bourbon">brand,category,zone,container,cost,bar_price,vip_price,par,on_hand</code></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="downloadCsvBridgeHeader()" class="px-2.5 py-1.5 rounded-lg bg-gunmetal border border-titanium text-slate-200 text-xs">Template CSV</button>
+              <label class="px-2.5 py-1.5 rounded-lg bg-gunmetal border border-titanium text-slate-200 text-xs cursor-pointer">
+                Load SKU CSV <input type="file" accept=".csv,text/csv" onchange="handleBulkCatalogCsvFile(event)" class="hidden" />
+              </label>
+              <label class="px-2.5 py-1.5 rounded-lg bg-gunmetal border border-bourbon/50 text-bourbon text-xs cursor-pointer">
+                Import PMIX CSV <input type="file" accept=".csv,text/csv" onchange="handleExternalPmixCsv(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <textarea id="bulk-sku-paste" rows="4" placeholder="Tito's Vodka,WELL_SPIRITS,MAIN_WELL,1L,24.00,11.00,0,8,6" class="w-full carbon-input rounded-xl p-3 text-xs font-mono"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="importBulkCatalogPaste(this)" class="px-4 py-2 rounded-xl bg-bourbon hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase tracking-wider transition">
+              Import Bulk Catalog
+            </button>
+          </div>
+        </div>
+
+        <div class="xl:col-span-5 carbon-card rounded-2xl p-5 space-y-3">
+          <div class="border-b border-titanium pb-3">
+            <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Supabase Vault Endpoint & Anon Key</h3>
+            <p class="text-xs text-slate-400">Configures <code class="text-bourbon">rehg-pos-core</code> endpoint credentials alongside venue guardrails.</p>
+          </div>
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Supabase Project URL</label>
+              <input id="cfg-sb-url" type="url" placeholder="https://your-project.supabase.co" class="w-full carbon-input rounded-xl px-3 py-2 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase text-slate-400 font-bold mb-1">Supabase Anon Key</label>
+              <input id="cfg-sb-key" type="password" placeholder="eyJ..." class="w-full carbon-input rounded-xl px-3 py-2 text-xs font-mono" />
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -875,7 +1088,6 @@
     <span>RICKS EXECUTIVE HOSPITALITY GROUP™ • CARBON™ | BAR — Beverage &amp; Pour Engine</span>
     <span class="font-mono text-[10px] text-slate-400">Provisioned via CARBON™ | DIGITAL FOOTPRINT • rehg-pos-core</span>
   </footer>
-<!-- === END OF PART 2 === -->
   <!-- ========================================================================= -->
   <!-- CORE SOVEREIGN ENGINE JAVASCRIPT (`rehg-pos-core` ZERO-400 ARCHITECTURE)  -->
   <!-- ========================================================================= -->
@@ -2312,8 +2524,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       }
       recalcSkuPreview();
     }
-
-    function recalcSkuPreview() {
+function recalcSkuPreview() {
       const cTypeEl = document.getElementById('sku-container-type');
       const costEl = document.getElementById('sku-unit-cost');
       const pourEl = document.getElementById('sku-pour-oz');
@@ -2345,20 +2556,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       const actualBarPct = barPrice > 0 ? (pourCogs / barPrice) * 100 : 0;
       const actualVipPct = vipPrice > 0 ? (unitCost / vipPrice) * 100 : 0;
 
-      if (bucket === 'STAFF_WATER') {
-        preview.innerHTML = '<div class="text-slate-300">Non-Revenue Staff Hydration Bucket • Tracked as Direct Shift Beverage Expense (' + money(unitCost) + '/unit).</div>';
-        return;
-      }
-      preview.innerHTML =
-        '<div>Net Salable Oz: <strong class="text-white">' + netOz.toFixed(2) + ' oz</strong> (' + salableServings.toFixed(1) + ' pours @ ' + pourOz.toFixed(2) + ' oz) • Pour COGS: <strong class="text-bourbon">' + money(pourCogs) + '</strong></div>' +
-        '<div>Required Bar Price @ ' + pct(barTarget) + ': <strong class="text-emeraldVault">' + money(reqBarPrice) + '</strong> ' +
-          (barPrice > 0 ? '(Proposed: ' + pct(actualBarPct) + ')' : '') + '</div>' +
-        '<div>Required VIP Bottle @ ' + pct(vipTarget) + ': <strong class="text-bourbon">' + money(reqVipPrice) + '</strong> ' +
-          (vipPrice > 0 ? '(Proposed: ' + pct(actualVipPct) + ')' : '') + '</div>';
-    }
-
-      const preview = document.getElementById('sku-math-preview');
-      if (!preview) return;
       if (bucket === 'STAFF_WATER') {
         preview.innerHTML = '<div class="text-slate-300">Non-Revenue Staff Hydration Bucket • Tracked as Direct Shift Beverage Expense (' + money(unitCost) + '/unit).</div>';
         return;
@@ -4146,6 +4343,151 @@ async function saveLiquorSku(btnEl) {
         }
       }
     }
+    function getUnitMeta(cat, labelStr) {
+      const c = String(cat || 'SPIRIT').toUpperCase();
+      const l = String(labelStr || '');
+      if (c === 'DRAFT_BEER' || l.indexOf('Keg') !== -1) return { isLiquidOz: true, unitOz: 1984, serveOz: 16.0 };
+      if (c === 'BOTTLE_BEER' || c === 'REDBULL' || c === 'WATER_MIXER' || c === 'GUEST_WATER' || c === 'STAFF_WATER') {
+        return { isLiquidOz: false, unitOz: 24, serveOz: 1 };
+      }
+      if (c === 'CITRUS_FRUIT') return { isLiquidOz: false, unitOz: 100, serveOz: 1 };
+      if (c === 'WINE') return { isLiquidOz: true, unitOz: 25.36, serveOz: 5.0 };
+      if (c === 'CHAMPAGNE') return { isLiquidOz: true, unitOz: 25.36, serveOz: 25.36 };
+      const btlOz = l.indexOf('1L') !== -1 ? 33.8 : l.indexOf('1.75') !== -1 ? 59.2 : 25.36;
+      return { isLiquidOz: true, unitOz: btlOz, serveOz: 1.5 };
+    }
+
+    function computeCatalogMetrics() {
+      let totalOnHandVal = 0;
+      let totalOrderCost = 0;
+      let totalMissingCashBleed = 0;
+      let totalWeeklyCostUsed = 0;
+      let totalPmixSalesRev = 0;
+      let redBullDepleted = 0;
+      let citrusDepleted = 0;
+
+      const rows = (state.liquorInventory || []).map(function (item) {
+        const cat = String(item.category_bucket || item.category || 'WELL_SPIRITS').toUpperCase();
+        const meta = getUnitMeta(cat, item.brand_name || item.name);
+        let openFraction = Number(item.open_tenth != null ? item.open_tenth : (item.tenths || 0)) || 0;
+        const scaleG = Number(item.scaleG) || 0;
+        const tareG = Number(item.tareG) || 0;
+        if (meta.isLiquidOz && scaleG > tareG) {
+          const remOz = (scaleG - tareG) / 28.0;
+          openFraction = Math.min(0.95, Math.max(0, Number((remOz / meta.unitOz).toFixed(2))));
+        }
+        const fullUnits = Math.floor(Number(item.on_hand_units) || 0);
+        const totalUnits = Number((fullUnits + openFraction).toFixed(2));
+        const unitCost = Number(item.unit_cost != null ? item.unit_cost : item.cost) || 0;
+        const rowVal = totalUnits * unitCost;
+        const parVal = Number(item.par_units != null ? item.par_units : item.par) || 0;
+        const reorderQty = Math.max(0, Math.ceil(parVal - totalUnits));
+        const orderCost = reorderQty * unitCost;
+        const totalDepletedUnits = Math.max(0, Number(item._posBurnUnitsToday || 0));
+        const weeklyCostUsed = Number((totalDepletedUnits * unitCost).toFixed(2));
+        const posSalesRev = Number(item.posSalesDollars) || 0;
+        const missingVar = Math.max(0, Number((Number(item.theoretical_on_hand_units || totalUnits) - totalUnits).toFixed(2)));
+        const cashBleed = Number((missingVar * unitCost).toFixed(2));
+
+        totalOnHandVal += rowVal;
+        totalOrderCost += orderCost;
+        totalMissingCashBleed += cashBleed;
+        totalWeeklyCostUsed += weeklyCostUsed;
+        totalPmixSalesRev += posSalesRev;
+        if (cat === 'REDBULL_ENERGY' || cat === 'REDBULL') redBullDepleted += totalDepletedUnits;
+        if (cat === 'CITRUS_FRUIT') citrusDepleted += totalDepletedUnits;
+
+        return { totalUnits, unitCost, rowVal, parVal, reorderQty, orderCost, totalDepletedUnits, weeklyCostUsed, posSalesRev, missingVar, cashBleed };
+      });
+
+      return {
+        rows: rows,
+        totalOnHandVal: totalOnHandVal,
+        totalOrderCost: totalOrderCost,
+        totalMissingCashBleed: totalMissingCashBleed,
+        totalWeeklyCostUsed: totalWeeklyCostUsed,
+        totalPmixSalesRev: totalPmixSalesRev,
+        redBullDepleted: redBullDepleted,
+        citrusDepleted: citrusDepleted,
+        blendedPct: totalPmixSalesRev > 0 ? ((totalWeeklyCostUsed / totalPmixSalesRev) * 100).toFixed(1) : '0.0'
+      };
+    }
+
+    function loadSavedDiyBarSnapshot() {
+      const key = 'rehg_diy_bar_snapshot_' + (state.activeVenueUuid || state.venueSlug || 'default');
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    async function syncDiyBarSnapshot(snapshotPayload) {
+      const snap = snapshotPayload || {
+        venue_id: state.activeVenueUuid || state.venueSlug || '',
+        guardrails: state.guardrails,
+        liquorInventory: state.liquorInventory,
+        cocktailSpecs: state.cocktailSpecs,
+        whBottles: state.whBottles || { start: 0, purch: 0, well: 0, end: 0 },
+        updated_at: new Date().toISOString()
+      };
+      const key = 'rehg_diy_bar_snapshot_' + (state.activeVenueUuid || state.venueSlug || 'default');
+      try {
+        localStorage.setItem(key, JSON.stringify(snap));
+      } catch (_e) {}
+      await emitBarTelemetry('DIY_BAR_SNAPSHOT_SYNCED', state.activeVenueUuid || 'local', { updated_at: snap.updated_at });
+      return snap;
+    }
+
+    function updateWhBottlesFromInputs() {
+      state.whBottles = {
+        start: Number(document.getElementById('whStartInput')?.value) || 0,
+        purch: Number(document.getElementById('whPurchInput')?.value) || 0,
+        well: Number(document.getElementById('whWellInput')?.value) || 0,
+        end: Number(document.getElementById('whEndInput')?.value) || 0
+      };
+      syncDiyBarSnapshot();
+      renderDiyEnginePanels();
+    }
+
+    function renderDiyEnginePanels() {
+      const scaleBox = document.getElementById('diy-scale-pricer-box');
+      if (scaleBox) {
+        const g = Number(document.getElementById('diy-scale-g')?.value) || 0;
+        const t = Number(document.getElementById('diy-tare-g')?.value) || 0;
+        const cost = Number(document.getElementById('diy-btl-cost')?.value) || 0;
+        const netG = Math.max(0, g - t);
+        const remOz = netG / 28.0;
+        const shotCost = cost / (25.36 / 1.5);
+        scaleBox.innerHTML =
+          '<div>Net Liquid: <strong>' + netG.toFixed(0) + ' g</strong> (~' + remOz.toFixed(2) + ' oz)</div>' +
+          '<div>1.5oz Cost: <strong class="text-bourbon">' + money(shotCost) + '</strong> • 18%: <strong class="text-emeraldVault">' + money(shotCost / 0.18) + '</strong> • 14%: <strong class="text-bourbon">' + money(shotCost / 0.14) + '</strong></div>';
+      }
+
+      const pourBox = document.getElementById('diy-blind-pour-box');
+      if (pourBox) {
+        const oz = Number(document.getElementById('diy-pour-oz')?.value) || 1.5;
+        const name = String(document.getElementById('diy-pour-bartender')?.value || '').trim() || 'Bartender';
+        const passed = Math.abs(oz - 1.5) <= 0.05;
+        pourBox.innerHTML =
+          '<div>' + esc(name) + ': <strong>' + oz.toFixed(2) + ' oz</strong> vs 1.50 oz ±0.05 oz — ' +
+          (passed ? '<span class="text-emeraldVault font-extrabold">CALIBRATED</span>' : '<span class="text-crimson font-extrabold">OUT OF TOLERANCE</span>') + '</div>';
+      }
+
+      const whBox = document.getElementById('diy-wh-bottles-box');
+      if (whBox) {
+        const wh = state.whBottles || { start: 0, purch: 0, well: 0, end: 0 };
+        const netBtls = Math.max(0, Number(((wh.start + wh.purch) - wh.well - wh.end).toFixed(1)));
+        whBox.innerHTML = '<div>Net Whole-House Bottles Depleted: <strong class="text-emeraldVault">' + netBtls.toFixed(1) + ' Btls</strong></div>';
+      }
+    }
+
+    const _origRenderAllViews = renderAllViews;
+    renderAllViews = function () {
+      _origRenderAllViews();
+      renderDiyEnginePanels();
+    };
     window.renderBarModulePanel = renderAllViews;
 window.refreshBarEngineView = renderAllViews;
 window.loadBarGuardrails = function () { return refreshAllData(false); };
