@@ -411,8 +411,9 @@
           </table>
         </div>
       </div>
+      <div id="diy-six-bucket-panel" class="carbon-card rounded-xl p-5 space-y-3"></div>
     </section>
-<!-- === END OF PART 1 === -->
+
     <!-- ======================================================================= -->
     <!-- TAB 2 — LIVE VIP BOOTH, DINING & GAS DIGITAL FOOTPRINT CONCIERGE        -->
     <!-- ======================================================================= -->
@@ -578,6 +579,7 @@
           </table>
         </div>
       </div>
+      <div id="diy-vip-pass-studio-panel" class="carbon-card rounded-xl p-5 space-y-3"></div>
     </section>
 
     <!-- ======================================================================= -->
@@ -812,6 +814,7 @@
           </div>
         </div>
       </div>
+      <div id="diy-post-stamp-panel" class="carbon-card rounded-xl p-5 space-y-3"></div>
     </section>
 <!-- === END OF PART 2 === -->
     <!-- ======================================================================= -->
@@ -981,6 +984,7 @@
           </table>
         </div>
       </div>
+      <div id="diy-staff-quota-panel" class="carbon-card rounded-xl p-5 space-y-3"></div>
     </section>
 
     <!-- ======================================================================= -->
@@ -1207,10 +1211,11 @@
           </div>
         </div>
       </div>
+      <div id="diy-snapshot-sync-bar" class="carbon-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"></div>
     </section>
 
   </main>
-<!-- === END OF PART 3 === -->
+
   <!-- ========================================================================= -->
   <!-- CORE SOVEREIGN ENGINE JAVASCRIPT (MULTI-TENANT + ZERO-400 SUPABASE)       -->
   <!-- ========================================================================= -->
@@ -1257,7 +1262,7 @@
       'Main Dining'
     ];
 
-    const state = {
+   const state = {
       sb: null,
       sbConnected: false,
       role: null, // 'OWNER' or 'PIN_MKT'
@@ -1279,6 +1284,15 @@
       menuItems: [],
       doorWristbandLogs: [],
       csvBridgeOrders: [],
+      // Merged DIY Feeder State (Zero Mock Data)
+      guestGoal: 0,
+      avgCheck: 0,
+      buckets: { web: 0, google: 0, socialPass: 0, feederSms: 0, walkIn: 0 },
+      staffRoster: [],
+      postLogs: [],
+      passVault: [],
+      draftPass: { night: '', zone: '', hook: '', deposit: '', creator: '', generatedCopy: '' },
+      diyMarketingSync: null,
       realtimeSub: null,
       lastPnlSyncHash: ''
     };
@@ -1344,7 +1358,131 @@
         return DEFAULT_VENUE_ID;
       }
     }
+function applyDiyHandoffProfileFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const venueParam = String(params.get('venue') || params.get('venue_id') || '').trim();
+        if (venueParam) {
+          const valid = sanitizeVenueId(venueParam);
+          state.venueId = valid;
+          localStorage.setItem(STORAGE_KEYS.venueId, valid);
+          if (!state.knownVenues.includes(valid)) {
+            state.knownVenues.push(valid);
+            state.knownVenues.sort();
+          }
+        }
+      } catch (e) {
+        // Keep current venue scope
+      }
+      return state.venueId;
+    }
 
+    function loadDiySnapshotFallback() {
+      const cached = readLocalScopedCache('diy_feeder_snapshot');
+      if (cached.length > 0 && cached[0] && typeof cached[0] === 'object') {
+        return cached[0];
+      }
+      return null;
+    }
+
+    function applyDiySnapshotToState(snap) {
+      if (!snap || typeof snap !== 'object') return;
+      if (snap.guestGoal !== undefined) state.guestGoal = Number(snap.guestGoal) || 0;
+      if (snap.avgCheck !== undefined) state.avgCheck = Number(snap.avgCheck) || 0;
+      if (snap.buckets && typeof snap.buckets === 'object') {
+        state.buckets = {
+          web: Number(snap.buckets.web) || 0,
+          google: Number(snap.buckets.google) || 0,
+          socialPass: Number(snap.buckets.socialPass) || 0,
+          feederSms: Number(snap.buckets.feederSms) || 0,
+          walkIn: Number(snap.buckets.walkIn) || 0
+        };
+      }
+      if (Array.isArray(snap.staffRoster)) state.staffRoster = snap.staffRoster;
+      if (Array.isArray(snap.postLogs)) state.postLogs = snap.postLogs;
+      if (Array.isArray(snap.passVault)) state.passVault = snap.passVault;
+      if (snap.draftPass && typeof snap.draftPass === 'object') {
+        state.draftPass = { ...state.draftPass, ...snap.draftPass };
+      }
+    }
+
+    async function fetchDiyMarketingSync() {
+      const baseUrl = (localStorage.getItem(STORAGE_KEYS.sbUrl) || DEFAULT_SUPABASE_URL).trim();
+      const anonKey = (localStorage.getItem(STORAGE_KEYS.sbKey) || DEFAULT_SUPABASE_KEY).trim();
+      const rpcUrl = baseUrl.replace(/\/+$/, '') + '/functions/v1/cc-core-rpc';
+
+      try {
+        const res = await fetch(rpcUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': anonKey,
+            'Authorization': 'Bearer ' + anonKey
+          },
+          body: JSON.stringify({
+            action: 'getDiyMarketingSync',
+            venue_id: state.venueId,
+            tenant_slug: state.venueId.toLowerCase()
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            state.diyMarketingSync = data.marketing_summary || null;
+            const snap = data.snapshot || loadDiySnapshotFallback();
+            if (snap) {
+              applyDiySnapshotToState(snap);
+              writeLocalScopedCache('diy_feeder_snapshot', [snap]);
+            }
+            return data;
+          }
+        }
+      } catch (e) {
+        // Fallback to local DIY snapshot
+      }
+
+      const fallbackSnap = loadDiySnapshotFallback();
+      if (fallbackSnap) applyDiySnapshotToState(fallbackSnap);
+      return null;
+    }
+
+    async function saveDiyModuleSnapshotPayload() {
+      const snapshot = {
+        guestGoal: state.guestGoal,
+        avgCheck: state.avgCheck,
+        buckets: state.buckets,
+        staffRoster: state.staffRoster,
+        postLogs: state.postLogs,
+        passVault: state.passVault,
+        draftPass: state.draftPass
+      };
+      writeLocalScopedCache('diy_feeder_snapshot', [snapshot]);
+
+      const baseUrl = (localStorage.getItem(STORAGE_KEYS.sbUrl) || DEFAULT_SUPABASE_URL).trim();
+      const anonKey = (localStorage.getItem(STORAGE_KEYS.sbKey) || DEFAULT_SUPABASE_KEY).trim();
+      const rpcUrl = baseUrl.replace(/\/+$/, '') + '/functions/v1/cc-core-rpc';
+
+      try {
+        await fetch(rpcUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': anonKey,
+            'Authorization': 'Bearer ' + anonKey
+          },
+          body: JSON.stringify({
+            action: 'saveDiyModuleSnapshot',
+            venue_id: state.venueId,
+            tenant_slug: state.venueId.toLowerCase(),
+            actor_role: state.role || 'OWNER',
+            snapshot,
+            updated_at: new Date().toISOString()
+          })
+        });
+      } catch (e) {
+        // Local cache already persisted
+      }
+    }
     function showToast(msg, tone = 'info') {
       const container = document.getElementById('toast-container');
       if (!container) return;
@@ -1654,7 +1792,7 @@ function lockSession() {
   document.getElementById('pin-gate-overlay').classList.remove('hidden');
   setTimeout(focusPinInput, 60);
 }
-// === END OF PART 4 ===
+
 function applyRoleIsolationUI() {
   const isOwner = state.role === 'OWNER';
   const badge = document.getElementById('header-role-badge');
@@ -1826,7 +1964,7 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
     // =========================================================================
     async function refreshAllTelemetry(toastOnComplete = false) {
       await discoverActiveTenantScopes();
-
+applyDiyHandoffProfileFromUrl();
       // Load venue_alert_settings if stored in Supabase
       const alertSettings = await fetchScopedOrFallback('venue_alert_settings', null, 20);
       if (Array.isArray(alertSettings) && alertSettings.length > 0) {
@@ -1858,7 +1996,7 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
       state.menuItems = menu;
       state.doorWristbandLogs = wristbands;
       state.csvBridgeOrders = readLocalScopedCache('csv_bridge_orders');
-
+await fetchDiyMarketingSync();
       syncGuardrailInputsToUI();
       renderGasBridgeProvisioner();
       renderAllTabs();
@@ -2053,7 +2191,19 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
       const blendedRoas = totalMktgAndCommSpend > 0 ? attributedGross / totalMktgAndCommSpend : 0;
       const estCogs = attributedGross * (state.guardrails.blendedCogsPct / 100);
       const netPnlContribution = attributedGross - estCogs - totalMktgAndCommSpend;
-
+const staffBucketGuests = state.staffRoster.reduce(
+        (sum, st) => sum + (parseInt(st.checkedIn, 10) || 0),
+        0
+      );
+      const sixBucketDoorCount =
+        (parseInt(state.buckets.web, 10) || 0) +
+        (parseInt(state.buckets.google, 10) || 0) +
+        (parseInt(state.buckets.socialPass, 10) || 0) +
+        (parseInt(state.buckets.feederSms, 10) || 0) +
+        staffBucketGuests +
+        (parseInt(state.buckets.walkIn, 10) || 0);
+      const guestGoal = Number(state.guestGoal) || 0;
+      const avgCheck = Number(state.avgCheck) || 0;
       return {
         channelRows: ATTRIBUTION_CHANNELS.map(ch => channelMap[ch.code]),
         attributedGross,
@@ -2243,7 +2393,26 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
           '</tr>'
         );
       }).join('');
-
+const bPanel = document.getElementById('diy-six-bucket-panel');
+      if (bPanel) {
+        bPanel.innerHTML =
+          '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">' +
+            '<div><h3 class="text-sm font-extrabold text-white">6-Bucket Door Attribution & Goal Pacing</h3>' +
+            '<div class="text-[11px] font-mono text-slate-400">Door Total: <strong class="text-feederCyan">' + esc(m.sixBucketDoorCount) + '</strong> / Goal <strong class="text-white">' + esc(m.guestGoal) + '</strong> • Avg Check: <strong class="text-emeraldVault">' + esc(fmtMoney(m.avgCheck)) + '</strong></div></div>' +
+            '<div class="flex items-center gap-2 text-xs font-mono">' +
+              '<label class="text-slate-400">Goal <input id="diy-guest-goal-input" type="number" min="0" value="' + esc(state.guestGoal) + '" onchange="updateDiyGoalAndCheck()" class="carbon-input w-20 rounded px-2 py-1 ml-1"></label>' +
+              '<label class="text-slate-400">Avg Check $ <input id="diy-avg-check-input" type="number" min="0" step="0.01" value="' + esc(state.avgCheck) + '" onchange="updateDiyGoalAndCheck()" class="carbon-input w-24 rounded px-2 py-1 ml-1"></label>' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs font-mono">' +
+            ['web', 'google', 'socialPass', 'feederSms', 'walkIn'].map(k =>
+              '<div class="carbon-subcard rounded-lg p-2.5"><span class="text-[10px] text-slate-400 block">' + esc(k) + '</span>' +
+              '<input type="number" min="0" value="' + esc(state.buckets[k] || 0) + '" onchange="updateDiyBucketInput(\'' + esc(k) + '\', this.value)" class="carbon-input w-full rounded px-2 py-1 mt-1"></div>'
+            ).join('') +
+            '<div class="carbon-subcard rounded-lg p-2.5"><span class="text-[10px] text-slate-400 block">staffRoster</span>' +
+            '<div class="text-sm font-extrabold text-feederCyan mt-1">' + esc(m.staffBucketGuests) + '</div></div>' +
+          '</div>';
+      }
       if (m.attributedGross > 0 || m.totalMktgAndCommSpend > 0) {
         silentSyncPnlAndLossSnapshot(m);
       }
@@ -2500,8 +2669,28 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
           '</tr>'
         );
       }).join('');
+      const pPanel = document.getElementById('diy-vip-pass-studio-panel');
+      if (pPanel) {
+        pPanel.innerHTML =
+          '<div class="text-sm font-extrabold text-white">VIP Pass Generator & Queue (' + esc(state.passVault.length) + ')</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">' +
+            '<input id="diy-pass-night" value="' + esc(state.draftPass.night || '') + '" placeholder="Night / Shift" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<input id="diy-pass-zone" value="' + esc(state.draftPass.zone || '') + '" placeholder="Zone / Tier" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<input id="diy-pass-hook" value="' + esc(state.draftPass.hook || '') + '" placeholder="Offer / Hook" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<input id="diy-pass-deposit" value="' + esc(state.draftPass.deposit || '') + '" placeholder="Deposit / Cap" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<button type="button" onclick="generateDiyVipPass()" class="px-3 py-2 rounded-lg bg-feederCyan text-obsidian font-extrabold">+ Queue VIP Pass</button>' +
+          '</div>' +
+          '<div class="space-y-1.5 font-mono text-xs">' +
+            state.passVault.map(ps =>
+              '<div class="carbon-subcard rounded-lg px-3 py-2 flex items-center justify-between gap-2">' +
+                '<span><strong class="text-feederCyan">' + esc(ps.code) + '</strong> • ' + esc(ps.night) + ' • ' + esc(ps.hook) + '</span>' +
+                '<span class="text-[10px] text-slate-400">' + esc(ps.status || 'QUEUED') + '</span>' +
+              '</div>'
+            ).join('') +
+          '</div>';
+      }
     }
-    // === END OF PART 6 ===
+   
     // =========================================================================
     // TAB 3 — MARKETING CAMPAIGN BUILDER, POS PACKAGES & 1-CLICK POS PUSH
     // =========================================================================
@@ -2843,8 +3032,28 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
           '</tr>'
         );
       }).join('');
+      const postPanel = document.getElementById('diy-post-stamp-panel');
+      if (postPanel) {
+        postPanel.innerHTML =
+          '<div class="text-sm font-extrabold text-white">Real-Time Post-Stamp Log (' + esc(state.postLogs.length) + ')</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">' +
+            '<input id="diy-post-actor" placeholder="Actor" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<input id="diy-post-platform" placeholder="Platform" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<input id="diy-post-hook" placeholder="Post / Hook" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<input id="diy-post-time" placeholder="Timestamp" class="carbon-input rounded-lg px-2.5 py-2">' +
+            '<button type="button" onclick="addDiyPostStamp()" class="px-3 py-2 rounded-lg bg-emeraldVault text-obsidian font-extrabold">+ Stamp Post</button>' +
+          '</div>' +
+          '<div class="space-y-1.5 font-mono text-xs">' +
+            state.postLogs.map(lg =>
+              '<div class="carbon-subcard rounded-lg px-3 py-2 flex items-center justify-between gap-2">' +
+                '<span><strong class="text-white">' + esc(lg.actor) + '</strong> • ' + esc(lg.platform) + ' • ' + esc(lg.hook) + '</span>' +
+                '<span class="text-[10px] text-slate-400">' + esc(lg.timestamp) + '</span>' +
+              '</div>'
+            ).join('') +
+          '</div>';
+      }
     }
-    // === END OF PART 7 ===
+   
     // =========================================================================
     // TAB 4 — HOST, CONCIERGE & PROMOTER SETTLEMENT + PHANTOM HEADCOUNT SLEEPER
     // =========================================================================
@@ -3119,8 +3328,26 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
           '</tr>'
         );
       }).join('');
+      const sqPanel = document.getElementById('diy-staff-quota-panel');
+      if (sqPanel) {
+        sqPanel.innerHTML =
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="text-sm font-extrabold text-white">Staff Roster, Quotas & Door Check-Ins (' + esc(state.staffRoster.length) + ')</div>' +
+            '<button type="button" onclick="addDiyStaffRow()" class="px-3 py-1.5 rounded-lg bg-feederCyan text-obsidian text-xs font-extrabold">+ Add Staff</button>' +
+          '</div>' +
+          '<div class="space-y-2 text-xs font-mono">' +
+            state.staffRoster.map((st, idx) =>
+              '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 carbon-subcard rounded-lg p-2.5">' +
+                '<input value="' + esc(st.name || '') + '" placeholder="Staff Name" onchange="updateDiyStaffField(' + idx + ', \'name\', this.value)" class="carbon-input rounded px-2 py-1">' +
+                '<input value="' + esc(st.role || 'Host') + '" placeholder="Role" onchange="updateDiyStaffField(' + idx + ', \'role\', this.value)" class="carbon-input rounded px-2 py-1">' +
+                '<input type="number" min="0" value="' + esc(st.quota || 0) + '" placeholder="Quota" onchange="updateDiyStaffField(' + idx + ', \'quota\', this.value)" class="carbon-input rounded px-2 py-1">' +
+                '<input type="number" min="0" value="' + esc(st.checkedIn || 0) + '" placeholder="Checked In" onchange="updateDiyStaffField(' + idx + ', \'checkedIn\', this.value)" class="carbon-input rounded px-2 py-1">' +
+              '</div>'
+            ).join('') +
+          '</div>';
+      }
     }
-    // === END OF PART 8 ===
+   
     // =========================================================================
     // TAB 5 — BLACK-BOOK VIP VAULT, 60-SEC CSV BRIDGE & GAS PROVISIONER
     // =========================================================================
@@ -3522,6 +3749,7 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
       );
 
       renderGasBridgeProvisioner();
+      await saveDiyModuleSnapshotPayload();
       refreshAllTelemetry(false);
       showToast('Saved Guardrails, PINs & Vault Config for ' + state.venueId, 'success');
     }
@@ -3561,8 +3789,85 @@ window.loadFeederReservations = function () { return refreshAllTelemetry(false);
           '</tr>'
         );
       }).join('');
+      const syncBar = document.getElementById('diy-snapshot-sync-bar');
+      if (syncBar) {
+        syncBar.innerHTML =
+          '<div class="text-xs font-mono text-slate-300">DIY Module Sync • Venue <strong class="text-feederCyan">' + esc(state.venueId) + '</strong> • Role <strong class="text-white">' + esc(state.role) + '</strong></div>' +
+          '<button type="button" onclick="saveDiyModuleSnapshotPayload()" class="px-3 py-1.5 rounded-lg bg-feederCyan text-obsidian text-xs font-extrabold">Sync DIY Snapshot Now</button>';
+      }
+    }
+function updateDiyBucketInput(key, val) {
+      state.buckets[key] = parseInt(val, 10) || 0;
+      saveDiyModuleSnapshotPayload();
+      renderTab1Command();
     }
 
+    function updateDiyGoalAndCheck() {
+      const gEl = document.getElementById('diy-guest-goal-input');
+      const aEl = document.getElementById('diy-avg-check-input');
+      if (gEl) state.guestGoal = Math.max(0, parseInt(gEl.value, 10) || 0);
+      if (aEl) state.avgCheck = Math.max(0, parseFloat(aEl.value) || 0);
+      saveDiyModuleSnapshotPayload();
+      renderTab1Command();
+      renderTab4Promoters();
+    }
+
+    function addDiyStaffRow() {
+      state.staffRoster.push({ name: '', role: 'Host', quota: 0, checkedIn: 0 });
+      saveDiyModuleSnapshotPayload();
+      renderTab4Promoters();
+    }
+
+    function updateDiyStaffField(idx, field, val) {
+      if (!state.staffRoster[idx]) return;
+      state.staffRoster[idx][field] = (field === 'name' || field === 'role')
+        ? String(val || '')
+        : Math.max(0, parseInt(val, 10) || 0);
+      saveDiyModuleSnapshotPayload();
+      renderTab1Command();
+      renderTab4Promoters();
+    }
+
+    function addDiyPostStamp() {
+      const actor = (document.getElementById('diy-post-actor')?.value || '').trim();
+      const platform = (document.getElementById('diy-post-platform')?.value || '').trim();
+      const hook = (document.getElementById('diy-post-hook')?.value || '').trim();
+      const stampTime = (document.getElementById('diy-post-time')?.value || '').trim();
+      if (!hook) return;
+      state.postLogs.unshift({
+        actor: actor || 'Marketing',
+        platform: platform || 'Social',
+        hook,
+        timestamp: stampTime || new Date().toISOString()
+      });
+      saveDiyModuleSnapshotPayload();
+      renderTab3Campaigns();
+    }
+
+    function generateDiyVipPass() {
+      const night = (document.getElementById('diy-pass-night')?.value || '').trim();
+      const zone = (document.getElementById('diy-pass-zone')?.value || '').trim();
+      const hook = (document.getElementById('diy-pass-hook')?.value || '').trim();
+      const deposit = (document.getElementById('diy-pass-deposit')?.value || '').trim();
+      const creator = (document.getElementById('diy-pass-creator')?.value || '').trim();
+      if (!night || !hook) return;
+
+      const code = 'PASS-' + String(state.passVault.length + 1).padStart(3, '0');
+      const generatedCopy = [code, night, zone, hook, deposit, creator].filter(Boolean).join(' | ');
+      state.draftPass = { night, zone, hook, deposit, creator, generatedCopy };
+      state.passVault.unshift({
+        code,
+        night,
+        zone,
+        hook,
+        deposit,
+        creator,
+        generatedCopy,
+        status: 'QUEUED'
+      });
+      saveDiyModuleSnapshotPayload();
+      renderTab2Concierge();
+    }
     function renderAllTabs() {
       renderTab1Command();
       renderTab2Concierge();
