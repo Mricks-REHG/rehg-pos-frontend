@@ -2538,7 +2538,7 @@ async function submitKitchenInventoryToOwnerPortal() {
     function populateAllSkuSelects() {
       const selects = ['plate-ing-select', 'recv-sku-select', 'waste-sku-select'];
       const optionsHtml = state.inventory.length === 0
-        ? '<option value="">-- Add Raw Ingredient SKUs in Tab 2 or CSV Bridge --</option>'
+        ? '<option value="">-- Add Raw Ingredient SKUs in Tab 2 --'</option>'
         : state.inventory.map(item =>
             '<option value="' + esc(item.id) + '">' +
               esc(item.item_name) + ' (EP $' + item.ep_oz_or_unit_cost.toFixed(4) + '/' + esc(item.base_unit_label) + ')' +
@@ -2905,7 +2905,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       const items = state.inventory.filter(i => zoneFilter === 'ALL' || i.storage_zone === zoneFilter);
 
       if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Storage Zone. Add SKUs in Tab 2 or bulk-import a Purveyor CSV in Tab 5.</td></tr>';
+       tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Storage Zone. Add SKUs in Tab 2.</td></tr>';
         updateDraftPoTotalDisplay();
         return;
       }
@@ -3254,7 +3254,7 @@ async function submitKitchenInventoryToOwnerPortal() {
 
       const items = state.inventory.filter(i => vecFilter === 'ALL' || i.audit_vector === vecFilter);
       if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Audit Vector. Add SKUs in Tab 2 or import a Purveyor CSV in Tab 5.</td></tr>';
+         class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Audit Vector. Add SKUs in Tab 2 or import a Purveyor CSV in Tab 5.</td></tr>';
         renderPinmOrOwnerVarianceFooter();
         return;
       }
@@ -3589,7 +3589,6 @@ async function submitKitchenInventoryToOwnerPortal() {
           '</div>'
         ).join('');
     }
-// === END OF PART 9 ===
     // =========================================================================
     // 11. SILENT DOVETAIL INTO `CARBON | LOSS` & FULL-BOAT REAL-TIME P&L
     // =========================================================================
@@ -3633,7 +3632,7 @@ async function submitKitchenInventoryToOwnerPortal() {
 
 async function pushRealtimePnlSnapshot(triggerReason = 'AUTO_SYNC', silent = false) {
   if (!state.sbClient) {
-    if (!silent) showToast('Local Vault active — connect Supabase in Vault Config to push cloud P&L snapshot.', 'gold');
+   if (!silent) showToast('Supabase not connected — connect Supabase in Vault Config to push cloud P&L snapshot.', 'gold');
     return;
   }
   const resolvedUuid = await resolveVenueUuidIfNeeded();
@@ -3677,7 +3676,7 @@ if (!window._carbonEnergizedKitchenBound) {
 }
 
     // =========================================================================
-    // 12. TAB 5 — BOH LABOR, 60-SEC PURVEYOR CSV BRIDGE & VAULT CONFIG
+   // 12. TAB 5 — BOH LABOR & VAULT CONFIG
     // =========================================================================
     function renderBohLaborTable(rows) {
       const tbody = document.getElementById('boh-labor-tbody');
