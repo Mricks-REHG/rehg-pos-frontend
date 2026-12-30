@@ -2091,13 +2091,9 @@
       };
     })();
 
-   (function bootCarbonTerminal() {
-      if (typeof scrubLegacySampleUiHooks === "function") scrubLegacySampleUiHooks();
-      /* ARCHIVED_FOR_MARCH_COMM_HUB: MGR Chat deferred to March Communication Hub
-      if (typeof ensureModChatRealtime === "function") ensureModChatRealtime();
-      */
-      if (typeof initCarbonOS === "function") initCarbonOS();
-    })();
+  (function bootCarbonTerminal() {
+  if (typeof initCarbonOS === "function") initCarbonOS();
+})();
   </script>
 </body>
 </html>
