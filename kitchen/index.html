@@ -1111,36 +1111,6 @@
             </button>
           </form>
         </div>
-
-        <!-- Row 1 Right (xl:col-span-6): 60-Second Bulk Purveyor Order Guide CSV / Paste Importer -->
-        <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div>
-              <span class="px-2 py-0.5 rounded-lg bg-sovereign/15 border border-sovereign/40 text-sovereign font-mono text-[10px] font-bold uppercase">60-SECOND PURVEYOR ONBOARDING</span>
-              <h2 class="text-sm sm:text-base font-extrabold text-white mt-1">Order Guide CSV & Paste Importer</h2>
-              <p class="text-xs text-slate-400 mt-0.5">Format: `sku_name, bucket, storage_zone, purveyor, ap_uom, pack_qty, ap_cost, trim_yield_pct, par_level, on_hand`</p>
-            </div>
-            <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-700 text-slate-200 text-xs font-semibold transition">
-              📂 Load .CSV File
-              <input type="file" accept=".csv,.txt" class="hidden" onchange="loadPurveyorCsvFileIntoBox(event)" />
-            </label>
-          </div>
-
-          <textarea
-            id="purveyor-csv-paste"
-            rows="6"
-            placeholder="Paste Sysco / US Foods CSV rows here (header optional):
-item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yield_pct,par_level,on_hand"
-            class="carbon-input w-full rounded-lg p-3 font-mono text-xs flex-1"
-          ></textarea>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-            <button type="button" onclick="downloadPurveyorCsvTemplate()" class="px-3 py-2 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold">
-              ⬇️ Download Blank CSV Header
-            </button>
-            <button type="button" onclick="importBulkPurveyorCsv()" class="px-4 py-2.5 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#050811] font-extrabold text-xs uppercase tracking-wider transition">
-              ⚡ Bulk Upsert Order Guide to `kitchen_inventory`
-            </button>
           </div>
         </div>
       </div>
@@ -1488,23 +1458,6 @@ function resolveInitialVenueId() {
       missingTableCache: new Set(),
       deferredInstallPrompt: null
     };
-
-    function readLocalJson(key) {
-      try {
-        const raw = localStorage.getItem(key + '__' + state.venueId);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (_e) {
-        return [];
-      }
-    }
-
-    function writeLocalJson(key, arr) {
-      try {
-        localStorage.setItem(key + '__' + state.venueId, JSON.stringify(arr || []));
-      } catch (_e) {}
-    }
 
     function showToast(msg, tone = 'emerald') {
       const wrap = document.getElementById('toast-container');
@@ -1973,15 +1926,6 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
     }
 
     async function refreshAllTelemetry() {
-      // Load local venue fallback arrays first
-      const localInv = readLocalJson(STORAGE_KEYS.LOCAL_INV);
-      const localPlates = readLocalJson(STORAGE_KEYS.LOCAL_PLATES);
-      const localPos = readLocalJson(STORAGE_KEYS.LOCAL_POS);
-      const localReceipts = readLocalJson(STORAGE_KEYS.LOCAL_RECEIPTS);
-      const localWaste = readLocalJson(STORAGE_KEYS.LOCAL_WASTE);
-      const localSleeper = readLocalJson(STORAGE_KEYS.LOCAL_SLEEPER);
-      state.standalonePmixRows = readLocalJson(STORAGE_KEYS.LOCAL_PMIX);
-      state.manualBohShifts = readLocalJson(STORAGE_KEYS.LOCAL_LABOR);
       state.butcherRows = state.butcherRows || [];
       state.offsetRows = state.offsetRows || [];
       state.portionRows = state.portionRows || [];
@@ -2416,12 +2360,7 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
     }
 
     function startKitchenInventoryAccumulation() {
-      const priorInv = readLocalJson(STORAGE_KEYS.LOCAL_INV);
-      const merged = new Map();
-      priorInv.forEach(r => {
-        const norm = normalizeInventoryRow(r);
-        merged.set(norm.item_name.toUpperCase(), norm);
-      });
+  const merged = new Map();
       state.inventory.forEach(r => {
         const key = r.item_name.toUpperCase();
         const prev = merged.get(key);
@@ -2431,7 +2370,6 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
         merged.set(key, r);
       });
       state.inventory = Array.from(merged.values());
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
       computeAndRenderAll();
       showToast('Started Inventory accumulation onto standing prior inventory across Tabs 02, 03 & 04.');
     }
@@ -2468,7 +2406,6 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
     }
 async function submitKitchenInventoryToOwnerPortal() {
       const uploads = state.queuedInvoiceUploads || [];
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
       await safeInsertOrUpsert('kitchen_invoice_receipts', {
         venue_id: state.venueId,
         invoice_number: uploads[uploads.length - 1]?.invoice_ref || ('PORTAL-' + Date.now().toString().slice(-5)),
@@ -2708,8 +2645,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       const idx = state.inventory.findIndex(x => x.id === normalized.id);
       if (idx >= 0) state.inventory[idx] = normalized;
       else state.inventory.unshift(normalized);
-
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
       populateAllSkuSelects();
       resetIngredientForm();
       computeAndRenderAll();
@@ -2896,7 +2831,6 @@ async function submitKitchenInventoryToOwnerPortal() {
 
       await safeInsertOrUpsert('kitchen_plate_specs', payload, 'id');
       state.plateSpecs.unshift(normalizePlateRow(payload));
-      writeLocalJson(STORAGE_KEYS.LOCAL_PLATES, state.plateSpecs);
       populateAllSkuSelects();
       resetPlateBuilder();
       computeAndRenderAll();
@@ -2978,8 +2912,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       };
       await safeInsertOrUpsert('menu_items', menuPayload);
       await safeInsertOrUpsert('kitchen_plate_specs', spec, 'id');
-
-      writeLocalJson(STORAGE_KEYS.LOCAL_PLATES, state.plateSpecs);
       computeAndRenderAll();
       showToast('Pushed "' + spec.plate_name + '" (' + chosenScreen + ') to Live Carbon POS menu_items!');
     }
@@ -3103,7 +3035,6 @@ async function submitKitchenInventoryToOwnerPortal() {
 
       await safeInsertOrUpsert('kitchen_purchase_orders', poPayload, 'id');
       state.purchaseOrders.unshift(poPayload);
-      writeLocalJson(STORAGE_KEYS.LOCAL_POS, state.purchaseOrders);
       state.poDraftQtyMap = {};
       renderParOrderingLedger();
       renderPoApprovalGate();
@@ -3165,7 +3096,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       if (!po) return;
       po.status = 'APPROVED';
       await safeInsertOrUpsert('kitchen_purchase_orders', po, 'id');
-      writeLocalJson(STORAGE_KEYS.LOCAL_POS, state.purchaseOrders);
       renderPoApprovalGate();
       showToast('Approved Purveyor PO for ' + po.purveyor + ' (' + fmtMoney(po.total_estimated) + ').');
     }
@@ -3293,8 +3223,6 @@ async function submitKitchenInventoryToOwnerPortal() {
 
       await safeInsertOrUpsert('kitchen_invoice_receipts', receiptRow, 'id');
       state.invoiceReceipts.unshift(receiptRow);
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
-      writeLocalJson(STORAGE_KEYS.LOCAL_RECEIPTS, state.invoiceReceipts);
 
       // Silent Dovetail into CARBON | LOSS & Real-Time P&L
       await silentSyncToCarbonLossAndPnl('INVOICE_RECEIPT', [{
@@ -3501,7 +3429,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       }
 
       state.countSheetDraft = {};
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
       await silentSyncToCarbonLossAndPnl('WALKIN_PHYSICAL_COUNT', auditRows);
       computeAndRenderAll();
       showToast('Walk-In Count committed & synced to kitchen_inventory and vault!');
@@ -3571,8 +3498,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       };
 
       state.sleeperAudits.unshift(auditEntry);
-      writeLocalJson(STORAGE_KEYS.LOCAL_SLEEPER, state.sleeperAudits);
-
+     
       await silentSyncToCarbonLossAndPnl('BOH_PACKAGING_SLEEPER', [{
         sku_name: 'BOH To-Go Clamshells & High-Cost Protein Sleeper',
         vector: 'TOGO_PACKAGING',
@@ -3638,8 +3564,6 @@ async function submitKitchenInventoryToOwnerPortal() {
 
       await safeInsertOrUpsert('kitchen_waste_logs', wasteRow, 'id');
       state.wasteLogs.unshift(wasteRow);
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
-      writeLocalJson(STORAGE_KEYS.LOCAL_WASTE, state.wasteLogs);
 
       await silentSyncToCarbonLossAndPnl('WASTE_OR_STAFF_MEAL', [{
         sku_name: sku.item_name,
@@ -3830,7 +3754,6 @@ if (!window._carbonEnergizedKitchenBound) {
         rate,
         created_at: new Date().toISOString()
       });
-      writeLocalJson(STORAGE_KEYS.LOCAL_LABOR, state.manualBohShifts);
       document.getElementById('labor-staff-name').value = '';
       computeAndRenderAll();
       showToast('Logged BOH shift for ' + staff + ' (' + hours + ' hrs).');
@@ -3860,130 +3783,6 @@ if (!window._carbonEnergizedKitchenBound) {
           out.push(cur.trim());
           return out;
         });
-    }
-
-    function loadPurveyorCsvFileIntoBox(ev) {
-      const file = ev.target?.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        const box = document.getElementById('purveyor-csv-paste');
-        if (box) box.value = String(e.target?.result || '');
-        showToast('Loaded ' + file.name + ' into Purveyor CSV Importer.');
-      };
-      reader.readAsText(file);
-    }
-
-    async function importBulkPurveyorCsv() {
-      const raw = document.getElementById('purveyor-csv-paste')?.value || '';
-      const rows = parseCsvLines(raw);
-      if (rows.length === 0) {
-        showToast('Paste or load Purveyor CSV rows before importing.', 'red');
-        return;
-      }
-
-      let imported = 0;
-      for (let idx = 0; idx < rows.length; idx++) {
-        const cols = rows[idx];
-        if (!cols[0]) continue;
-        const firstLower = cols[0].toLowerCase();
-        if (idx === 0 && (firstLower.includes('sku') || firstLower.includes('item_name') || firstLower === 'name')) {
-          continue;
-        }
-        const name = cols[0];
-        const bucket = (cols[1] || 'PRIME_PROTEINS').toUpperCase();
-        const zone = (cols[2] || 'WALK_IN_COOLER').toUpperCase();
-        const purveyor = cols[3] || 'Purveyor Guide';
-        const apUom = (cols[4] || 'LB').toUpperCase();
-        const packQty = Math.max(0.01, parseFloat(cols[5]) || 1);
-        const apCost = Math.max(0, parseFloat(cols[6]) || 0);
-        const trimPct = Math.min(100, Math.max(5, parseFloat(cols[7]) || 100));
-        const parLevel = Math.max(0, parseFloat(cols[8]) || 0);
-        const onHand = Math.max(0, parseFloat(cols[9]) || 0);
-
-        const calc = calculateApEpMetrics(apCost, apUom, packQty, trimPct, 100);
-        const payload = {
-          id: 'sku_' + Date.now() + '_' + idx,
-          venue_id: state.venueId,
-          item_name: name,
-          category_bucket: NINE_CULINARY_BUCKETS.some(b => b.code === bucket) ? bucket : 'PRIME_PROTEINS',
-          storage_zone: ZONE_LABELS[zone] ? zone : 'WALK_IN_COOLER',
-          purveyor,
-          ap_uom: apUom,
-          pack_qty: packQty,
-          ap_cost: apCost,
-          last_unit_cost: apCost,
-          trim_yield_pct: trimPct,
-          cook_yield_pct: 100,
-          ep_unit_cost: calc.epBaseCost,
-          par_level: parLevel,
-          on_hand: onHand,
-          sleeper_track: false,
-          updated_at: new Date().toISOString()
-        };
-
-        await safeInsertOrUpsert('kitchen_inventory', payload, 'id');
-        state.inventory.unshift(normalizeInventoryRow(payload));
-        imported += 1;
-      }
-
-      writeLocalJson(STORAGE_KEYS.LOCAL_INV, state.inventory);
-      const box = document.getElementById('purveyor-csv-paste');
-      if (box) box.value = '';
-      populateAllSkuSelects();
-      computeAndRenderAll();
-      showToast('Bulk-imported ' + imported + ' Purveyor Order Guide SKUs into `kitchen_inventory`!');
-    }
-
-    function downloadPurveyorCsvTemplate() {
-      const header = 'item_name,category_bucket,storage_zone,purveyor,ap_uom,pack_qty,ap_cost,trim_yield_pct,par_level,on_hand\n';
-      triggerTextDownload('CARBON_KITCHEN_PURVEYOR_TEMPLATE.csv', header, 'text/csv');
-    }
-
-    function downloadPmixCsvSchema() {
-      const header = 'item_name,category_bucket,screen_target,qty_sold,gross_sales,unit_cost,order_mode\n';
-      triggerTextDownload('CARBON_KITCHEN_PMIX_BRIDGE_TEMPLATE.csv', header, 'text/csv');
-    }
-
-    function handleStandalonePmixUpload(ev) {
-      const file = ev.target?.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        const parsed = parseCsvLines(String(e.target?.result || ''));
-        let count = 0;
-        parsed.forEach((cols, idx) => {
-          if (!cols[0]) return;
-          if (idx === 0 && cols[0].toLowerCase().includes('item')) return;
-          state.standalonePmixRows.push({
-            item_name: cols[0],
-            category_bucket: (cols[1] || 'PRIME_PROTEINS').toUpperCase(),
-            screen_target: (cols[2] || 'FOOD_SCREEN').toUpperCase(),
-            qty_sold: Math.max(0, parseFloat(cols[3]) || 0),
-            gross_sales: Math.max(0, parseFloat(cols[4]) || 0),
-            unit_cost: Math.max(0, parseFloat(cols[5]) || 0),
-            order_mode: (cols[6] || 'DINE_IN').toUpperCase(),
-            created_at: new Date().toISOString()
-          });
-          count += 1;
-        });
-        writeLocalJson(STORAGE_KEYS.LOCAL_PMIX, state.standalonePmixRows);
-        computeAndRenderAll();
-        showToast('Ingested ' + count + ' External POS Food PMIX rows into Culinary P&L.');
-      };
-      reader.readAsText(file);
-    }
-
-    function triggerTextDownload(filename, content, mimeType) {
-      const blob = new Blob([content], { type: mimeType || 'text/plain;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
     }
 
     // --- Vault Connection & Sovereign PIN / Guardrail Config ---
