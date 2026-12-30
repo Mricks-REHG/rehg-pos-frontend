@@ -220,11 +220,7 @@
           <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition bg-feederCyan/20 text-feederCyan border ...">
   ⚡ CARBON POS LIVE AUTOPILOT
 </button>
-            <button id="mode-btn-csv" type="button" onclick="setIngestionMode('STANDALONE_CSV')" title="Secondary backup only: use if live POS telemetry is unavailable" class="px-2.5 py-1 rounded-md text-[10px] font-semibold transition text-slate-400 hover:text-slate-200 border border-slate-800">
-  Offline CSV Fallback
-</button>
           </div>
-
           <select id="header-venue-select" onchange="switchActiveVenue(this.value)" title="Multi-Tenant Venue Scope" class="carbon-input rounded-lg px-2.5 py-1 text-xs font-mono font-semibold text-feederCyan">
             <option value="CARBON_HQ">CARBON_HQ</option>
           </select>
@@ -272,28 +268,6 @@
   <!-- MAIN APPLICATION WORKSPACE                                                -->
   <!-- ========================================================================= -->
   <main id="app-main" class="hidden flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
-
-    <!-- STANDALONE / CSV BRIDGE BANNER (SHOWN WHEN STANDALONE_CSV IS ACTIVE) -->
-    <section id="csv-bridge-banner" class="hidden carbon-card rounded-xl p-4 border-l-4 border-l-feederCyan no-print">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-feederCyan/15 border border-feederCyan/40 text-feederCyan font-mono text-[10px] font-bold uppercase">STANDALONE / CSV BRIDGE ACTIVE</span>
-            <h2 class="text-sm font-bold text-white">Self-Deployed DIY Mode ($397 Toolkit / $49.99 mo Sovereign Pass)</h2>
-          </div>
-          <p class="text-xs text-slate-400 mt-0.5">Upload OpenTable / Resy / SevenRooms / Eventbrite guestlists or Toast / Square POS promo & check summaries to reconcile ROAS and promoter headcounts.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-feederCyan hover:bg-sky-300 text-obsidian text-xs font-extrabold transition">
-            📤 Upload POS Sales / Promo CSV
-            <input type="file" accept=".csv,.txt" class="hidden" onchange="handlePosPromoCsvUpload(event)" />
-          </label>
-          <button type="button" onclick="switchFeederTab('tab-5')" class="px-3 py-2 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold transition">
-            Open 60-Sec Guestlist Importer →
-          </button>
-        </div>
-      </div>
-    </section>
 
     <!-- ======================================================================= -->
     <!-- TAB 1 — VIP, RESERVATIONS & MARKETING ROI C-SUITE COMMAND               -->
@@ -1501,29 +1475,6 @@ function applyDiyHandoffProfileFromUrl() {
       }, 3600);
     }
 
-    function getScopedCacheKey(tableName) {
-      return STORAGE_KEYS.localCachePrefix + state.venueId + '_' + tableName;
-    }
-
-    function readLocalScopedCache(tableName) {
-      try {
-        const raw = localStorage.getItem(getScopedCacheKey(tableName));
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function writeLocalScopedCache(tableName, rows) {
-      try {
-        localStorage.setItem(getScopedCacheKey(tableName), JSON.stringify(Array.isArray(rows) ? rows : []));
-      } catch (e) {
-        // Ignore storage quota limits
-      }
-    }
-
     // Initialize Dynamic PWA Manifest
     function injectDynamicPwaManifest() {
       try {
@@ -1591,97 +1542,38 @@ function applyDiyHandoffProfileFromUrl() {
     }
 
     // Zero 400 Bad Request Resilient Read Wrapper
-    async function fetchScopedOrFallback(tableName, orderCol = 'created_at', limitCount = 500) {
-      if (!state.sb) {
-        return readLocalScopedCache(tableName);
-      }
-      try {
-        const isUuidVenue = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.venueId || '').trim());
-      let q = state.sb.from(tableName).select('*');
-      if (isUuidVenue) q = q.eq('venue_id', state.venueId);
-        if (orderCol) q = q.order(orderCol, { ascending: false });
-        if (limitCount) q = q.limit(limitCount);
-        const { data, error } = await q;
+  async function fetchScopedOrFallback(tableName, orderCol = 'created_at', limitCount = 500) {
+  if (!state.sb) return [];
+  const isUuidVenue = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.venueId || '').trim());
+  try {
+    let q = state.sb.from(tableName).select('*');
+    if (isUuidVenue) q = q.eq('venue_id', String(state.venueId).trim().toLowerCase());
+    if (orderCol) q = q.order(orderCol, { ascending: false });
+    if (limitCount) q = q.limit(limitCount);
+    const { data, error } = await q;
+    if (!error && Array.isArray(data)) return data;
+  } catch (_err) {}
+  return [];
+}
 
-        if (!error && Array.isArray(data)) {
-          writeLocalScopedCache(tableName, data);
-          return data;
-        }
+async function safeInsertRecord(tableName, payload, _fallbackStripCols = []) {
+  if (!state.sb) return { data: null, offline: false };
+  const stamped = { ...payload, venue_id: state.venueId };
+  try {
+    const { data, error } = await state.sb.from(tableName).insert([stamped]).select();
+    if (!error && data && data[0]) return { data: data[0], offline: false };
+  } catch (_err) {}
+  return { data: null, offline: false };
+}
 
-        // If missing column (e.g. base POS table without venue_id or orderCol) -> retry unscoped cleanly
-        if (error) {
-          const msg = String(error.message || '') + ' ' + String(error.code || '');
-          // Missing table (42P01 / PGRST205): return local cache silently
-          if (msg.includes('42P01') || msg.includes('PGRST205') || msg.includes('does not exist') || msg.includes('schema cache')) {
-            return readLocalScopedCache(tableName);
-          }
-          const retry = await state.sb.from(tableName).select('*').limit(limitCount);
-          if (!retry.error && Array.isArray(retry.data)) {
-            const filtered = retry.data.filter(r => !r.venue_id || sanitizeVenueId(r.venue_id) === state.venueId);
-            return filtered;
-          }
-        }
-      } catch (e) {
-        // Silent fallback
-      }
-      return readLocalScopedCache(tableName);
-    }
-
-    // Resilient Insert / Upsert Helper (Strips unsupported columns if base POS schema rejects venue_id)
-    async function safeInsertRecord(tableName, payload, fallbackStripCols = []) {
-      const stamped = { ...payload, venue_id: state.venueId };
-      if (!state.sb) {
-        const cached = readLocalScopedCache(tableName);
-        const withId = { id: stamped.id || ('loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)), created_at: new Date().toISOString(), ...stamped };
-        cached.unshift(withId);
-        writeLocalScopedCache(tableName, cached);
-        return { data: withId, offline: true };
-      }
-
-      try {
-        const { data, error } = await state.sb.from(tableName).insert([stamped]).select();
-        if (!error && data && data[0]) {
-          return { data: data[0], offline: false };
-        }
-        if (error && fallbackStripCols.length > 0) {
-          const trimmed = { ...stamped };
-          fallbackStripCols.forEach(c => delete trimmed[c]);
-          const retry = await state.sb.from(tableName).insert([trimmed]).select();
-          if (!retry.error && retry.data && retry.data[0]) {
-            return { data: retry.data[0], offline: false };
-          }
-        }
-      } catch (e) {
-        // Fallback to local scoped vault so UX never stalls
-      }
-
-      const cached = readLocalScopedCache(tableName);
-      const localRec = { id: stamped.id || ('loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)), created_at: new Date().toISOString(), ...stamped };
-      cached.unshift(localRec);
-      writeLocalScopedCache(tableName, cached);
-      return { data: localRec, offline: true };
-    }
-
-    async function safeUpdateRecord(tableName, idVal, patchObj) {
-      if (state.sb && idVal && !String(idVal).startsWith('loc_')) {
-        try {
-          const { data, error } = await state.sb.from(tableName).update(patchObj).eq('id', idVal).select();
-          if (!error && data && data[0]) {
-            return data[0];
-          }
-        } catch (e) {
-          // Continue to local cache patch
-        }
-      }
-      const cached = readLocalScopedCache(tableName);
-      const idx = cached.findIndex(r => String(r.id) === String(idVal));
-      if (idx !== -1) {
-        cached[idx] = { ...cached[idx], ...patchObj };
-        writeLocalScopedCache(tableName, cached);
-        return cached[idx];
-      }
-      return null;
-    }
+async function safeUpdateRecord(tableName, idVal, patchObj) {
+  if (!state.sb || !idVal) return null;
+  try {
+    const { data, error } = await state.sb.from(tableName).update(patchObj).eq('id', idVal).select();
+    if (!error && data && data[0]) return data[0];
+  } catch (_err) {}
+  return null;
+}
 
     // Dynamic Multi-Tenant Venue Discovery Across orders, vip_reservations & feeder_campaigns
     async function discoverActiveTenantScopes() {
@@ -1995,7 +1887,6 @@ applyDiyHandoffProfileFromUrl();
       state.orderItems = posItems;
       state.menuItems = menu;
       state.doorWristbandLogs = wristbands;
-      state.csvBridgeOrders = readLocalScopedCache('csv_bridge_orders');
 await fetchDiyMarketingSync();
       syncGuardrailInputsToUI();
       renderGasBridgeProvisioner();
