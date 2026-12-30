@@ -1109,8 +1109,7 @@
           </form>
         </div>
           </div>
-        </div>
-      </div>
+      
 
       <!-- SYMMETRICAL ROW 2: Vault & Guardrail Config (Left 6) + Sovereign PIN & Schema Health (Right 6) -->
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
@@ -1178,20 +1177,6 @@
           </div>
         </div>
 
-        <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div class="border-b border-slate-800 pb-3">
-            <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-[10px] font-bold uppercase">SOVEREIGN GOVERNANCE & PIN VAULT</span>
-            <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">Dual Food-Cost Guardrails & Role PINs</h3>
-          </div>
-
-          <div class="flex justify-end pt-2 border-t border-slate-800/80">
-            <button type="button" onclick="saveGuardrailAndPinConfig()" class="owner-only px-4 py-2.5 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#050811] font-extrabold text-xs uppercase tracking-wider transition">
-              Save Guardrails & Role PINs
-            </button>
-          </div>
-        </div>
-      </div>
-
         <!-- Row 2 Right (xl:col-span-6): Sovereign Guardrail %, Q-Factor & Role-Isolated PIN Config -->
         <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
           <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -1250,7 +1235,7 @@
     </section>
 
   </main>
-<!-- === END OF PART 3 === -->
+
   <!-- ========================================================================= -->
   <!-- FOOTER SOVEREIGN STATUS BAR                                               -->
   <!-- ========================================================================= -->
@@ -2139,7 +2124,7 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       let togoOrdersCount = 0;
       let entreeSoldCount = 0;
 
-      if (state.ingestionMode === 'EXTERNAL_CSV') {
+      
         state.standalonePmixRows.filter(r => isWithinActivePeriod(r.created_at)).forEach(r => {
           const qty = Math.max(0, Number(r.qty_sold) || 0);
           const rev = Math.max(0, Number(r.gross_sales) || 0);
