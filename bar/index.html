@@ -2046,21 +2046,7 @@ function setIngestionMode(_mode) {
         if (m && m.name) menuMap[String(m.name).toUpperCase()] = m;
         if (m && m.id) menuMap[String(m.id)] = m;
       });
-        state.externalCsvPmix.forEach(function (row) {
-          if (!isRowWithinBounds(row, bounds)) return;
-          const bKey = classifyBeverageBucket(row.category_bucket, row.item_name, row.is_vip_bottle);
-          if (bKey === 'NON_BEVERAGE' || !buckets[bKey]) return;
-          const q = Number(row.qty_sold) || 0;
-          const rev = bKey === 'STAFF_WATER' ? 0 : (Number(row.gross_sales) || 0);
-          const cg = (Number(row.unit_cogs) || 0) * (q || 1);
-          buckets[bKey].qty += q;
-          buckets[bKey].sales += rev;
-          buckets[bKey].cogs += cg;
-          bevRingCount += q;
-          const fam = inferSpiritFamilyFromText(row.item_name);
-          spiritRingCounts[fam] = (spiritRingCounts[fam] || 0) + q;
-        });
-      } else {
+       
         // Live Carbon POS Autopilot: inspect order_items first, fallback to embedded items on orders
         const validOrderItems = state.orderItems.filter(function (oi) { return isRowWithinBounds(oi, bounds); });
         if (validOrderItems.length > 0) {
