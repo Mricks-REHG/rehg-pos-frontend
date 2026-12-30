@@ -541,32 +541,14 @@ async function resolveVenueUuidSafe() {
 async function fetchScopedOrFallback(tableName, orderCol, ascending, limitCnt) {
   try {
     if (!UUID_REGEX.test(String(VENUE_ID || ""))) await resolveVenueUuidSafe();
-    const scopeVal = String(VENUE_ID || "");
-    const canQueryUuidEq = UUID_REGEX.test(scopeVal);
-    if (canQueryUuidEq) {
-      let q = db.from(tableName).select("*").eq("venue_id", scopeVal);
-      if (orderCol) q = q.order(orderCol, { ascending: Boolean(ascending) });
-      if (limitCnt) q = q.limit(limitCnt);
-      const res = await q;
-      if (!res.error) return res.data || [];
-    }
+    const scopeVal = String(VENUE_ID || "").toLowerCase();
+    if (!UUID_REGEX.test(scopeVal)) return [];
 
-    let q2 = db.from(tableName).select("*");
-    if (orderCol) q2 = q2.order(orderCol, { ascending: Boolean(ascending) });
-    if (limitCnt) q2 = q2.limit(limitCnt);
-    let res2 = await q2;
-    if (res2.error && orderCol) {
-      let q3 = db.from(tableName).select("*");
-      if (limitCnt) q3 = q3.limit(limitCnt);
-      res2 = await q3;
-    }
-    if (!res2.error && Array.isArray(res2.data)) {
-      return res2.data.filter((r) => {
-        if (!r || !r.venue_id) return true;
-        const rv = String(r.venue_id);
-        return rv.toLowerCase() === scopeVal.toLowerCase() || rv.toUpperCase() === VENUE_CODE;
-      });
-    }
+    let q = db.from(tableName).select("*").eq("venue_id", scopeVal);
+    if (orderCol) q = q.order(orderCol, { ascending: Boolean(ascending) });
+    if (limitCnt) q = q.limit(limitCnt);
+    const res = await q;
+    if (!res.error) return res.data || [];
     return [];
   } catch (_) {
     return [];
