@@ -2047,7 +2047,7 @@ function setIngestionMode(_mode) {
         if (m && m.id) menuMap[String(m.id)] = m;
       });
        
-       // Live Carbon POS Autopilot: inspect order_items first, fallback to embedded items on orders
+      // Live Carbon POS Autopilot: inspect order_items first, fallback to embedded items on orders
       const validOrderItems = state.orderItems.filter(function (oi) { return isRowWithinBounds(oi, bounds); });
       if (validOrderItems.length > 0) {
         validOrderItems.forEach(function (oi) {
