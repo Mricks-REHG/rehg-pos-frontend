@@ -764,10 +764,6 @@
                 <span class="px-2 py-0.5 rounded-md bg-feederCyan/15 border border-feederCyan/40 text-feederCyan font-mono text-[10px] font-bold uppercase">LIVE CAMPAIGN & PROMO LEDGER</span>
                 <h3 class="text-sm font-extrabold text-white mt-1">Active Marketing Campaigns & POS Redemption ROAS</h3>
               </div>
-              <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-slate-700 text-slate-300 text-[11px] font-semibold transition">
-                📤 Audit Legacy POS Promo CSV
-                <input type="file" accept=".csv,.txt" class="hidden" onchange="handlePosPromoCsvUpload(event)" />
-              </label>
             </div>
 
             <div class="mt-4 overflow-x-auto flex-1">
@@ -1018,53 +1014,7 @@
             </div>
           </div>
         </div>
-
-        <!-- ROW 1 RIGHT (xl:col-span-6) — 60-SECOND STANDALONE CSV BRIDGE (DUAL BULK IMPORTER) -->
-        <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between">
-          <div class="space-y-4">
-            <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
-              <div>
-                <span class="px-2 py-0.5 rounded-md bg-emeraldVault/15 border border-emeraldVault/40 text-emeraldVault font-mono text-[10px] font-bold uppercase">60-SECOND STANDALONE CSV BRIDGE</span>
-                <h2 class="text-base font-extrabold text-white mt-1">Guestlist & Legacy POS Promo Dual CSV Importer</h2>
-              </div>
-              <span class="text-[10px] font-mono text-slate-400">Zero Manual Entry</span>
-            </div>
-
-            <!-- Importer A: Guestlist / Reservations CSV -->
-            <div class="carbon-subcard rounded-xl p-4 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider">A. OpenTable / Resy / SevenRooms / Eventbrite Guestlist CSV</h3>
-                <button type="button" onclick="downloadGuestlistCsvSpec()" class="text-[11px] font-mono text-feederCyan hover:underline">Download Spec</button>
-              </div>
-              <p class="text-xs text-slate-400">Auto-maps <code class="font-mono text-slate-300">name, phone, email, visits, total_spend, notes, party_size, min_spend</code> straight into <code class="font-mono text-feederCyan">guest_crm_contacts</code> + <code class="font-mono text-feederCyan">vip_reservations</code>.</p>
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <label class="cursor-pointer px-4 py-2 rounded-lg bg-feederCyan hover:bg-sky-300 text-obsidian text-xs font-extrabold transition">
-                  📤 Import Reservation / Guestlist CSV
-                  <input type="file" accept=".csv,.txt" class="hidden" onchange="handleGuestlistCsvUpload(event)" />
-                </label>
-                <span id="guestlist-csv-status" class="text-[11px] font-mono text-slate-400">Awaiting CSV upload</span>
-              </div>
-            </div>
-
-            <!-- Importer B: Legacy Toast / Square Promo & Check Summary CSV -->
-            <div class="carbon-subcard rounded-xl p-4 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider">B. Legacy Toast / Square Promo & Check Totals CSV</h3>
-                <button type="button" onclick="downloadPosPromoCsvSpec()" class="text-[11px] font-mono text-feederCyan hover:underline">Download Spec</button>
-              </div>
-              <p class="text-xs text-slate-400">Ingests external POS promo codes, check totals, covers, and comp amounts for $397 DIY / $49.99 mo standalone venues to calculate live ROAS & host payouts.</p>
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <label class="cursor-pointer px-4 py-2 rounded-lg bg-[#050811] hover:bg-slate-900 border border-feederCyan/60 text-feederCyan text-xs font-extrabold transition">
-                  📤 Import Legacy POS Promo / Sales CSV
-                  <input type="file" accept=".csv,.txt" class="hidden" onchange="handlePosPromoCsvUpload(event)" />
-                </label>
-                <span id="pos-promo-csv-status" class="text-[11px] font-mono text-slate-400">Awaiting CSV upload</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
+          
       <!-- ROW 2: SYMMETRICAL 2-COLUMN BALANCED LAYOUT (GAS FOOTPRINT GENERATOR + MULTI-TENANT GUARDRAIL CONFIG) -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
 
@@ -1242,7 +1192,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_VqSVbTVwxowgrMeRH3xWLw_UgcJohX
       role: null, // 'OWNER' or 'PIN_MKT'
       venueId: DEFAULT_VENUE_ID,
       knownVenues: [DEFAULT_VENUE_ID],
-      ingestionMode: 'CARBON_POS_LIVE', // 'CARBON_POS_LIVE' | 'STANDALONE_CSV'
+      ingestionMode: 'CARBON_POS_LIVE', // 'CARBON_POS_LIVE' 
       dateHorizon: 'TODAY', // 'TODAY' | 'WTD' | 'MTD' | 'CUSTOM'
       activeTab: 'tab-1',
       ownerPin: '2424',
@@ -1749,25 +1699,18 @@ function applyRoleIsolationUI() {
       });
     }
 
-    function setIngestionMode(mode) {
-      state.ingestionMode = mode === 'STANDALONE_CSV' ? 'STANDALONE_CSV' : 'CARBON_POS_LIVE';
-      localStorage.setItem(STORAGE_KEYS.mode, state.ingestionMode);
+   function updateIngestionModeUI() {
+  state.ingestionMode = 'CARBON_POS_LIVE';
+  const liveBtn = document.getElementById('mode-btn-live');
+  if (liveBtn) {
+    liveBtn.className = 'px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition bg-feederCyan/20 text-feederCyan border border-feederCyan/50';
+  }
+}
 
-      const liveBtn = document.getElementById('mode-btn-live');
-      const csvBtn = document.getElementById('mode-btn-csv');
-      const banner = document.getElementById('csv-bridge-banner');
-
-      if (state.ingestionMode === 'CARBON_POS_LIVE') {
-        if (liveBtn) liveBtn.className = 'px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition bg-feederCyan/20 text-feederCyan border border-feederCyan/50';
-        if (csvBtn) csvBtn.className = 'px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition text-slate-400 hover:text-white border border-transparent';
-        if (banner) banner.classList.add('hidden');
-      } else {
-        if (csvBtn) csvBtn.className = 'px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition bg-feederCyan/20 text-feederCyan border border-feederCyan/50';
-        if (liveBtn) liveBtn.className = 'px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide transition text-slate-400 hover:text-white border border-transparent';
-        if (banner) banner.classList.remove('hidden');
-      }
-      renderAllTabs();
-    }
+function setIngestionMode(_mode) {
+  updateIngestionModeUI();
+  renderAllTabs();
+}
 window.renderFeederModulePanel = renderAllTabs;
 window.refreshFeederEngineView = renderAllTabs;
 window.loadFeederReservations = function () { return refreshAllTelemetry(false); };
@@ -3425,72 +3368,6 @@ const bPanel = document.getElementById('diy-six-bucket-panel');
       showToast('Imported ' + crmCount + ' VIP profiles & ' + resCount + ' reservations!', 'success');
     }
 
-    // 60-Second Importer B: Legacy Toast / Square Promo & Check Summary CSV
-    async function handlePosPromoCsvUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const text = await file.text();
-      event.target.value = '';
-
-      const rows = parseSimpleCsvText(text);
-      if (!rows.length) {
-        showToast('POS CSV contained zero data rows.', 'warn');
-        return;
-      }
-
-      const importedOrders = [];
-      const promoRollup = {};
-
-      rows.forEach(r => {
-        const gross = Math.max(0, Number(String(r.gross_sales || r.total_amount || r.total || r.net_sales || '0').replace(/[^0-9.-]/g, '')) || 0);
-        const comp = Math.max(0, Number(String(r.comp_amount || r.discount_amount || r.comps || '0').replace(/[^0-9.-]/g, '')) || 0);
-        const promoCode = String(r.promo_code || r.utm_code || r.campaign || '').trim().toUpperCase();
-        const channel = normalizeChannelCode(r.source_channel || promoCode);
-        const covers = Math.max(1, Number(r.covers || r.guests || 1) || 1);
-
-        importedOrders.push({
-          id: 'csv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          venue_id: state.venueId,
-          order_date: r.order_date || todayIsoStr(),
-          created_at: (r.order_date || todayIsoStr()) + 'T20:00:00',
-          promo_code: promoCode,
-          source_channel: channel,
-          table_code: String(r.table_code || r.table_number || '').toUpperCase(),
-          guest_name: r.guest_name || r.customer_name || '',
-          covers,
-          total_amount: gross,
-          comp_amount: comp
-        });
-
-        if (promoCode) {
-          if (!promoRollup[promoCode]) promoRollup[promoCode] = { rev: 0, count: 0, channel };
-          promoRollup[promoCode].rev += gross;
-          promoRollup[promoCode].count += 1;
-        }
-      });
-
-      state.csvBridgeOrders = importedOrders.concat(state.csvBridgeOrders);
-      writeLocalScopedCache('csv_bridge_orders', state.csvBridgeOrders);
-
-      // Reconcile matching active feeder_campaigns by UTM / promo code
-      for (const code of Object.keys(promoRollup)) {
-        const match = state.feederCampaigns.find(c => String(c.utm_code || '').toUpperCase() === code || String(c.campaign_name || '').toUpperCase() === code);
-        if (match) {
-          const nextRev = (Number(match.attributed_revenue) || 0) + promoRollup[code].rev;
-          const nextCount = (Number(match.redemptions_count) || 0) + promoRollup[code].count;
-          await safeUpdateRecord('feeder_campaigns', match.id, { attributed_revenue: nextRev, redemptions_count: nextCount });
-          match.attributed_revenue = nextRev;
-          match.redemptions_count = nextCount;
-        }
-      }
-
-      const st = document.getElementById('pos-promo-csv-status');
-      if (st) st.textContent = 'Ingested ' + importedOrders.length + ' POS checks';
-      setIngestionMode('STANDALONE_CSV');
-      renderAllTabs();
-      showToast('Ingested ' + importedOrders.length + ' POS checks into Standalone CSV Bridge!', 'success');
-    }
-
     // =========================================================================
     // OWNER SOVEREIGN GAS DIGITAL FOOTPRINT BRIDGE GENERATOR + GUARDRAILS
     // =========================================================================
@@ -3803,8 +3680,6 @@ function updateDiyBucketInput(key, val) {
       syncGuardrailInputsToUI();
 
       const storedMode = localStorage.getItem(STORAGE_KEYS.mode);
-      if (storedMode === 'STANDALONE_CSV') {
-        setIngestionMode('STANDALONE_CSV'); 
       }
 
       recalcCampaignSimulator();
