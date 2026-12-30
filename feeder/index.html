@@ -1699,7 +1699,7 @@ function applyRoleIsolationUI() {
       });
     }
 
-   function updateIngestionModeUI() {
+function updateIngestionModeUI() {
   state.ingestionMode = 'CARBON_POS_LIVE';
   const liveBtn = document.getElementById('mode-btn-live');
   if (liveBtn) {
@@ -1710,6 +1710,10 @@ function applyRoleIsolationUI() {
 function setIngestionMode(_mode) {
   updateIngestionModeUI();
   renderAllTabs();
+}
+    
+    function getActiveOrdersSource() {
+  return state.orders;
 }
 window.renderFeederModulePanel = renderAllTabs;
 window.refreshFeederEngineView = renderAllTabs;
