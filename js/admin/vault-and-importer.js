@@ -554,15 +554,15 @@ async function commitBulkImport() {
             bottle_wholesale_cost: Number(unitCost.toFixed(2))
           });
           if (error) throw error;
-        } else if (route === "DRY_GOODS") {
+       } else if (route === "DRY_GOODS") {
           const { error } = await safeInsertWithColumnFallback("dry_goods_inventory", {
             venue_id: VENUE_ID,
             item_name: desc,
             sku_code: sku,
             category: "BOH_PACKAGING",
-            unit_type: parsedPack.uom,
+            unit_type: "case",
             on_hand_qty: totalUnits,
-            par_level: Math.round(parsedPack.unitsPerCase * 0.25),
+            par_level: Math.max(1, Math.round(cases * 0.25)),
             unit_cogs: unitCost
           });
           if (error) throw error;
@@ -572,9 +572,9 @@ async function commitBulkImport() {
             sku_code: sku,
             item_name: desc,
             category: "FOOD",
-            uom: parsedPack.uom,
+            uom: "case",
             on_hand_qty: totalUnits,
-            par_level: Math.round(parsedPack.unitsPerCase * 0.25),
+            par_level: Math.max(1, Math.round(cases * 0.25)),
             unit_cogs: unitCost
           });
           if (error) throw error;
