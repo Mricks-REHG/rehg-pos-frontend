@@ -1428,23 +1428,6 @@ function handleInstallerScreenSaverUpload(fileInputOrFile) {
   reader.readAsDataURL(file);
 }
 
-function uploadInstallerLogoFile(evt) {
-  const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const dataUrl = e && e.target ? String(e.target.result || "") : "";
-    if (!dataUrl) return;
-    const urlInp = document.getElementById("inst-logo-url");
-    if (urlInp) urlInp.value = dataUrl;
-    if (!venueRecord) venueRecord = {};
-    venueRecord.logo_url = dataUrl;
-    if (typeof applyDynamicVenueLogo === "function") applyDynamicVenueLogo();
-    showCarbonToast("🖼️ Logo preview loaded! Click 'Save Full Venue Setup' to persist.", "ok");
-  };
-  reader.readAsDataURL(file);
-}
-
 function syncInstallerStudioVisibility() {
   const canSeeInstaller = Boolean(typeof isInstallerSessionActive !== "undefined" && isInstallerSessionActive);
   const studio = document.getElementById("carbon-installer-studio-card");
