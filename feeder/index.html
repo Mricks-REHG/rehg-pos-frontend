@@ -958,10 +958,10 @@
     </section>
 
     <!-- ======================================================================= -->
-    <!-- TAB 5 — BLACK-BOOK VIP VAULT, 60-SEC CSV BRIDGE & GAS PROVISIONER       -->
+    <!-- TAB 5 — BLACK-BOOK VIP VAULT -->
     <!-- ======================================================================= -->
     <section id="tab-5" class="feeder-tab-panel hidden space-y-6">
-      <!-- ROW 1: SYMMETRICAL 2-COLUMN BALANCED LAYOUT (VIP BLACK BOOK + 60-SEC CSV BRIDGE) -->
+      <!-- ROW 1: SYMMETRICAL 2-COLUMN BALANCED LAYOUT (VIP BLACK BOOK) -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
 
         <!-- ROW 1 LEFT (xl:col-span-6) — HIGH-ROLLER / REPEAT GUEST BLACK BOOK -->
@@ -972,9 +972,6 @@
                 <span class="px-2 py-0.5 rounded-md bg-feederCyan/15 border border-feederCyan/40 text-feederCyan font-mono text-[10px] font-bold uppercase">VIP CLIENTELING VAULT</span>
                 <h2 class="text-base font-extrabold text-white mt-1">Black-Book High-Roller & Repeat Guest Vault</h2>
               </div>
-              <button type="button" onclick="exportVipSegmentCsv()" class="px-3 py-1.5 rounded-lg bg-feederCyan/15 hover:bg-feederCyan hover:text-obsidian border border-feederCyan/50 text-feederCyan text-xs font-bold transition">
-                ⬇️ Export VIP SMS / Email Segment
-              </button>
             </div>
 
             <!-- Quick Add VIP Contact Row -->
@@ -1301,14 +1298,6 @@ function applyDiyHandoffProfileFromUrl() {
       return state.venueId;
     }
 
-    function loadDiySnapshotFallback() {
-      const cached = readLocalScopedCache('diy_feeder_snapshot');
-      if (cached.length > 0 && cached[0] && typeof cached[0] === 'object') {
-        return cached[0];
-      }
-      return null;
-    }
-
     function applyDiySnapshotToState(snap) {
       if (!snap || typeof snap !== 'object') return;
       if (snap.guestGoal !== undefined) state.guestGoal = Number(snap.guestGoal) || 0;
@@ -1328,46 +1317,6 @@ function applyDiyHandoffProfileFromUrl() {
       if (snap.draftPass && typeof snap.draftPass === 'object') {
         state.draftPass = { ...state.draftPass, ...snap.draftPass };
       }
-    }
-
-    async function fetchDiyMarketingSync() {
-      const baseUrl = (localStorage.getItem(STORAGE_KEYS.sbUrl) || DEFAULT_SUPABASE_URL).trim();
-      const anonKey = (localStorage.getItem(STORAGE_KEYS.sbKey) || DEFAULT_SUPABASE_KEY).trim();
-      const rpcUrl = baseUrl.replace(/\/+$/, '') + '/functions/v1/cc-core-rpc';
-
-      try {
-        const res = await fetch(rpcUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': anonKey,
-            'Authorization': 'Bearer ' + anonKey
-          },
-          body: JSON.stringify({
-            action: 'getDiyMarketingSync',
-            venue_id: state.venueId,
-            tenant_slug: state.venueId.toLowerCase()
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.ok) {
-            state.diyMarketingSync = data.marketing_summary || null;
-            const snap = data.snapshot || loadDiySnapshotFallback();
-            if (snap) {
-              applyDiySnapshotToState(snap);
-              writeLocalScopedCache('diy_feeder_snapshot', [snap]);
-            }
-            return data;
-          }
-        }
-      } catch (e) {
-        // Fallback to local DIY snapshot
-      }
-
-      const fallbackSnap = loadDiySnapshotFallback();
-      if (fallbackSnap) applyDiySnapshotToState(fallbackSnap);
-      return null;
     }
 
     async function saveDiyModuleSnapshotPayload() {
@@ -1834,7 +1783,6 @@ applyDiyHandoffProfileFromUrl();
       state.orderItems = posItems;
       state.menuItems = menu;
       state.doorWristbandLogs = wristbands;
-await fetchDiyMarketingSync();
       syncGuardrailInputsToUI();
       renderGasBridgeProvisioner();
       renderAllTabs();
@@ -1867,13 +1815,6 @@ await fetchDiyMarketingSync();
     // =========================================================================
     // MASTER ATTRIBUTION, P&L & PHANTOM-HEADCOUNT RECONCILIATION ENGINE
     // =========================================================================
-    function getActiveOrdersSource() {
-      if (state.ingestionMode === 'STANDALONE_CSV' && state.csvBridgeOrders.length > 0) {
-        return state.csvBridgeOrders;
-      }
-      return state.orders.concat(state.csvBridgeOrders);
-    }
-
     function normalizeChannelCode(raw) {
       const u = String(raw || '').toUpperCase().trim();
       if (!u) return 'VIP_BOOTH_DESK';
@@ -3207,169 +3148,6 @@ const bPanel = document.getElementById('diy-six-bucket-panel');
       e.target.reset();
       renderTab5Vault();
       showToast('Saved VIP guest "' + name + '" to Black Book Vault!', 'success');
-    }
-
-    function exportVipSegmentCsv() {
-      if (!state.guestCrmContacts.length) {
-        showToast('Zero VIP contacts in vault to export.', 'warn');
-        return;
-      }
-      const header = ['venue_id', 'guest_name', 'phone', 'email', 'preferred_section', 'visit_count', 'lifetime_spend', 'notes'];
-      const lines = [header.join(',')];
-      state.guestCrmContacts.forEach(c => {
-        const row = [
-          state.venueId,
-          c.guest_name || '',
-          c.phone || '',
-          c.email || '',
-          c.preferred_section || '',
-          Number(c.visit_count || 1),
-          Number(c.lifetime_spend || 0).toFixed(2),
-          c.notes || ''
-        ].map(v => '"' + String(v).replace(/"/g, '""') + '"');
-        lines.push(row.join(','));
-      });
-      triggerCsvDownload('CARBON_FEEDER_VIP_SEGMENT_' + state.venueId + '_' + todayIsoStr() + '.csv', lines.join('\n'));
-      showToast('Exported ' + state.guestCrmContacts.length + ' VIP Black Book contacts!', 'success');
-    }
-
-    function triggerCsvDownload(filename, contentStr) {
-      const blob = new Blob([contentStr], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function downloadGuestlistCsvSpec() {
-      const spec = [
-        'name,phone,email,visits,total_spend,party_size,section_tier,min_spend,reservation_date,notes',
-        '"Guest Full Name","+10000000000","guest@domain.com",3,1850.00,6,"Main Floor VIP Booth",1000.00,' + todayIsoStr() + ',"Preferred spirit & milestone notes"'
-      ].join('\n');
-      triggerCsvDownload('CARBON_FEEDER_GUESTLIST_SPEC.csv', spec);
-    }
-
-    function downloadPosPromoCsvSpec() {
-      const spec = [
-        'order_date,promo_code,source_channel,table_code,guest_name,covers,gross_sales,comp_amount',
-        todayIsoStr() + ',VIP_FLASH_01,SMS_VIP_VAULT,V-101,"Guest Name",4,640.00,0.00'
-      ].join('\n');
-      triggerCsvDownload('CARBON_FEEDER_POS_PROMO_SPEC.csv', spec);
-    }
-
-    function parseSimpleCsvText(text) {
-      const lines = String(text || '')
-        .replace(/\r\n/g, '\n')
-        .replace(/\r/g, '\n')
-        .split('\n')
-        .map(l => l.trim())
-        .filter(Boolean);
-      if (lines.length < 2) return [];
-
-      const splitCsvLine = line => {
-        const out = [];
-        let cur = '';
-        let inQuotes = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"') {
-            if (inQuotes && line[i + 1] === '"') {
-              cur += '"';
-              i++;
-            } else {
-              inQuotes = !inQuotes;
-            }
-          } else if (ch === ',' && !inQuotes) {
-            out.push(cur.trim());
-            cur = '';
-          } else {
-            cur += ch;
-          }
-        }
-        out.push(cur.trim());
-        return out;
-      };
-
-      const headers = splitCsvLine(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9_]/g, '_'));
-      const records = [];
-      for (let r = 1; r < lines.length; r++) {
-        const vals = splitCsvLine(lines[r]);
-        const obj = {};
-        headers.forEach((h, idx) => {
-          obj[h] = vals[idx] !== undefined ? vals[idx] : '';
-        });
-        records.push(obj);
-      }
-      return records;
-    }
-
-    // 60-Second Importer A: OpenTable / Resy / SevenRooms / Eventbrite Guestlist CSV
-    async function handleGuestlistCsvUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const text = await file.text();
-      event.target.value = '';
-
-      const rows = parseSimpleCsvText(text);
-      if (!rows.length) {
-        showToast('CSV contained zero valid guest rows.', 'warn');
-        return;
-      }
-
-      let crmCount = 0;
-      let resCount = 0;
-
-      for (const r of rows) {
-        const guestName = (r.name || r.guest_name || r.full_name || r.first_name || '').trim();
-        if (!guestName) continue;
-        const phone = (r.phone || r.mobile || r.phone_number || '').trim();
-        const email = (r.email || r.guest_email || '').trim();
-        const visits = Math.max(1, Number(r.visits || r.visit_count || 1) || 1);
-        const spend = Math.max(0, Number(String(r.total_spend || r.lifetime_spend || r.spend || '0').replace(/[^0-9.-]/g, '')) || 0);
-        const notes = (r.notes || r.tags || r.preferences || '').trim();
-        const sectionTier = (r.section_tier || r.section || 'Main Dining').trim();
-        const minSpend = Math.max(0, Number(String(r.min_spend || r.table_minimum || '0').replace(/[^0-9.-]/g, '')) || 0);
-        const partySize = Math.max(1, Number(r.party_size || r.covers || r.guests || 0) || 0);
-
-        await upsertGuestIntoBlackBook({
-          guest_name: guestName,
-          phone,
-          email,
-          preferred_section: sectionTier,
-          notes,
-          visit_count: visits,
-          lifetime_spend: spend
-        });
-        crmCount++;
-
-        if (partySize > 0 || minSpend > 0 || r.reservation_date) {
-          const insertedRes = await safeInsertRecord('vip_reservations', {
-            guest_name: guestName,
-            guest_phone: phone,
-            guest_email: email,
-            reservation_date: r.reservation_date || todayIsoStr(),
-            reservation_time: r.reservation_time || '20:00',
-            party_size: partySize || 2,
-            section_tier: sectionTier,
-            source_channel: r.source_channel || 'VIP_BOOTH_DESK',
-            min_spend: minSpend,
-            deposit_amount: 0,
-            notes,
-            status: 'CONFIRMED'
-          });
-          state.vipReservations.unshift(insertedRes.data);
-          resCount++;
-        }
-      }
-
-      const st = document.getElementById('guestlist-csv-status');
-      if (st) st.textContent = 'Imported ' + crmCount + ' VIPs (' + resCount + ' reservations)';
-      renderAllTabs();
-      showToast('Imported ' + crmCount + ' VIP profiles & ' + resCount + ' reservations!', 'success');
     }
 
     // =========================================================================
