@@ -245,9 +245,6 @@ window.handleNativePinInput = async function (inputEl) {
           <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-crimson text-white shadow">
             ⚡ CARBON POS LIVE AUTOPILOT
           </button>
-         <button id="mode-btn-csv" type="button" onclick="setIngestionMode('STANDALONE_CSV')" title="Secondary backup only: use if live POS telemetry is unavailable" class="px-2.5 py-1 rounded-md text-[10px] font-semibold transition text-slate-400 hover:text-slate-200 border border-slate-800">
-  Offline CSV Fallback
-</button>
         </div>
 
         <input id="active-shift-date" type="date" onchange="refreshAllData()" class="carbon-input rounded-xl px-3 py-1.5 text-xs font-mono" />
@@ -305,35 +302,6 @@ window.handleNativePinInput = async function (inputEl) {
   <!-- MAIN WORKSPACE CONTAINER                                                  -->
   <!-- ========================================================================= -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
-
-    <!-- STANDALONE CSV BRIDGE BANNER (SHOWN WHEN EXTERNAL_CSV ACTIVE FOR OWNER) -->
-    <section id="csv-bridge-banner" class="hidden carbon-card rounded-2xl p-4 border-l-4 border-l-sovereign no-print">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-sovereign/20 text-sovereign font-mono text-[10px] font-bold uppercase">BRIDGE MODE ACTIVE (EXTERNAL_CSV)</span>
-            <h2 class="text-sm font-bold text-white">Toast / Square / Aloha / ADP Exception, No-Sale & Payroll Bridge</h2>
-          </div>
-          <p class="text-xs text-slate-400 mt-1">Upload competitor POS sales/void/No-Sale CSV exports or legacy Payroll/Timeclock CSVs to cross-examine against Night MOD Blind Drops & Scheduled Labor stored in <code class="text-slate-200">rehg-pos-core</code>.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-crimson hover:bg-red-500 text-white text-xs font-bold transition">
-            📤 Upload POS Sales/Void/No-Sale CSV
-            <input type="file" accept=".csv,.txt" class="hidden" onchange="handleExternalPosCsvUpload(event)" />
-          </label>
-          <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-emeraldVault hover:bg-emerald-400 text-obsidian text-xs font-extrabold transition">
-            ⏱️ Upload Payroll/Timeclock CSV
-            <input type="file" accept=".csv,.txt" class="hidden" onchange="handleExternalLaborCsvUpload(event)" />
-          </label>
-          <button type="button" onclick="downloadBlankBridgeCsvHeaders()" class="px-3 py-2 rounded-xl bg-gunmetal hover:bg-slatepanel border border-titanium text-slate-300 text-xs font-semibold transition">
-            ⬇️ Blank CSV Header Template
-          </button>
-          <button type="button" onclick="downloadBlankPayrollCsvHeaders()" class="px-3 py-2 rounded-xl bg-gunmetal hover:bg-slatepanel border border-titanium text-slate-300 text-xs font-semibold transition">
-            ⬇️ Payroll CSV Template
-          </button>
-        </div>
-      </div>
-    </section>
 
     <!-- ======================================================================= -->
     <!-- NIGHT MOD ONE-WAY BLIND DROP-SLOT WORKSPACE (ROLE = MOD ONLY)           -->
@@ -1820,7 +1788,7 @@ const state = {
   singleLimit: parseFloat(localStorage.getItem('carbon_loss_single_limit') || '50'),
   shiftCeiling: parseFloat(localStorage.getItem('carbon_loss_shift_ceiling') || '250'),
   sovereignWebhook: localStorage.getItem('carbon_loss_webhook') || '',
-  ingestionMode: sessionStorage.getItem('carbon_loss_mode') || localStorage.getItem('carbon_loss_mode') || 'CARBON_POS_LIVE',
+  ingestionMode: 'CARBON_POS_LIVE',
   role: null,
   enteredPin: '',
   activeTab: 'tab-41',
@@ -2112,34 +2080,19 @@ async function persistDiyLossBridgeSnapshot() {
     // =========================================================================
     // 5. DUAL-MODE INGESTION, DATE WINDOW SCOPING & ZERO-400 SUPABASE FETCH
     // =========================================================================
-    function setIngestionMode(mode) {
-      state.ingestionMode = mode;
-      sessionStorage.setItem('carbon_loss_mode', mode);
-      localStorage.setItem('carbon_loss_mode', mode);
-      updateIngestionModeUI();
-      showToast(
-        mode === 'CARBON_POS_LIVE'
-          ? 'Switched to CARBON POS LIVE AUTOPILOT (rehg-pos-core).'
-          : 'Switched to STANDALONE / CSV BRIDGE MODE.',
-        'gold'
-      );
-    }
+   function setIngestionMode(_mode) {
+  state.ingestionMode = 'CARBON_POS_LIVE';
+  updateIngestionModeUI();
+  refreshAllData();
+}
 
-    function updateIngestionModeUI() {
-      const btnLive = document.getElementById('mode-btn-live');
-      const btnCsv = document.getElementById('mode-btn-csv');
-      const banner = document.getElementById('csv-bridge-banner');
-
-      if (state.ingestionMode === 'CARBON_POS_LIVE') {
-        btnLive.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-crimson text-white shadow';
-        btnCsv.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white';
-        banner.classList.add('hidden');
-      } else {
-        btnCsv.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-sovereign text-obsidian shadow';
-        btnLive.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white';
-        if (state.role === 'OWNER') banner.classList.remove('hidden');
-      }
-    }
+function updateIngestionModeUI() {
+  state.ingestionMode = 'CARBON_POS_LIVE';
+  const btnLive = document.getElementById('mode-btn-live');
+  if (btnLive) {
+    btnLive.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-crimson text-white shadow';
+  }
+}
 
     function getActiveDateRange() {
       const anchor = document.getElementById('active-shift-date')?.value || new Date().toISOString().slice(0, 10);
@@ -2230,27 +2183,22 @@ async function fetchScopedOrFallback(tableName, orderCol = null, shiftDateCol = 
   if (!state.sb) return [];
   const { startIso, endIso } = getActiveDateRange();
   const resolvedUuid = await resolveVenueUuidIfNeeded();
-  const venueKey = useUuidFallback ? resolvedUuid : (UUID_PATTERN.test(String(state.venueId || '').trim()) ? String(state.venueId).trim().toLowerCase() : null);
+  const venueKey = useUuidFallback
+    ? resolvedUuid
+    : (UUID_PATTERN.test(String(state.venueId || '').trim()) ? String(state.venueId).trim().toLowerCase() : null);
   try {
-    if (!_unscopedSchemaTables.has(tableName)) {
-      let q = state.sb.from(tableName).select('*');
-      if (venueKey && UUID_PATTERN.test(venueKey)) q = q.eq('venue_id', venueKey);
-      if (shiftDateCol) q = q.gte(shiftDateCol, startIso).lte(shiftDateCol, endIso);
-      if (orderCol) q = q.order(orderCol, { ascending: false });
-      const { data, error } = await q.limit(500);
-      if (!error && data) return data;
-      _unscopedSchemaTables.add(tableName);
-    }
-    const fb = await state.sb.from(tableName).select('*').limit(500);
-    const rows = fb.data || [];
-    if (venueKey && UUID_PATTERN.test(venueKey)) {
-      return rows.filter((r) => !r.venue_id || String(r.venue_id).toLowerCase() === venueKey);
-    }
-    return rows;
-  } catch (_) {
+    let q = state.sb.from(tableName).select('*');
+    if (venueKey && UUID_PATTERN.test(venueKey)) q = q.eq('venue_id', venueKey);
+    if (shiftDateCol) q = q.gte(shiftDateCol, startIso).lte(shiftDateCol, endIso);
+    if (orderCol) q = q.order(orderCol, { ascending: false });
+    const { data, error } = await q.limit(500);
+    if (!error && Array.isArray(data)) return data;
+    return [];
+  } catch (_err) {
     return [];
   }
 }
+
 
     function filterByActiveTimestampWindow(rows, tsField = 'created_at') {
       const { startIso, endIso } = getActiveDateRange();
@@ -4151,34 +4099,28 @@ window.loadLossAudits = refreshAllData;
 }
 
 async function persistRecord(tableName, payload, stateArrayKey) {
+  if (!state.sb) return;
   const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const scopedVenueId = resolvedUuid || (UUID_PATTERN.test(String(payload.venue_id || '').trim()) ? String(payload.venue_id).trim().toLowerCase() : null);
+  if (!scopedVenueId) return;
   const scopedPayload = {
     ...payload,
-    venue_id: resolvedUuid || payload.venue_id || state.venueId
+    venue_id: scopedVenueId,
+    ingestion_mode: 'CARBON_POS_LIVE'
   };
   if (tableName === 'loss_shelf_audits' || tableName === 'venue_realtime_pnl_snapshots') {
     scopedPayload.source_engine = scopedPayload.source_engine || 'CARBON_LOSS';
   }
-  const localCopy = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), created_at: new Date().toISOString(), ...scopedPayload };
-  state[stateArrayKey].unshift(localCopy);
-
-  if (state.sb) {
-    try {
-      const { data, error } = await state.sb.from(tableName).insert([scopedPayload]).select();
-      if (!error && data && data[0]) {
-        state[stateArrayKey][0] = data[0];
-      } else if (error && scopedPayload.no_sale_count !== undefined && tableName === 'loss_blind_drops') {
-        const fallbackPayload = { ...scopedPayload };
-        delete fallbackPayload.no_sale_count;
-        const retry = await state.sb.from(tableName).insert([fallbackPayload]).select();
-        if (!retry.error && retry.data && retry.data[0]) {
-          state[stateArrayKey][0] = { ...retry.data[0], no_sale_count: scopedPayload.no_sale_count };
-        }
-      }
-    } catch (err) {
-      console.warn(`Supabase insert note (${tableName}):`, err.message);
+  try {
+    const { data, error } = await state.sb.from(tableName).insert([scopedPayload]).select();
+    if (!error && data && data[0]) {
+      state[stateArrayKey].unshift(data[0]);
+      renderAllForensicViews();
     }
+  } catch (err) {
+    console.warn(`Supabase insert error (${tableName}):`, err.message);
   }
+}
   renderAllForensicViews();
 }
 
