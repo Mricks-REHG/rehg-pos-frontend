@@ -1210,7 +1210,6 @@ const DEFAULT_VENUE_ID = 'CARBON_HQ';
       depletionLogs: [],
       timeclockShifts: [],
       standaloneShifts: [],
-      externalCsvPmix: [],
       cocktailSpecs: [],
       purchaseOrders: [],
       invoiceReceipts: [],
@@ -1976,40 +1975,31 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       renderAllViews();
     }
 
-    function setIngestionMode(mode) {
-      state.ingestionMode = mode;
-      localStorage.setItem('rehg_bar_mode', mode);
-      const liveBtn = document.getElementById('mode-btn-live');
-      const csvBtn = document.getElementById('mode-btn-csv');
-      const csvBanner = document.getElementById('csv-bridge-banner');
-      const wordmark = document.getElementById('header-carbon-wordmark');
-      const classPill = document.getElementById('dual-class-pill');
-      const class1Img = document.getElementById('header-brand-emblem');
-      const class2Svg = document.getElementById('header-class2-hollow-hex');
+   function updateIngestionModeUI() {
+  state.ingestionMode = 'CARBON_POS_LIVE';
+  const liveBtn = document.getElementById('mode-btn-live');
+  const wordmark = document.getElementById('header-carbon-wordmark');
+  const classPill = document.getElementById('dual-class-pill');
+  const class1Img = document.getElementById('header-brand-emblem');
+  const class2Svg = document.getElementById('header-class2-hollow-hex');
 
-      const isLive = mode === 'CARBON_POS_LIVE';
-      if (liveBtn) {
-        liveBtn.className = isLive
-          ? 'px-3 py-1.5 rounded-md text-[11px] font-extrabold tracking-wide transition bg-bourbon text-obsidian shadow'
-          : 'px-3 py-1.5 rounded-md text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white';
-      }
-      if (csvBtn) {
-        csvBtn.className = !isLive
-          ? 'px-3 py-1.5 rounded-md text-[11px] font-extrabold tracking-wide transition bg-bourbon text-obsidian shadow'
-          : 'px-3 py-1.5 rounded-md text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white';
-      }
-      if (csvBanner) csvBanner.classList.toggle('hidden', isLive);
-      if (wordmark) {
-        wordmark.className = 'text-lg sm:text-xl font-extrabold tracking-wider ' + (isLive ? 'titanium-wordmark' : 'purewhite-wordmark');
-      }
-      if (classPill) {
-        classPill.textContent = isLive ? 'CLASS 1 • POS LIVE' : 'CLASS 2 • STANDALONE DIY';
-      }
-      if (class1Img) class1Img.classList.toggle('hidden', !isLive);
-      if (class2Svg) class2Svg.classList.toggle('hidden', isLive);
-      renderAllViews();
-    }
+  if (liveBtn) {
+    liveBtn.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold tracking-wide transition bg-bourbon text-obsidian shadow';
+  }
+  if (wordmark) {
+    wordmark.className = 'text-lg sm:text-xl font-extrabold tracking-wider titanium-wordmark';
+  }
+  if (classPill) {
+    classPill.textContent = 'CLASS 1 • POS LIVE';
+  }
+  if (class1Img) class1Img.classList.remove('hidden');
+  if (class2Svg) class2Svg.classList.add('hidden');
+}
 
+function setIngestionMode(_mode) {
+  updateIngestionModeUI();
+  renderAllViews();
+}
     function setPnlPeriod(period) {
       state.pnlPeriod = period;
       document.querySelectorAll('.pnl-period-btn').forEach(function (btn) {
