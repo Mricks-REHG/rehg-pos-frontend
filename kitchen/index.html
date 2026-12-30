@@ -145,7 +145,7 @@
         style="-webkit-text-security: disc;"
         placeholder="•  •  •  •"
         oninput="handleStealthPinInput(this)"
-        class="w-full bg-transparent text-center font-mono text-lg tracking-[0.35em] text-white placeholder-slate-600 focus:outline-none"
+        class="w-full bg-transparent text-center font-mono text-lg tracking-[0.35em] text-white placeholder-slate-600 focus:outline-none" />
      </div>
     </div>
   </div>
@@ -2145,13 +2145,12 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
               togoOrdersCount += qty;
             }
             if (meta.isLounge) {
-              loungeRev += rev;
-              loungeCogs += lineCogs;
-            } else {
-              diningRev += rev;
-              diningCogs += lineCogs;
-            }
-          }
+          loungeRev += rev;
+          loungeCogs += lineCogs;
+        } else {
+          diningRev += rev;
+          diningCogs += lineCogs;
+        }
         });
   
         // CARBON_POS_LIVE mode: join orders + order_items
@@ -3239,7 +3238,7 @@ async function submitKitchenInventoryToOwnerPortal() {
 
       const items = state.inventory.filter(i => vecFilter === 'ALL' || i.audit_vector === vecFilter);
       if (items.length === 0) {
-         class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Audit Vector. Add SKUs in Tab 2 or import a Purveyor CSV in Tab 5.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Audit Vector. Add SKUs in Tab 2 or import a Purveyor CSV in Tab 5.</td></tr>';
         renderPinmOrOwnerVarianceFooter();
         return;
       }
