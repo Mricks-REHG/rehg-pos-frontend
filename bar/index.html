@@ -2047,50 +2047,49 @@ function setIngestionMode(_mode) {
         if (m && m.id) menuMap[String(m.id)] = m;
       });
        
-        // Live Carbon POS Autopilot: inspect order_items first, fallback to embedded items on orders
-        const validOrderItems = state.orderItems.filter(function (oi) { return isRowWithinBounds(oi, bounds); });
-        if (validOrderItems.length > 0) {
-          validOrderItems.forEach(function (oi) {
-            const itemName = oi.item_name || oi.name || '';
-            const mRef = menuMap[String(oi.menu_item_id || '')] || menuMap[String(itemName).toUpperCase()] || null;
-            const rawCat = oi.category_bucket || oi.category || (mRef && mRef.category) || '';
-            const isVip = Boolean(oi.is_vip_bottle) || (Number(oi.unit_price || oi.price) >= 120 && rawCat.toUpperCase().indexOf('FOOD') === -1);
-            const bKey = classifyBeverageBucket(rawCat, itemName, isVip);
+       // Live Carbon POS Autopilot: inspect order_items first, fallback to embedded items on orders
+      const validOrderItems = state.orderItems.filter(function (oi) { return isRowWithinBounds(oi, bounds); });
+      if (validOrderItems.length > 0) {
+        validOrderItems.forEach(function (oi) {
+          const itemName = oi.item_name || oi.name || '';
+          const mRef = menuMap[String(oi.menu_item_id || '')] || menuMap[String(itemName).toUpperCase()] || null;
+          const rawCat = oi.category_bucket || oi.category || (mRef && mRef.category) || '';
+          const isVip = Boolean(oi.is_vip_bottle) || (Number(oi.unit_price || oi.price) >= 120 && rawCat.toUpperCase().indexOf('FOOD') === -1);
+          const bKey = classifyBeverageBucket(rawCat, itemName, isVip);
+          if (bKey === 'NON_BEVERAGE' || !buckets[bKey]) return;
+
+          const q = Number(oi.quantity || oi.qty || 1);
+          const unitPrice = Number(oi.unit_price != null ? oi.unit_price : (oi.price != null ? oi.price : (mRef ? mRef.price : 0))) || 0;
+          const lineSales = bKey === 'STAFF_WATER' ? 0 : (Number(oi.line_total != null ? oi.line_total : unitPrice * q) || 0);
+          const unitCost = Number(oi.unit_cost != null ? oi.unit_cost : (oi.cost != null ? oi.cost : (mRef ? mRef.cost : 0))) || 0;
+          const lineCogs = unitCost * q;
+
+          buckets[bKey].qty += q;
+          buckets[bKey].sales += lineSales;
+          buckets[bKey].cogs += lineCogs;
+          bevRingCount += q;
+          const fam = inferSpiritFamilyFromText(itemName);
+          spiritRingCounts[fam] = (spiritRingCounts[fam] || 0) + q;
+        });
+      } else {
+        state.orders.filter(function (o) { return isRowWithinBounds(o, bounds); }).forEach(function (ord) {
+          const itemsArr = Array.isArray(ord.items) ? ord.items : (Array.isArray(ord.order_items) ? ord.order_items : []);
+          itemsArr.forEach(function (it) {
+            const nm = it.name || it.item_name || '';
+            const mRef = menuMap[String(nm).toUpperCase()] || null;
+            const bKey = classifyBeverageBucket(it.category || (mRef && mRef.category), nm, Boolean(it.is_vip));
             if (bKey === 'NON_BEVERAGE' || !buckets[bKey]) return;
-
-            const q = Number(oi.quantity || oi.qty || 1);
-            const unitPrice = Number(oi.unit_price != null ? oi.unit_price : (oi.price != null ? oi.price : (mRef ? mRef.price : 0))) || 0;
-            const lineSales = bKey === 'STAFF_WATER' ? 0 : (Number(oi.line_total != null ? oi.line_total : unitPrice * q) || 0);
-            const unitCost = Number(oi.unit_cost != null ? oi.unit_cost : (oi.cost != null ? oi.cost : (mRef ? mRef.cost : 0))) || 0;
-            const lineCogs = unitCost * q;
-
+            const q = Number(it.qty || it.quantity || 1);
+            const rev = bKey === 'STAFF_WATER' ? 0 : ((Number(it.price) || 0) * q);
+            const cg = (Number(it.cost != null ? it.cost : (mRef ? mRef.cost : 0)) || 0) * q;
             buckets[bKey].qty += q;
-            buckets[bKey].sales += lineSales;
-            buckets[bKey].cogs += lineCogs;
+            buckets[bKey].sales += rev;
+            buckets[bKey].cogs += cg;
             bevRingCount += q;
-            const fam = inferSpiritFamilyFromText(itemName);
+            const fam = inferSpiritFamilyFromText(nm);
             spiritRingCounts[fam] = (spiritRingCounts[fam] || 0) + q;
           });
-        } else {
-          state.orders.filter(function (o) { return isRowWithinBounds(o, bounds); }).forEach(function (ord) {
-            const itemsArr = Array.isArray(ord.items) ? ord.items : (Array.isArray(ord.order_items) ? ord.order_items : []);
-            itemsArr.forEach(function (it) {
-              const nm = it.name || it.item_name || '';
-              const mRef = menuMap[String(nm).toUpperCase()] || null;
-              const bKey = classifyBeverageBucket(it.category || (mRef && mRef.category), nm, Boolean(it.is_vip));
-              if (bKey === 'NON_BEVERAGE' || !buckets[bKey]) return;
-              const q = Number(it.qty || it.quantity || 1);
-              const rev = bKey === 'STAFF_WATER' ? 0 : ((Number(it.price) || 0) * q);
-              const cg = (Number(it.cost != null ? it.cost : (mRef ? mRef.cost : 0)) || 0) * q;
-              buckets[bKey].qty += q;
-              buckets[bKey].sales += rev;
-              buckets[bKey].cogs += cg;
-              bevRingCount += q;
-              const fam = inferSpiritFamilyFromText(nm);
-              spiritRingCounts[fam] = (spiritRingCounts[fam] || 0) + q;
-            });
-          });
-        }
+        });
       }
 
       // Also capture Staff Water physical depletion or burn if logged via inventory
