@@ -2144,14 +2144,16 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
             if (String(r.order_mode || '').toUpperCase().includes('TO_GO') || String(r.order_mode || '').toUpperCase().includes('TOGO')) {
               togoOrdersCount += qty;
             }
-            if (meta.isLounge) {
+          if (meta.isLounge) {
           loungeRev += rev;
           loungeCogs += lineCogs;
         } else {
           diningRev += rev;
           diningCogs += lineCogs;
         }
-        });
+      }
+    });
+
   
         // CARBON_POS_LIVE mode: join orders + order_items
         const validOrderIds = new Set();
