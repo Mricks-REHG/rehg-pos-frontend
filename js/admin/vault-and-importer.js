@@ -239,43 +239,6 @@ function updateImporterHint() {
   }
 }
 
-function parseVendorPackSize(packStr) {
-  const s = String(packStr || "1").toUpperCase().trim();
-  let unitsPerCase = 1;
-  let uom = "each";
-  let bottleSizeLabel = "1L";
-  let isLiquor = false;
-
-  const slashMatch = s.match(/(\d+)\s*[/X]\s*(\d+(?:\.\d+)?)\s*(LB|#|OZ|L|ML|CT|PK|EA)?/);
-  const ctMatch = s.match(/(\d+)\s*(CT|EA|PCS|PK)/);
-
-  if (slashMatch) {
-    const count = parseFloat(slashMatch[1]) || 1;
-    const inner = parseFloat(slashMatch[2]) || 1;
-    const unit = slashMatch[3] || "";
-    if (["L", "ML"].includes(unit)) {
-      isLiquor = true;
-      unitsPerCase = count;
-      uom = "bottle";
-      bottleSizeLabel =
-        unit === "ML" && inner <= 800 ? "750ML" : inner >= 1.5 && unit === "L" ? "1.75L" : "1L";
-    } else if (["LB", "#"].includes(unit)) {
-      unitsPerCase = count * inner;
-      uom = "lb";
-    } else if (unit === "OZ") {
-      unitsPerCase = count * inner;
-      uom = "oz";
-    } else {
-      unitsPerCase = count * inner;
-      uom = "each";
-    }
-  } else if (ctMatch) {
-    unitsPerCase = parseFloat(ctMatch[1]) || 1;
-    uom = "each";
-  }
-
-  return { unitsPerCase: Math.max(1, unitsPerCase), uom, isLiquor, bottleSizeLabel };
-}
 function uploadInstallerLogoFile(evt) {
   const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
   if (!file) return;
@@ -554,9 +517,8 @@ async function commitBulkImport() {
         const cases = Math.max(1, parseFloat(r.cases_qty || r.qty || "1") || 1);
         const casePrice =
           parseFloat(String(r.case_price || r.price || r.total || "0").replace(/[^0-9.-]/g, "")) || 0;
-        const parsedPack = parseVendorPackSize(packRaw);
-        const totalUnits = Number((cases * parsedPack.unitsPerCase).toFixed(2));
-        const unitCost = Number((casePrice / parsedPack.unitsPerCase).toFixed(4));
+       const totalUnits = cases;
+        const unitCost = Number((casePrice / totalUnits).toFixed(4));
         const descUpper = desc.toUpperCase();
         const looksDry =
           /CUP|LID|NAPKIN|STRAW|CLAMSHELL|CONTAINER|BAG|FOIL|GLOVE|UTENSIL|RAMEKIN|LINER/.test(
@@ -565,8 +527,6 @@ async function commitBulkImport() {
         const route =
           forceVault !== "AUTO"
             ? forceVault
-            : parsedPack.isLiquor
-            ? "LIQUOR"
             : looksDry
             ? "DRY_GOODS"
             : "FOOD";
@@ -579,19 +539,14 @@ async function commitBulkImport() {
     })
   : rawSku;
 
-        if (route === "LIQUOR") {
-          const btlOz =
-            parsedPack.bottleSizeLabel === "750ML"
-              ? 25.36
-              : parsedPack.bottleSizeLabel === "1.75L"
-              ? 59.17
-              : 33.81;
-          const { error } = await safeInsertWithColumnFallback("liquor_inventory", {
-            venue_id: VENUE_ID,
-            sku_code: sku,
-            bottle_name: desc,
-            spirit_category: "SPIRITS",
-            bottle_size_label: parsedPack.bottleSizeLabel,
+      if (route === "LIQUOR") {
+      const btlOz = 33.81;
+      const { error } = await safeInsertWithColumnFallback("liquor_inventory", {
+        venue_id: VENUE_ID,
+        sku_code: sku,
+        bottle_name: desc,
+        spirit_category: "SPIRITS",
+        bottle_size_label: "1L",
             bottle_size_oz: btlOz,
             bottles_on_hand: totalUnits,
             total_oz_on_hand: Number((totalUnits * btlOz).toFixed(2)),
