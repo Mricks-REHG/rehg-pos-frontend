@@ -1204,7 +1204,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_VqSVbTVwxowgrMeRH3xWLw_UgcJohX
       orderItems: [],
       menuItems: [],
       doorWristbandLogs: [],
-      csvBridgeOrders: [],
+    
       // Merged DIY Feeder State (Zero Mock Data)
       guestGoal: 0,
       avgCheck: 0,
@@ -1329,8 +1329,6 @@ function applyDiyHandoffProfileFromUrl() {
         passVault: state.passVault,
         draftPass: state.draftPass
       };
-      writeLocalScopedCache('diy_feeder_snapshot', [snapshot]);
-
       const baseUrl = (localStorage.getItem(STORAGE_KEYS.sbUrl) || DEFAULT_SUPABASE_URL).trim();
       const anonKey = (localStorage.getItem(STORAGE_KEYS.sbKey) || DEFAULT_SUPABASE_KEY).trim();
       const rpcUrl = baseUrl.replace(/\/+$/, '') + '/functions/v1/cc-core-rpc';
@@ -1353,7 +1351,7 @@ function applyDiyHandoffProfileFromUrl() {
           })
         });
       } catch (e) {
-        // Local cache already persisted
+       // RPC unavailable
       }
     }
     function showToast(msg, tone = 'info') {
@@ -1436,7 +1434,7 @@ function applyDiyHandoffProfileFromUrl() {
         pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emeraldVault animate-pulse"></span>rehg-pos-core LIVE';
       } else {
         pill.className = 'inline-flex items-center gap-1.5 font-mono text-sovereign';
-        pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sovereign"></span>LOCAL VAULT CACHE';
+        pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sovereign"></span>rehg-pos-core OFFLINE';
       }
     }
 
@@ -3460,15 +3458,10 @@ function updateDiyBucketInput(key, val) {
       initSupabaseClient();
       syncVenueDropdownOptions();
       syncGuardrailInputsToUI();
-
-      const storedMode = localStorage.getItem(STORAGE_KEYS.mode);
-      }
-
       recalcCampaignSimulator();
       recalcPackageMargin();
       recalcPromoterSettlementPreview();
       renderGasBridgeProvisioner();
-
       setTimeout(focusPinInput, 80);
     });
   </script>
