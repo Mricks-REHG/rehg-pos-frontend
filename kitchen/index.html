@@ -193,9 +193,6 @@
             <button id="mode-btn-live" type="button" onclick="setIngestionMode('CARBON_POS_LIVE')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-[#10B981] text-[#050811]">
               ⚡ CARBON POS LIVE AUTOPILOT
             </button>
-            <button id="mode-btn-csv" type="button" onclick="setIngestionMode('EXTERNAL_CSV')" title="Secondary backup only: use if live POS telemetry is unavailable" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-400 hover:text-slate-200 border border-slate-800">
-  Offline CSV Fallback
-</button>
           </div>
 
           <div class="inline-flex p-1 bg-[#0B101E] border border-slate-800 rounded-lg gap-1">
@@ -249,7 +246,7 @@
         </button>
         <button type="button" data-tab="tab-5" onclick="switchTab('tab-5')" class="main-tab-btn col-span-2 lg:col-span-1 w-full px-3 py-2.5 rounded-lg border border-transparent text-xs font-bold tracking-wide text-slate-300 hover:text-white transition flex items-center justify-center gap-2 text-center">
           <span class="font-mono text-[11px] text-[#10B981] font-extrabold">05</span>
-          <span>BOH Labor, CSV Bridge & Guardrails</span>
+         <span>BOH Labor & Guardrails</span>
         </button>
       </nav>
     </div>
@@ -1292,15 +1289,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
       LOUNGE_TARGET: 'rehg_kitchen_lounge_fc_target',
       DEFAULT_Q: 'rehg_kitchen_default_q_pct',
       BOH_LABOR_TARGET: 'rehg_kitchen_boh_labor_target',
-      INGESTION_MODE: 'rehg_kitchen_ingestion_mode',
-      LOCAL_INV: 'rehg_kitchen_local_inventory_v1',
-      LOCAL_PLATES: 'rehg_kitchen_local_plates_v1',
-      LOCAL_POS: 'rehg_kitchen_local_pos_v1',
-      LOCAL_RECEIPTS: 'rehg_kitchen_local_receipts_v1',
-      LOCAL_WASTE: 'rehg_kitchen_local_waste_v1',
-      LOCAL_SLEEPER: 'rehg_kitchen_local_sleeper_v1',
-      LOCAL_PMIX: 'rehg_kitchen_local_pmix_v1',
-      LOCAL_LABOR: 'rehg_kitchen_local_labor_v1'
+      INGESTION_MODE: 'rehg_kitchen_ingestion_mode'
     };
 
     const NINE_CULINARY_BUCKETS = [
@@ -1480,12 +1469,12 @@ function resolveInitialVenueId() {
     // =========================================================================
     // 3. ZERO-400 RESILIENT SUPABASE CLIENT & SCOPED/FALLBACK WRAPPERS
     // =========================================================================
-    function initSupabaseClient() {
+   function initSupabaseClient() {
       try {
         if (!window.supabase || !state.sbUrl || !state.sbKey) {
           state.sbClient = null;
           state.sbConnected = false;
-          updateDbIndicator(false, 'Local Vault Mode');
+          updateDbIndicator(false, 'POS Core Disconnected');
           return;
         }
         state.sbClient = window.supabase.createClient(state.sbUrl.trim(), state.sbKey.trim(), {
@@ -1496,7 +1485,7 @@ function resolveInitialVenueId() {
       } catch (_err) {
         state.sbClient = null;
         state.sbConnected = false;
-        updateDbIndicator(false, 'Offline / Local Cache');
+        updateDbIndicator(false, 'rehg-pos-core OFFLINE');
       }
     }
 
@@ -1741,22 +1730,13 @@ function applyRoleGovernanceUI() {
       if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    function setIngestionMode(mode) {
-      state.ingestionMode = mode === 'EXTERNAL_CSV' ? 'EXTERNAL_CSV' : 'CARBON_POS_LIVE';
-      localStorage.setItem(STORAGE_KEYS.INGESTION_MODE, state.ingestionMode);
+    function setIngestionMode(_mode) {
+      state.ingestionMode = 'CARBON_POS_LIVE';
+      localStorage.setItem(STORAGE_KEYS.INGESTION_MODE, 'CARBON_POS_LIVE');
 
       const liveBtn = document.getElementById('mode-btn-live');
-      const csvBtn = document.getElementById('mode-btn-csv');
-      const bridgeBar = document.getElementById('standalone-bridge-bar');
-
-      if (state.ingestionMode === 'CARBON_POS_LIVE') {
-        if (liveBtn) liveBtn.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-[#10B981] text-[#050811]';
-        if (csvBtn) csvBtn.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white';
-        if (bridgeBar) bridgeBar.classList.add('hidden');
-      } else {
-        if (csvBtn) csvBtn.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-sovereign text-[#050811]';
-        if (liveBtn) liveBtn.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition text-slate-400 hover:text-white';
-        if (bridgeBar) bridgeBar.classList.remove('hidden');
+      if (liveBtn) {
+        liveBtn.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition bg-[#10B981] text-[#050811]';
       }
       computeAndRenderAll();
     }
@@ -1955,24 +1935,24 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
           fetchScopedOrFallback('timeclock_shifts', 'clock_in', 400)
         ]);
 
-        state.inventory = (invRes.rows.length > 0 ? invRes.rows : localInv).map(normalizeInventoryRow);
-        state.plateSpecs = (plateRes.rows.length > 0 ? plateRes.rows : localPlates).map(normalizePlateRow);
-        state.purchaseOrders = poRes.rows.length > 0 ? poRes.rows : localPos;
-        state.invoiceReceipts = recvRes.rows.length > 0 ? recvRes.rows : localReceipts;
-        state.wasteLogs = wasteRes.rows.length > 0 ? wasteRes.rows : localWaste;
-        state.sleeperAudits = localSleeper;
+        state.inventory = invRes.rows.map(normalizeInventoryRow);
+        state.plateSpecs = plateRes.rows.map(normalizePlateRow);
+        state.purchaseOrders = poRes.rows;
+        state.invoiceReceipts = recvRes.rows;
+        state.wasteLogs = wasteRes.rows;
+        state.sleeperAudits = [];
 
         state.menuItems = menuRes.rows;
         state.orders = ordersRes.rows;
         state.orderItems = orderItemsRes.rows;
         state.timeclockShifts = shiftsRes.rows;
       } else {
-        state.inventory = localInv.map(normalizeInventoryRow);
-        state.plateSpecs = localPlates.map(normalizePlateRow);
-        state.purchaseOrders = localPos;
-        state.invoiceReceipts = localReceipts;
-        state.wasteLogs = localWaste;
-        state.sleeperAudits = localSleeper;
+        state.inventory = [];
+        state.plateSpecs = [];
+        state.purchaseOrders = [];
+        state.invoiceReceipts = [];
+        state.wasteLogs = [];
+        state.sleeperAudits = [];
       }
 
       const tsEl = document.getElementById('footer-sync-ts');
@@ -2678,7 +2658,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       );
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center font-sans text-slate-500 text-xs">0 active AP/EP ingredients in catalog. Add raw commodities in Row 1 Left or bulk-import a Purveyor CSV in Tab 5.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center font-sans text-slate-500 text-xs">0 active AP/EP ingredients in catalog. Add raw commodities in Row 1 Left.</td></tr>';
         return;
       }
 
@@ -3065,7 +3045,6 @@ async function submitKitchenInventoryToOwnerPortal() {
         const actionBar = '<div class="pt-2.5 mt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">' +
           '<div class="flex flex-wrap items-center gap-1.5">' +
             '<button type="button" onclick="copyPoRepDispatch(\'' + esc(po.id) + '\')" class="px-2.5 py-1 rounded-lg bg-[#0B101E] hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200">📋 Copy Rep SMS/Email</button>' +
-            '<button type="button" onclick="exportSinglePoCsv(\'' + esc(po.id) + '\')" class="px-2.5 py-1 rounded-lg bg-[#0B101E] hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200">⬇️ Export CSV PO</button>' +
           '</div>' +
           (isOwner
             ? '<button type="button" onclick="approveOwnerPo(\'' + esc(po.id) + '\')" class="px-3 py-1.5 rounded-lg ' + (approved ? 'bg-slate-800 text-[#10B981]' : 'bg-[#10B981] text-[#050811]') + ' font-extrabold text-[11px] uppercase">' +
@@ -3115,20 +3094,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       }
       showToast('Copied formatted Rep SMS/Email PO dispatch to clipboard.');
     }
-
-    function exportSinglePoCsv(poId) {
-      const po = state.purchaseOrders.find(x => x.id === poId);
-      if (!po) return;
-      const lines = Array.isArray(po.po_lines) ? po.po_lines : [];
-      const rows = [
-        'venue_id,purveyor,sku_name,uom,order_qty,unit_cost,ext_cost,status',
-        ...lines.map(l =>
-          [state.venueId, po.purveyor, '"' + String(l.item_name).replace(/"/g, '""') + '"', l.ap_uom, l.order_qty, l.unit_cost, l.ext_cost.toFixed(2), po.status].join(',')
-        )
-      ].join('\n');
-      triggerTextDownload('CARBON_KITCHEN_PO_' + po.id + '.csv', rows, 'text/csv');
-    }
-
     // --- Purveyor Invoice Receiver & >3% Commodity Price-Creep Detector ---
     function previewReceiverCreep() {
       const skuId = document.getElementById('recv-sku-select')?.value;
@@ -3757,32 +3722,6 @@ if (!window._carbonEnergizedKitchenBound) {
       document.getElementById('labor-staff-name').value = '';
       computeAndRenderAll();
       showToast('Logged BOH shift for ' + staff + ' (' + hours + ' hrs).');
-    }
-
-    // --- 60-Second Purveyor Order Guide CSV & Standalone PMIX CSV ---
-    function parseCsvLines(rawText) {
-      return String(rawText || '')
-        .split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(line => line.length > 0)
-        .map(line => {
-          const out = [];
-          let cur = '';
-          let inQ = false;
-          for (let i = 0; i < line.length; i++) {
-            const ch = line[i];
-            if (ch === '"') {
-              inQ = !inQ;
-            } else if (ch === ',' && !inQ) {
-              out.push(cur.trim());
-              cur = '';
-            } else {
-              cur += ch;
-            }
-          }
-          out.push(cur.trim());
-          return out;
-        });
     }
 
     // --- Vault Connection & Sovereign PIN / Guardrail Config ---
