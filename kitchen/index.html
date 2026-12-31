@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -145,8 +144,8 @@
         style="-webkit-text-security: disc;"
         placeholder="•  •  •  •"
         oninput="handleStealthPinInput(this)"
-        class="w-full bg-transparent text-center font-mono text-lg tracking-[0.35em] text-white placeholder-slate-600 focus:outline-none" />
-     </div>
+        class="w-full bg-transparent text-center font-mono text-lg tracking-[0.35em] text-white placeholder-slate-600 focus:outline-none"
+      />
     </div>
   </div>
 
@@ -208,9 +207,9 @@
             <input id="filter-date-end" type="date" onchange="refreshAllTelemetry()" class="carbon-input rounded-lg px-2.5 py-1.5 text-xs font-mono" />
           </div>
         </div>
-        
+
         <!-- Executive Action Buttons -->
-       <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="refreshAllTelemetry()" class="px-3 py-1.5 rounded-lg bg-[#0B101E] hover:bg-slate-900 border border-[#10B981]/50 text-[#10B981] text-xs font-bold transition">
             🔄 Sync Core
           </button>
@@ -246,18 +245,15 @@
         </button>
         <button type="button" data-tab="tab-5" onclick="switchTab('tab-5')" class="main-tab-btn col-span-2 lg:col-span-1 w-full px-3 py-2.5 rounded-lg border border-transparent text-xs font-bold tracking-wide text-slate-300 hover:text-white transition flex items-center justify-center gap-2 text-center">
           <span class="font-mono text-[11px] text-[#10B981] font-extrabold">05</span>
-         <span>BOH Labor & Guardrails</span>
+          <span>BOH Labor & Guardrails</span>
         </button>
       </nav>
     </div>
   </header>
-
   <!-- ========================================================================= -->
   <!-- MAIN APPLICATION CONTAINER                                                -->
   <!-- ========================================================================= -->
   <main class="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
-
-    
 
     <!-- ======================================================================= -->
     <!-- TAB 1 — CULINARY C-SUITE, DUAL-MARGIN COMMAND & REAL-TIME KITCHEN P&L   -->
@@ -349,7 +345,7 @@
 
           <div class="overflow-x-auto flex-1">
             <table class="w-full text-left border-collapse text-xs">
-          <thead>
+              <thead>
                 <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
                   <th class="py-2.5 px-2.5">Culinary Category Bucket</th>
                   <th class="py-2.5 px-2.5 text-right">Units</th>
@@ -376,7 +372,7 @@
                 ⚡ Sync P&L Vault
               </button>
             </div>
-<div id="kitchen-pnl-entitlement-gate" class="hidden rounded-lg bg-obsidian/95 border border-sovereign/50 p-4 space-y-2.5 text-xs">
+            <div id="kitchen-pnl-entitlement-gate" class="hidden rounded-lg bg-obsidian/95 border border-sovereign/50 p-4 space-y-2.5 text-xs">
               <div class="font-mono text-[10px] uppercase tracking-wider text-sovereign font-extrabold">ENTITLEMENT REQUIRED — REAL-TIME P&L & CARBON | LOSS SYNC</div>
               <p class="text-slate-300">Activate Kitchen & Loss telemetry sync via Stripe ($497 Single License) or unlock with Installer PIN <code class="text-[#10B981]">1985</code>.</p>
               <a href="https://buy.stripe.com/bJe00bbzr8GYfoFcHp5Ne11" target="_blank" rel="noopener noreferrer" class="inline-block px-4 py-2 rounded-lg bg-sovereign hover:bg-amber-400 text-obsidian font-extrabold text-xs uppercase transition">
@@ -399,7 +395,7 @@
           <!-- PIN-M OPERATIONAL VIEW (ZERO SHRINKAGE DOLLARS / ZERO THEFT FLAGS) -->
           <div id="tab1-chef-ops-panel" class="chef-only hidden flex-1 flex flex-col justify-between space-y-4">
             <div class="border-b border-slate-800 pb-3">
-              <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 text-[#10B981] font-mono text-[10px] font-bold uppercase">EXEC CHEF / KM OPERATIONALPULSE</span>
+              <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 text-[#10B981] font-mono text-[10px] font-bold uppercase">EXEC CHEF / KM OPERATIONAL PULSE</span>
               <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">Walk-In Par Readiness, R&D Queue & Station Execution</h3>
               <p class="text-xs text-slate-400 mt-0.5">Live kitchen operational checklist. Forensic shrinkage & C-Suite P&L ratios are hardware-isolated to Ownership.</p>
             </div>
@@ -412,7 +408,7 @@
         </div>
       </div>
     </section>
-<!-- === END OF PART 1 === -->
+
     <!-- ======================================================================= -->
     <!-- TAB 2 — CULINARY R&D PLATE BUILDER, BUTCHER YIELD & 1-CLICK POS PUSH    -->
     <!-- ======================================================================= -->
@@ -875,7 +871,6 @@
         </div>
       </div>
     </section>
-<!-- === END OF PART 2 === -->
     <!-- ======================================================================= -->
     <!-- TAB 4 — WALK-IN COUNT, WASTE LOG & PACKAGING-TO-ENTREE SLEEPER          -->
     <!-- ======================================================================= -->
@@ -1046,11 +1041,11 @@
     </section>
 
     <!-- ======================================================================= -->
-    <!-- TAB 5 — BOH KITCHEN LABOR, 60-SEC CSV IMPORTER & GUARDRAIL CONFIG       -->
+    <!-- TAB 5 — BOH KITCHEN LABOR, INVOICE WORKFLOW & GUARDRAIL CONFIG          -->
     <!-- ======================================================================= -->
     <section id="tab-5" class="tab-panel hidden space-y-5">
 
-      <!-- SYMMETRICAL ROW 1: BOH Kitchen Labor Pacing & SPLH (Left 6) + 60-Sec Purveyor Guide CSV Importer (Right 6) -->
+      <!-- SYMMETRICAL ROW 1: BOH Kitchen Labor Pacing & SPLH (Left 6) + Chef/KM POS Inventory Workflow (Right 6) -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
 
         <!-- Row 1 Left (xl:col-span-6): Line Cook / Prep / Dish / Expo Labor % & SPLH -->
@@ -1108,11 +1103,8 @@
             </button>
           </form>
         </div>
-          </div>
-      
 
-      <!-- SYMMETRICAL ROW 2: Vault & Guardrail Config (Left 6) + Sovereign PIN & Schema Health (Right 6) -->
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <!-- Row 1 Right (xl:col-span-6): Chef / KM POS Inventory Workflow -->
         <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
           <div class="border-b border-slate-800 pb-3">
             <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-[10px] font-bold uppercase">CHEF / KM POS INVENTORY WORKFLOW</span>
@@ -1150,6 +1142,7 @@
         </div>
       </div>
 
+      <!-- SYMMETRICAL ROW 2: Vault & Guardrail Config (Left 6) + Sovereign PIN & Guardrails (Right 6) -->
       <div id="vault-config-section" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         <div class="xl:col-span-6 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
           <div class="border-b border-slate-800 pb-3">
@@ -1245,7 +1238,6 @@
       <span id="footer-sync-ts">Vault Sync: Initializing...</span>
     </div>
   </footer>
-
   <!-- ========================================================================= -->
   <!-- APPLICATION ENGINE SCRIPT (ZERO MOCK DATA / ZERO-400 SUPABASE WRAPPERS)   -->
   <!-- ========================================================================= -->
@@ -1253,10 +1245,10 @@
     // =========================================================================
     // 1. LOCKED REHG-POS-CORE CONSTANTS & SAFE ESCAPING
     // =========================================================================
-const DEFAULT_SUPABASE_URL = 'https://ruvyxmpokjdzkagbltac.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_VqSVbTVwxowgrMeRH3xWLw_UgcJohXH';
-const DEFAULT_VENUE_ID = 'CARBON_HQ';
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const DEFAULT_SUPABASE_URL = 'https://ruvyxmpokjdzkagbltac.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_VqSVbTVwxowgrMeRH3xWLw_UgcJohXH';
+    const DEFAULT_VENUE_ID = 'CARBON_HQ';
+    const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const MASTER_SOVEREIGN_PIN = '2424';
     const DEFAULT_CHEF_PIN = '5555';
     const REHG_RECOMMENDED_DINING_TARGET = 28.0;
@@ -1300,11 +1292,11 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
     function esc(str) {
       if (str === null || str === undefined) return '';
       return String(str)
-        .split('&').join('&' + 'amp;')
-        .split('<').join('&' + 'lt;')
-        .split('>').join('&' + 'gt;')
-        .split('"').join('&' + 'quot;')
-        .split("'").join('&' + '#39;');
+        .split('&').join('&')
+        .split('<').join('<')
+        .split('>').join('>')
+        .split('"').join('"')
+        .split("'").join(''');
     }
 
     function fmtMoney(val) {
@@ -1318,47 +1310,47 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
       return n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     }
 
-   function sanitizeVenueId(raw) {
-  if (!raw || typeof raw !== 'string') return DEFAULT_VENUE_ID;
-  const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, '');
-  if (cleaned.length < 3) return DEFAULT_VENUE_ID;
-  return cleaned;
-}
+    function sanitizeVenueId(raw) {
+      if (!raw || typeof raw !== 'string') return DEFAULT_VENUE_ID;
+      const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, '');
+      if (cleaned.length < 3) return DEFAULT_VENUE_ID;
+      return cleaned;
+    }
 
-function slugifyTenant(raw) {
-  return String(raw || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-}
+    function slugifyTenant(raw) {
+      return String(raw || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48);
+    }
 
-function resolveInitialVenueId() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const paramVenueId = String(params.get('venue_id') || '').trim();
-    const paramVenue = String(params.get('venue') || '').trim();
-    if (paramVenueId && UUID_PATTERN.test(paramVenueId)) {
-      const uuidLower = paramVenueId.toLowerCase();
-      localStorage.setItem('rehg_kitchen_venue_uuid', uuidLower);
-      return uuidLower;
+    function resolveInitialVenueId() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const paramVenueId = String(params.get('venue_id') || '').trim();
+        const paramVenue = String(params.get('venue') || '').trim();
+        if (paramVenueId && UUID_PATTERN.test(paramVenueId)) {
+          const uuidLower = paramVenueId.toLowerCase();
+          localStorage.setItem('rehg_kitchen_venue_uuid', uuidLower);
+          return uuidLower;
+        }
+        if (paramVenue) {
+          const valid = sanitizeVenueId(paramVenue);
+          localStorage.setItem(STORAGE_KEYS.VENUE_ID, valid);
+          return valid;
+        }
+        const stored = localStorage.getItem(STORAGE_KEYS.VENUE_ID);
+        const healed = sanitizeVenueId(stored || DEFAULT_VENUE_ID);
+        if (stored !== healed) {
+          localStorage.setItem(STORAGE_KEYS.VENUE_ID, healed);
+        }
+        return healed;
+      } catch (_e) {
+        return DEFAULT_VENUE_ID;
+      }
     }
-    if (paramVenue) {
-      const valid = sanitizeVenueId(paramVenue);
-      localStorage.setItem(STORAGE_KEYS.VENUE_ID, valid);
-      return valid;
-    }
-    const stored = localStorage.getItem(STORAGE_KEYS.VENUE_ID);
-    const healed = sanitizeVenueId(stored || DEFAULT_VENUE_ID);
-    if (stored !== healed) {
-      localStorage.setItem(STORAGE_KEYS.VENUE_ID, healed);
-    }
-    return healed;
-  } catch (_e) {
-    return DEFAULT_VENUE_ID;
-  }
-}
 
     // =========================================================================
     // 2. CENTRAL RUNTIME STATE (ZERO MOCK DATA)
@@ -1369,8 +1361,9 @@ function resolveInitialVenueId() {
       sbUrl: localStorage.getItem(STORAGE_KEYS.SB_URL) || DEFAULT_SUPABASE_URL,
       sbKey: localStorage.getItem(STORAGE_KEYS.SB_KEY) || DEFAULT_SUPABASE_KEY,
       venueId: resolveInitialVenueId(),
+      resolvedVenueUuid: null,
       discoveredVenues: new Set([DEFAULT_VENUE_ID]),
-      role: null, // 'OWNER' | 'CHEF'
+      role: null, // 'OWNER' | 'MANAGER'
       ownerPin: localStorage.getItem(STORAGE_KEYS.OWNER_PIN) || MASTER_SOVEREIGN_PIN,
       chefPin: localStorage.getItem(STORAGE_KEYS.CHEF_PIN) || DEFAULT_CHEF_PIN,
       diningTargetPct: parseFloat(localStorage.getItem(STORAGE_KEYS.DINING_TARGET)) || REHG_RECOMMENDED_DINING_TARGET,
@@ -1380,8 +1373,10 @@ function resolveInitialVenueId() {
       ingestionMode: localStorage.getItem(STORAGE_KEYS.INGESTION_MODE) || 'CARBON_POS_LIVE',
       period: 'TODAY',
       activeTab: 'tab-1',
+      plateApprovalThreshold: 10.0,
+      installerFeatures: {},
+      queuedInvoiceUploads: [],
 
-      // Live + Local Fallback Collections (Strictly Empty Until Real DB / CSV Data)
       inventory: [],
       plateSpecs: [],
       plateDraftLines: [],
@@ -1391,8 +1386,10 @@ function resolveInitialVenueId() {
       wasteLogs: [],
       sleeperAudits: [],
       countSheetDraft: {},
+      butcherRows: [],
+      offsetRows: [],
+      portionRows: [],
 
-      // POS Core Read Collections
       menuItems: [],
       orders: [],
       orderItems: [],
@@ -1400,7 +1397,6 @@ function resolveInitialVenueId() {
       standalonePmixRows: [],
       manualBohShifts: [],
 
-      // Computed Telemetry Snapshot
       lastMetrics: {
         culinaryRev: 0,
         diningRev: 0,
@@ -1427,7 +1423,6 @@ function resolveInitialVenueId() {
         sleeperVarianceDollars: 0
       },
 
-      // Track tables without venue_id or missing optional tables so we never spam 400/404
       unscopedTableCache: new Set(),
       missingTableCache: new Set(),
       deferredInstallPrompt: null
@@ -1454,7 +1449,7 @@ function resolveInitialVenueId() {
     // =========================================================================
     // 3. ZERO-400 RESILIENT SUPABASE CLIENT & SCOPED/FALLBACK WRAPPERS
     // =========================================================================
-   function initSupabaseClient() {
+    function initSupabaseClient() {
       try {
         if (!window.supabase || !state.sbUrl || !state.sbKey) {
           state.sbClient = null;
@@ -1486,82 +1481,80 @@ function resolveInitialVenueId() {
       }
     }
 
-    // Resilient reader: attempts .eq('venue_id', state.venueId), seamlessly falls back to unscoped .select('*') on 400/42703
-   async function resolveVenueUuidIfNeeded() {
-  if (!state.sbClient) return null;
-  if (UUID_PATTERN.test(String(state.venueId || '').trim())) {
-    const u = String(state.venueId).trim().toLowerCase();
-    state.resolvedVenueUuid = u;
-    localStorage.setItem('rehg_kitchen_venue_uuid', u);
-    return u;
-  }
-  const cached = localStorage.getItem('rehg_kitchen_venue_uuid');
-  if (cached && UUID_PATTERN.test(cached)) return cached.toLowerCase();
-  const slugCandidate = slugifyTenant(state.venueId);
-  try {
-    if (slugCandidate) {
-      const { data: vRow } = await state.sbClient
-        .from('venues')
-        .select('id, slug, name')
-        .eq('slug', slugCandidate)
-        .limit(1)
-        .maybeSingle();
-      if (vRow?.id && UUID_PATTERN.test(String(vRow.id))) {
-        const u = String(vRow.id).toLowerCase();
+    async function resolveVenueUuidIfNeeded() {
+      if (!state.sbClient) return null;
+      if (UUID_PATTERN.test(String(state.venueId || '').trim())) {
+        const u = String(state.venueId).trim().toLowerCase();
         state.resolvedVenueUuid = u;
         localStorage.setItem('rehg_kitchen_venue_uuid', u);
         return u;
       }
-    }
-  } catch (_e) {}
-  return null;
-}
-
-async function fetchScopedOrFallback(tableName, orderCol = null, limitCount = 500) {
-  if (!state.sbClient || state.missingTableCache.has(tableName)) {
-    return { rows: [], live: false };
-  }
-  const resolvedUuid = await resolveVenueUuidIfNeeded();
-  try {
-    if (!state.unscopedTableCache.has(tableName)) {
-      let q = state.sbClient.from(tableName).select('*');
-      if (resolvedUuid && UUID_PATTERN.test(resolvedUuid)) q = q.eq('venue_id', resolvedUuid);
-      if (orderCol) q = q.order(orderCol, { ascending: false });
-      if (limitCount) q = q.limit(limitCount);
-      const { data, error } = await q;
-      if (!error && Array.isArray(data)) {
-        return { rows: data, live: true };
-      }
-      if (error) {
-        const msg = String(error.message || '') + ' ' + String(error.details || '');
-        const code = String(error.code || '');
-        if (code === '42P01' || code === 'PGRST205' || msg.toLowerCase().includes('does not exist') || msg.toLowerCase().includes('could not find the table')) {
-          state.missingTableCache.add(tableName);
-          return { rows: [], live: false };
+      const cached = localStorage.getItem('rehg_kitchen_venue_uuid');
+      if (cached && UUID_PATTERN.test(cached)) return cached.toLowerCase();
+      const slugCandidate = slugifyTenant(state.venueId);
+      try {
+        if (slugCandidate) {
+          const { data: vRow } = await state.sbClient
+            .from('venues')
+            .select('id, slug, name')
+            .eq('slug', slugCandidate)
+            .limit(1)
+            .maybeSingle();
+          if (vRow?.id && UUID_PATTERN.test(String(vRow.id))) {
+            const u = String(vRow.id).toLowerCase();
+            state.resolvedVenueUuid = u;
+            localStorage.setItem('rehg_kitchen_venue_uuid', u);
+            return u;
+          }
         }
-        state.unscopedTableCache.add(tableName);
+      } catch (_e) {}
+      return null;
+    }
+
+    async function fetchScopedOrFallback(tableName, orderCol = null, limitCount = 500) {
+      if (!state.sbClient || state.missingTableCache.has(tableName)) {
+        return { rows: [], live: false };
+      }
+      const resolvedUuid = await resolveVenueUuidIfNeeded();
+      try {
+        if (!state.unscopedTableCache.has(tableName)) {
+          let q = state.sbClient.from(tableName).select('*');
+          if (resolvedUuid && UUID_PATTERN.test(resolvedUuid)) q = q.eq('venue_id', resolvedUuid);
+          if (orderCol) q = q.order(orderCol, { ascending: false });
+          if (limitCount) q = q.limit(limitCount);
+          const { data, error } = await q;
+          if (!error && Array.isArray(data)) {
+            return { rows: data, live: true };
+          }
+          if (error) {
+            const msg = String(error.message || '') + ' ' + String(error.details || '');
+            const code = String(error.code || '');
+            if (code === '42P01' || code === 'PGRST205' || msg.toLowerCase().includes('does not exist') || msg.toLowerCase().includes('could not find the table')) {
+              state.missingTableCache.add(tableName);
+              return { rows: [], live: false };
+            }
+            state.unscopedTableCache.add(tableName);
+          }
+        }
+
+        let qFallback = state.sbClient.from(tableName).select('*');
+        if (limitCount) qFallback = qFallback.limit(limitCount);
+        const { data: fbData, error: fbErr } = await qFallback;
+        if (!fbErr && Array.isArray(fbData)) {
+          const filtered = resolvedUuid
+            ? fbData.filter((r) => !r.venue_id || String(r.venue_id).toLowerCase() === resolvedUuid)
+            : fbData;
+          return { rows: filtered, live: true };
+        }
+        if (fbErr && (String(fbErr.code || '') === '42P01' || String(fbErr.code || '') === 'PGRST205')) {
+          state.missingTableCache.add(tableName);
+        }
+        return { rows: [], live: false };
+      } catch (_e) {
+        return { rows: [], live: false };
       }
     }
 
-    let qFallback = state.sbClient.from(tableName).select('*');
-    if (limitCount) qFallback = qFallback.limit(limitCount);
-    const { data: fbData, error: fbErr } = await qFallback;
-    if (!fbErr && Array.isArray(fbData)) {
-      const filtered = resolvedUuid
-        ? fbData.filter((r) => !r.venue_id || String(r.venue_id).toLowerCase() === resolvedUuid)
-        : fbData;
-      return { rows: filtered, live: true };
-    }
-    if (fbErr && (String(fbErr.code || '') === '42P01' || String(fbErr.code || '') === 'PGRST205')) {
-      state.missingTableCache.add(tableName);
-    }
-    return { rows: [], live: false };
-  } catch (_e) {
-    return { rows: [], live: false };
-  }
-}
-
-    // Resilient writer: attempts insert/upsert with venue_id, strips unknown columns or falls back cleanly
     async function safeInsertOrUpsert(tableName, payload, conflictCol = null) {
       if (!state.sbClient || state.missingTableCache.has(tableName)) {
         return { ok: false, data: null };
@@ -1588,7 +1581,6 @@ async function fetchScopedOrFallback(tableName, orderCol = null, limitCount = 50
           state.missingTableCache.add(tableName);
           return { ok: false, data: null };
         }
-        // Retry without venue_id if base POS table lacks venue_id
         if (msg.includes('venue_id') || code === '42703' || code === 'PGRST204') {
           const minimal = Object.assign({}, payload);
           delete minimal.venue_id;
@@ -1622,79 +1614,79 @@ async function fetchScopedOrFallback(tableName, orderCol = null, limitCount = 50
       }
     }
 
-   function handleStealthPinInput(inputEl) {
-  const digits = String(inputEl.value || '').replace(/[^0-9]/g, '').slice(0, 4);
-  if (inputEl.value !== digits) inputEl.value = digits;
-  if (digits.length === 4) {
-    verifyStealthPin(digits);
-  }
-}
-
-function verifyStealthPin(pin) {
-  const pill = document.getElementById('stealth-pin-pill');
-  const inp = document.getElementById('stealth-pin-input');
-  const ownerMatch = (pin === MASTER_SOVEREIGN_PIN || pin === state.ownerPin);
-  const chefMatch = (!ownerMatch && pin === state.chefPin);
-
-  if (ownerMatch || chefMatch) {
-    state.role = ownerMatch ? 'OWNER' : 'MANAGER';
-    if (inp) inp.value = '';
-    const gate = document.getElementById('pin-gate-overlay');
-    if (gate) gate.classList.add('hidden');
-    applyRoleGovernanceUI();
-    refreshAllTelemetry();
-    showToast(
-      ownerMatch
-        ? 'Sovereign C-Suite Mode Unlocked — Dual Margin & Loss Sync Active.'
-        : 'Kitchen Manager Operational Mode Active (PIN-M).',
-      'emerald'
-    );
-  } else {
-    if (inp) inp.value = '';
-    if (pill) {
-      pill.classList.remove('pin-shake');
-      void pill.offsetWidth;
-      pill.classList.add('pin-shake');
-      pill.style.borderColor = '#EF4444';
-      setTimeout(() => { pill.style.borderColor = ''; }, 500);
+    function handleStealthPinInput(inputEl) {
+      const digits = String(inputEl.value || '').replace(/[^0-9]/g, '').slice(0, 4);
+      if (inputEl.value !== digits) inputEl.value = digits;
+      if (digits.length === 4) {
+        verifyStealthPin(digits);
+      }
     }
-    wipeAndFocusStealthPin();
-  }
-}
 
-function lockOutSession() {
-  state.role = null;
-  const gate = document.getElementById('pin-gate-overlay');
-  if (gate) gate.classList.remove('hidden');
-  wipeAndFocusStealthPin();
-}
+    function verifyStealthPin(pin) {
+      const pill = document.getElementById('stealth-pin-pill');
+      const inp = document.getElementById('stealth-pin-input');
+      const ownerMatch = (pin === MASTER_SOVEREIGN_PIN || pin === state.ownerPin);
+      const chefMatch = (!ownerMatch && pin === state.chefPin);
 
-function applyRoleGovernanceUI() {
-  const isOwner = state.role === 'OWNER';
-  document.querySelectorAll('.owner-only').forEach(el => {
-    el.classList.toggle('hidden', !isOwner);
-  });
-  document.querySelectorAll('.chef-only').forEach(el => {
-    el.classList.toggle('hidden', isOwner);
-  });
-
-  const roleBadge = document.getElementById('header-role-badge');
-  if (roleBadge) {
-    if (isOwner) {
-      roleBadge.textContent = 'SOVEREIGN C-SUITE';
-      roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-sovereign/15 text-sovereign border border-sovereign/40';
-    } else {
-      roleBadge.textContent = 'KITCHEN MANAGER (PIN-M)';
-      roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
+      if (ownerMatch || chefMatch) {
+        state.role = ownerMatch ? 'OWNER' : 'MANAGER';
+        if (inp) inp.value = '';
+        const gate = document.getElementById('pin-gate-overlay');
+        if (gate) gate.classList.add('hidden');
+        applyRoleGovernanceUI();
+        refreshAllTelemetry();
+        showToast(
+          ownerMatch
+            ? 'Sovereign C-Suite Mode Unlocked — Dual Margin & Loss Sync Active.'
+            : 'Kitchen Manager Operational Mode Active (PIN-M).',
+          'emerald'
+        );
+      } else {
+        if (inp) inp.value = '';
+        if (pill) {
+          pill.classList.remove('pin-shake');
+          void pill.offsetWidth;
+          pill.classList.add('pin-shake');
+          pill.style.borderColor = '#EF4444';
+          setTimeout(() => { pill.style.borderColor = ''; }, 500);
+        }
+        wipeAndFocusStealthPin();
+      }
     }
-  }
 
-  const countColHeader = document.getElementById('count-col-header-dynamic');
-  if (countColHeader) {
-    countColHeader.textContent = isOwner ? 'Forensic Variance $' : 'Par Restock Status';
-  }
-}
-// === END OF PART 4 ===
+    function lockOutSession() {
+      state.role = null;
+      const gate = document.getElementById('pin-gate-overlay');
+      if (gate) gate.classList.remove('hidden');
+      wipeAndFocusStealthPin();
+    }
+
+    function applyRoleGovernanceUI() {
+      const isOwner = state.role === 'OWNER';
+      document.querySelectorAll('.owner-only').forEach(el => {
+        el.classList.toggle('hidden', !isOwner);
+      });
+      document.querySelectorAll('.chef-only').forEach(el => {
+        el.classList.toggle('hidden', isOwner);
+      });
+
+      const roleBadge = document.getElementById('header-role-badge');
+      if (roleBadge) {
+        if (isOwner) {
+          roleBadge.textContent = 'SOVEREIGN C-SUITE';
+          roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-sovereign/15 text-sovereign border border-sovereign/40';
+        } else {
+          roleBadge.textContent = 'KITCHEN MANAGER (PIN-M)';
+          roleBadge.className = 'ml-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40';
+        }
+      }
+
+      const countColHeader = document.getElementById('count-col-header-dynamic');
+      if (countColHeader) {
+        countColHeader.textContent = isOwner ? 'Forensic Variance $' : 'Par Restock Status';
+      }
+    }
+
     // =========================================================================
     // 5. NAVIGATION, DUAL-MODE INGESTION, PERIOD FILTERS & GUARDRAIL SYNC
     // =========================================================================
@@ -1743,9 +1735,11 @@ function applyRoleGovernanceUI() {
       if (badge) badge.textContent = 'PERIOD: ' + period;
       computeAndRenderAll();
     }
-window.renderKitchenModulePanel = computeAndRenderAll;
-window.refreshKitchenEngineView = computeAndRenderAll;
-window.loadKitchenPrepQueue = refreshAllTelemetry;
+
+    window.renderKitchenModulePanel = computeAndRenderAll;
+    window.refreshKitchenEngineView = computeAndRenderAll;
+    window.loadKitchenPrepQueue = refreshAllTelemetry;
+
     function getActivePeriodBounds() {
       const now = new Date();
       const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
@@ -2001,10 +1995,7 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       let totalBaseUnits = safePack;
       let baseLabel = 'ea';
 
-      if (apUom === 'LB') {
-        totalBaseUnits = 16 * safePack;
-        baseLabel = 'oz';
-      } else if (apUom === 'CASE_LB') {
+      if (apUom === 'LB' || apUom === 'CASE_LB') {
         totalBaseUnits = 16 * safePack;
         baseLabel = 'oz';
       } else if (apUom === 'GAL') {
@@ -2051,7 +2042,7 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
         created_at: p.created_at || new Date().toISOString()
       };
     }
-// === END OF PART 5 ===
+
     // =========================================================================
     // 7. TAB 1 — 9-BUCKET CULINARY MIX, SPLIT FOOD COST % & P&L ENGINE
     // =========================================================================
@@ -2062,7 +2053,6 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       const catRaw = String(itemRow.category_bucket || itemRow.category || matchedMenu?.category || '').toUpperCase();
       const screenRaw = String(itemRow.screen_target || itemRow.screen || matchedMenu?.screen_target || matchedMenu?.pos_screen || '').toUpperCase();
 
-      // Exclude pure bar / beverage items so Kitchen P&L reflects strictly culinary items
       const barKeywords = ['LIQUOR', 'SPIRIT', 'BEER', 'WINE', 'COCKTAIL', 'SHOT', 'BOTTLE SERVICE', 'WELL ', 'DRAFT'];
       if (barKeywords.some(k => catRaw.includes(k)) && !catRaw.includes('FOOD') && !catRaw.includes('KITCHEN')) {
         return { isFood: false };
@@ -2092,7 +2082,6 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
     }
 
     function computeAndRenderAll() {
-      // Build fast lookup from menu_items and approved kitchen_plate_specs
       const menuLookup = new Map();
       state.menuItems.forEach(m => {
         const key = String(m.name || m.item_name || '').trim().toUpperCase();
@@ -2124,84 +2113,79 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       let togoOrdersCount = 0;
       let entreeSoldCount = 0;
 
-      
-        state.standalonePmixRows.filter(r => isWithinActivePeriod(r.created_at)).forEach(r => {
-          const qty = Math.max(0, Number(r.qty_sold) || 0);
-          const rev = Math.max(0, Number(r.gross_sales) || 0);
-          const meta = classifyMenuOrOrderItem(r, menuLookup);
-          if (!meta.isFood) return;
-          const unitCogs = Number(r.unit_cost) > 0 ? Number(r.unit_cost) : meta.unitCost;
-          const lineCogs = unitCogs * qty;
+      state.standalonePmixRows.filter(r => isWithinActivePeriod(r.created_at)).forEach(r => {
+        const qty = Math.max(0, Number(r.qty_sold) || 0);
+        const rev = Math.max(0, Number(r.gross_sales) || 0);
+        const meta = classifyMenuOrOrderItem(r, menuLookup);
+        if (!meta.isFood) return;
+        const unitCogs = Number(r.unit_cost) > 0 ? Number(r.unit_cost) : meta.unitCost;
+        const lineCogs = unitCogs * qty;
 
-          if (!bucketStats[meta.bucket]) bucketStats[meta.bucket] = { units: 0, rev: 0, cogs: 0 };
-          bucketStats[meta.bucket].units += qty;
-          bucketStats[meta.bucket].rev += rev;
-          bucketStats[meta.bucket].cogs += lineCogs;
+        if (!bucketStats[meta.bucket]) bucketStats[meta.bucket] = { units: 0, rev: 0, cogs: 0 };
+        bucketStats[meta.bucket].units += qty;
+        bucketStats[meta.bucket].rev += rev;
+        bucketStats[meta.bucket].cogs += lineCogs;
 
-          if (meta.bucket !== 'STAFF_FAMILY_MEAL') {
-            foodItemsSold += qty;
-            if (meta.bucket !== 'TOGO_PACKAGING') entreeSoldCount += qty;
-            if (String(r.order_mode || '').toUpperCase().includes('TO_GO') || String(r.order_mode || '').toUpperCase().includes('TOGO')) {
-              togoOrdersCount += qty;
-            }
+        if (meta.bucket !== 'STAFF_FAMILY_MEAL') {
+          foodItemsSold += qty;
+          if (meta.bucket !== 'TOGO_PACKAGING') entreeSoldCount += qty;
+          if (String(r.order_mode || '').toUpperCase().includes('TO_GO') || String(r.order_mode || '').toUpperCase().includes('TOGO')) {
+            togoOrdersCount += qty;
+          }
           if (meta.isLounge) {
-          loungeRev += rev;
-          loungeCogs += lineCogs;
-        } else {
-          diningRev += rev;
-          diningCogs += lineCogs;
+            loungeRev += rev;
+            loungeCogs += lineCogs;
+          } else {
+            diningRev += rev;
+            diningCogs += lineCogs;
+          }
         }
-      }
-    });
+      });
 
-  
-        // CARBON_POS_LIVE mode: join orders + order_items
-        const validOrderIds = new Set();
-        const togoOrderIds = new Set();
+      const validOrderIds = new Set();
+      const togoOrderIds = new Set();
 
-        state.orders.forEach(o => {
-          const status = String(o.status || 'CLOSED').toUpperCase();
-          if (status === 'VOID' || status === 'VOIDED' || status === 'CANCELLED') return;
-          if (!isWithinActivePeriod(o.created_at || o.closed_at || o.updated_at)) return;
-          const oid = String(o.id || o.order_id || '');
-          if (oid) validOrderIds.add(oid);
-          const mode = String(o.order_mode || o.dining_option || o.service_type || '').toUpperCase();
-          if (mode.includes('TO_GO') || mode.includes('TOGO') || mode.includes('TAKEOUT')) {
-            togoOrderIds.add(oid);
+      state.orders.forEach(o => {
+        const status = String(o.status || 'CLOSED').toUpperCase();
+        if (status === 'VOID' || status === 'VOIDED' || status === 'CANCELLED') return;
+        if (!isWithinActivePeriod(o.created_at || o.closed_at || o.updated_at)) return;
+        const oid = String(o.id || o.order_id || '');
+        if (oid) validOrderIds.add(oid);
+        const mode = String(o.order_mode || o.dining_option || o.service_type || '').toUpperCase();
+        if (mode.includes('TO_GO') || mode.includes('TOGO') || mode.includes('TAKEOUT')) {
+          togoOrderIds.add(oid);
+        }
+      });
+      togoOrdersCount = togoOrderIds.size;
+
+      state.orderItems.forEach(oi => {
+        const oid = String(oi.order_id || '');
+        if (state.orders.length > 0 && oid && !validOrderIds.has(oid)) return;
+        if (state.orders.length === 0 && !isWithinActivePeriod(oi.created_at)) return;
+
+        const meta = classifyMenuOrOrderItem(oi, menuLookup);
+        if (!meta.isFood) return;
+        const qty = Math.max(0, Number(oi.quantity ?? oi.qty ?? 1));
+        const lineRev = Number(oi.total_price ?? oi.line_total ?? (meta.unitPrice * qty)) || 0;
+        const lineCogs = (Number(oi.unit_cost ?? meta.unitCost) || 0) * qty;
+
+        bucketStats[meta.bucket].units += qty;
+        bucketStats[meta.bucket].rev += lineRev;
+        bucketStats[meta.bucket].cogs += lineCogs;
+
+        if (meta.bucket !== 'STAFF_FAMILY_MEAL') {
+          foodItemsSold += qty;
+          if (meta.bucket !== 'TOGO_PACKAGING') entreeSoldCount += qty;
+          if (meta.isLounge) {
+            loungeRev += lineRev;
+            loungeCogs += lineCogs;
+          } else {
+            diningRev += lineRev;
+            diningCogs += lineCogs;
           }
-        });
-        togoOrdersCount = togoOrderIds.size;
+        }
+      });
 
-        state.orderItems.forEach(oi => {
-          const oid = String(oi.order_id || '');
-          if (state.orders.length > 0 && oid && !validOrderIds.has(oid)) return;
-          if (state.orders.length === 0 && !isWithinActivePeriod(oi.created_at)) return;
-
-          const meta = classifyMenuOrOrderItem(oi, menuLookup);
-          if (!meta.isFood) return;
-          const qty = Math.max(0, Number(oi.quantity ?? oi.qty ?? 1));
-          const lineRev = Number(oi.total_price ?? oi.line_total ?? (meta.unitPrice * qty)) || 0;
-          const lineCogs = (Number(oi.unit_cost ?? meta.unitCost) || 0) * qty;
-
-          bucketStats[meta.bucket].units += qty;
-          bucketStats[meta.bucket].rev += lineRev;
-          bucketStats[meta.bucket].cogs += lineCogs;
-
-          if (meta.bucket !== 'STAFF_FAMILY_MEAL') {
-            foodItemsSold += qty;
-            if (meta.bucket !== 'TOGO_PACKAGING') entreeSoldCount += qty;
-            if (meta.isLounge) {
-              loungeRev += lineRev;
-              loungeCogs += lineCogs;
-            } else {
-              diningRev += lineRev;
-              diningCogs += lineCogs;
-            }
-          }
-        });
-      }
-
-      // Incorporate Waste, Spoilage & Non-Revenue Staff Family Meal logs
       let staffMealCost = bucketStats.STAFF_FAMILY_MEAL.cogs;
       let wasteSpoilageCost = 0;
 
@@ -2217,7 +2201,6 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
         }
       });
 
-      // Incorporate BOH Packaging Sleeper burn into To-Go Packaging COGS if logged
       let sleeperFlags = 0;
       let sleeperVarianceDollars = 0;
       state.sleeperAudits.filter(s => isWithinActivePeriod(s.created_at)).forEach(s => {
@@ -2238,12 +2221,10 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       const blendedFcPct = culinaryRev > 0 ? (guestFoodCogs / culinaryRev) * 100 : 0;
       const netCulinaryGp = culinaryRev - guestFoodCogs;
 
-      // Walk-In Inventory Asset $
       const walkInAssetValue = state.inventory.reduce((acc, item) => {
         return acc + (Math.max(0, item.on_hand) * Math.max(0, item.ap_cost));
       }, 0);
 
-      // BOH Kitchen Labor % & SPLH
       const laborSummary = computeBohLaborMetrics(culinaryRev);
       const pnlContribution = netCulinaryGp - staffMealCost - laborSummary.totalDollars;
 
@@ -2285,7 +2266,7 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
       renderRecentWasteList();
       renderPrepBatchScaler();
       renderBohLaborTable(laborSummary.rows);
-   
+    }
 
     function computeBohLaborMetrics(culinaryRev) {
       const rows = [];
@@ -2317,6 +2298,21 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
         }
       });
 
+      state.manualBohShifts.forEach(s => {
+        if (!isWithinActivePeriod(s.created_at)) return;
+        const hrs = Number(s.hours || 0);
+        const rate = Number(s.rate || 0);
+        if (hrs > 0) {
+          rows.push({
+            staff: String(s.staff_name || 'BOH Shift'),
+            role: String(s.role || 'LINE_COOK'),
+            hours: hrs,
+            rate,
+            wage: hrs * rate
+          });
+        }
+      });
+
       const totalHours = rows.reduce((a, r) => a + r.hours, 0);
       const totalDollars = rows.reduce((a, r) => a + r.wage, 0);
       const laborPct = culinaryRev > 0 ? (totalDollars / culinaryRev) * 100 : 0;
@@ -2326,7 +2322,7 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
     }
 
     function startKitchenInventoryAccumulation() {
-  const merged = new Map();
+      const merged = new Map();
       state.inventory.forEach(r => {
         const key = r.item_name.toUpperCase();
         const prev = merged.get(key);
@@ -2370,7 +2366,8 @@ window.loadKitchenPrepQueue = refreshAllTelemetry;
         finishEntry('');
       }
     }
-async function submitKitchenInventoryToOwnerPortal() {
+
+    async function submitKitchenInventoryToOwnerPortal() {
       const uploads = state.queuedInvoiceUploads || [];
       await safeInsertOrUpsert('kitchen_invoice_receipts', {
         venue_id: state.venueId,
@@ -2395,6 +2392,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       computeAndRenderAll();
       showToast('Submitted inventory & invoice images to Owner Portal and triggered live sync across tabs.');
     }
+
     function renderTab1Dashboard(bucketStats) {
       const m = state.lastMetrics;
       const isOwner = state.role === 'OWNER';
@@ -2436,9 +2434,8 @@ async function submitKitchenInventoryToOwnerPortal() {
         setTxt('kpi-pnl-sub', 'Items Below Walk-In Par');
       }
 
-      // Render 9-Bucket Table
       const tbody = document.getElementById('nine-bucket-tbody');
-     if (tbody) {
+      if (tbody) {
         tbody.innerHTML = NINE_CULINARY_BUCKETS.map(b => {
           const st = bucketStats[b.code] || { units: 0, rev: 0, cogs: 0 };
           const target = b.screen === 'SPEED_SCREEN' ? state.loungeTargetPct : state.diningTargetPct;
@@ -2465,7 +2462,6 @@ async function submitKitchenInventoryToOwnerPortal() {
         }).join('');
       }
 
-      // Owner Real-Time P&L Ledger
       const pnlRows = document.getElementById('owner-pnl-ledger-rows');
       if (pnlRows && isOwner) {
         const ledger = [
@@ -2484,7 +2480,6 @@ async function submitKitchenInventoryToOwnerPortal() {
         ).join('');
       }
 
-      // Owner Sleeper Summary vs PIN-M Operational Summary
       const slpBadge = document.getElementById('owner-sleeper-badge');
       const slpTxt = document.getElementById('owner-sleeper-summary-text');
       if (slpBadge && slpTxt && isOwner) {
@@ -2517,14 +2512,14 @@ async function submitKitchenInventoryToOwnerPortal() {
         ).join('');
       }
     }
-// === END OF PART 6 ===
+
     // =========================================================================
     // 8. TAB 2 — BUTCHER YIELD ENGINE, CHEF R&D BUILDER & 1-CLICK POS PUSH
     // =========================================================================
     function populateAllSkuSelects() {
       const selects = ['plate-ing-select', 'recv-sku-select', 'waste-sku-select'];
       const optionsHtml = state.inventory.length === 0
-        ? '<option value="">-- Add Raw Ingredient SKUs in Tab 2 --'</option>'
+        ? '<option value="">-- Add Raw Ingredient SKUs in Tab 2 --</option>'
         : state.inventory.map(item =>
             '<option value="' + esc(item.id) + '">' +
               esc(item.item_name) + ' (EP $' + item.ep_oz_or_unit_cost.toFixed(4) + '/' + esc(item.base_unit_label) + ')' +
@@ -2668,7 +2663,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       ).join('');
     }
 
-    // --- Chef R&D Plate Builder ---
     function addIngredientToPlateDraft() {
       const skuId = document.getElementById('plate-ing-select')?.value;
       const portion = Math.max(0.1, parseFloat(document.getElementById('plate-ing-portion')?.value) || 0);
@@ -2759,8 +2753,10 @@ async function submitKitchenInventoryToOwnerPortal() {
       const f = document.getElementById('plate-spec-form');
       if (f) f.reset();
       state.plateDraftLines = [];
-      document.getElementById('plate-q-pct').value = state.defaultQPct.toFixed(1);
-      document.getElementById('plate-packaging-cost').value = '0.45';
+      const qInp = document.getElementById('plate-q-pct');
+      const pkgInp = document.getElementById('plate-packaging-cost');
+      if (qInp) qInp.value = state.defaultQPct.toFixed(1);
+      if (pkgInp) pkgInp.value = '0.45';
       renderPlateDraftLines();
       recalcPlateBuilder();
     }
@@ -2865,7 +2861,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       spec.approval_status = 'APPROVED_LIVE';
       spec.pos_pushed = true;
 
-      // 1-Click Live POS Push into rehg-pos-core.menu_items
       const menuPayload = {
         venue_id: state.venueId,
         name: spec.plate_name,
@@ -2881,6 +2876,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       computeAndRenderAll();
       showToast('Pushed "' + spec.plate_name + '" (' + chosenScreen + ') to Live Carbon POS menu_items!');
     }
+
     // =========================================================================
     // 9. TAB 3 — 5-ZONE WALK-IN PAR LEDGER, CHEF PO GATE & PRICE-CREEP RECEIVER
     // =========================================================================
@@ -2891,7 +2887,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       const items = state.inventory.filter(i => zoneFilter === 'ALL' || i.storage_zone === zoneFilter);
 
       if (items.length === 0) {
-       tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Storage Zone. Add SKUs in Tab 2.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Storage Zone. Add SKUs in Tab 2.</td></tr>';
         updateDraftPoTotalDisplay();
         return;
       }
@@ -2983,7 +2979,7 @@ async function submitKitchenInventoryToOwnerPortal() {
         return;
       }
 
-      const purveyor = (document.getElementById('po-purveyor-name')?.value || lines[0]?.purveyor || 'Primary Purveyor').trim();
+      const purveyor = (document.getElementById('po-purveyor-name')?.value || lines[0]?.item_name || 'Primary Purveyor').trim();
       const repContact = (document.getElementById('po-rep-contact')?.value || '').trim();
 
       const poPayload = {
@@ -3080,7 +3076,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       }
       showToast('Copied formatted Rep SMS/Email PO dispatch to clipboard.');
     }
-    // --- Purveyor Invoice Receiver & >3% Commodity Price-Creep Detector ---
+
     function previewReceiverCreep() {
       const skuId = document.getElementById('recv-sku-select')?.value;
       const qty = Math.max(0, parseFloat(document.getElementById('recv-qty')?.value) || 0);
@@ -3128,7 +3124,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       const invNum = (document.getElementById('recv-invoice-num')?.value || 'DOCK-' + Date.now().toString().slice(-5)).trim();
       const vendor = (document.getElementById('recv-vendor')?.value || sku.purveyor).trim();
 
-      // Update live inventory on-hand + AP/EP cost book
       sku.last_unit_cost = priorCost > 0 ? priorCost : newCost;
       sku.ap_cost = newCost > 0 ? newCost : sku.ap_cost;
       sku.on_hand = Number((sku.on_hand + qty).toFixed(2));
@@ -3175,7 +3170,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       await safeInsertOrUpsert('kitchen_invoice_receipts', receiptRow, 'id');
       state.invoiceReceipts.unshift(receiptRow);
 
-      // Silent Dovetail into CARBON | LOSS & Real-Time P&L
       await silentSyncToCarbonLossAndPnl('INVOICE_RECEIPT', [{
         sku_name: sku.item_name,
         vector: sku.audit_vector,
@@ -3228,7 +3222,7 @@ async function submitKitchenInventoryToOwnerPortal() {
         '</tr>';
       }).join('');
     }
-// === END OF PART 8 ===
+
     // =========================================================================
     // 10. TAB 4 — PHYSICAL WALK-IN COUNT, WASTE LOG, SLEEPER & SILENT LOSS SYNC
     // =========================================================================
@@ -3240,7 +3234,7 @@ async function submitKitchenInventoryToOwnerPortal() {
 
       const items = state.inventory.filter(i => vecFilter === 'ALL' || i.audit_vector === vecFilter);
       if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Audit Vector. Add SKUs in Tab 2 or import a Purveyor CSV in Tab 5.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center font-sans text-slate-500 text-xs">0 SKUs in selected Walk-In Audit Vector. Add SKUs in Tab 2.</td></tr>';
         renderPinmOrOwnerVarianceFooter();
         return;
       }
@@ -3385,7 +3379,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       showToast('Walk-In Count committed & synced to kitchen_inventory and vault!');
     }
 
-    // --- BOH Sleeper Audit Tracker (Packaging-to-Entree & Un-Rung Walkouts) ---
     function renderSleeperTelemetryCard() {
       const card = document.getElementById('sleeper-telemetry-card');
       if (!card) return;
@@ -3449,7 +3442,7 @@ async function submitKitchenInventoryToOwnerPortal() {
       };
 
       state.sleeperAudits.unshift(auditEntry);
-     
+
       await silentSyncToCarbonLossAndPnl('BOH_PACKAGING_SLEEPER', [{
         sku_name: 'BOH To-Go Clamshells & High-Cost Protein Sleeper',
         vector: 'TOGO_PACKAGING',
@@ -3465,7 +3458,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       showToast('Recorded Shift Burn & synced BOH Packaging/Protein audit!');
     }
 
-    // --- Waste / Spoilage / Staff Family Meal Logger ---
     async function submitKitchenWasteLog(ev) {
       ev.preventDefault();
       const skuId = document.getElementById('waste-sku-select')?.value;
@@ -3549,7 +3541,6 @@ async function submitKitchenInventoryToOwnerPortal() {
       ).join('');
     }
 
-    // --- Culinary Prep Batch Scaler ---
     function renderPrepBatchScaler() {
       const out = document.getElementById('prep-batch-scaler-output');
       if (!out) return;
@@ -3575,94 +3566,95 @@ async function submitKitchenInventoryToOwnerPortal() {
           '</div>'
         ).join('');
     }
+
     // =========================================================================
     // 11. SILENT DOVETAIL INTO `CARBON | LOSS` & FULL-BOAT REAL-TIME P&L
     // =========================================================================
     async function silentSyncToCarbonLossAndPnl(eventType, varianceRows = []) {
-  if (!state.sbClient) return;
-  const resolvedUuid = await resolveVenueUuidIfNeeded();
-  const venueKey = resolvedUuid || state.venueId;
-  const auditDate = new Date().toISOString().slice(0, 10);
+      if (!state.sbClient) return;
+      const resolvedUuid = await resolveVenueUuidIfNeeded();
+      const venueKey = resolvedUuid || state.venueId;
+      const auditDate = new Date().toISOString().slice(0, 10);
 
-  for (const vr of varianceRows) {
-    const varQty = Number(vr.variance_qty || 0);
-    const varDollars = Number(vr.variance_dollars || 0);
-    await safeInsertOrUpsert('loss_shelf_audits', {
-      venue_id: venueKey,
-      audit_date: auditDate,
-      period_type: String(eventType || 'KITCHEN_SCRUB'),
-      department: 'KITCHEN',
-      source_engine: 'CARBON_KITCHEN',
-      vector_code: 'VECTOR_04_' + String(vr.vector || 'CENTER_PROTEINS'),
-      audit_vector: vr.vector || 'CENTER_PROTEINS',
-      packaging_category: vr.vector || 'CENTER_PROTEINS',
-      item_name: vr.sku_name || 'Kitchen Audit Item',
-      opening_stock: Number(vr.theoretical_qty || 0),
-      pos_theoretical_burn: Math.max(0, Number(vr.theoretical_qty || 0) - Number(vr.counted_qty || 0)),
-      physical_shelf_count: Number(vr.counted_qty || 0),
-      theoretical_qty: Number(vr.theoretical_qty || 0),
-      counted_qty: Number(vr.counted_qty || 0),
-      unit_variance: varQty,
-      dollar_variance: varDollars,
-      variance_qty: varQty,
-      variance_dollars: varDollars,
-      variance_cost: varDollars,
-      forensic_notes: String(vr.notes || eventType),
-      notes: String(vr.notes || eventType),
-      ingestion_mode: state.ingestionMode,
-      created_at: new Date().toISOString()
-    });
-  }
-  await pushRealtimePnlSnapshot(eventType, true);
-}
-
-async function pushRealtimePnlSnapshot(triggerReason = 'AUTO_SYNC', silent = false) {
-  if (!state.sbClient) {
-   if (!silent) showToast('Supabase not connected — connect Supabase in Vault Config to push cloud P&L snapshot.', 'gold');
-    return;
-  }
-  const resolvedUuid = await resolveVenueUuidIfNeeded();
-  const venueKey = resolvedUuid || state.venueId;
-  const m = state.lastMetrics;
-  const payload = {
-    venue_id: venueKey,
-    snapshot_date: new Date().toISOString().slice(0, 10),
-    source_engine: 'CARBON_KITCHEN',
-    period_scope: state.period,
-    culinary_gross_revenue: Number(m.culinaryRev.toFixed(2)),
-    dining_revenue: Number(m.diningRev.toFixed(2)),
-    lounge_revenue: Number(m.loungeRev.toFixed(2)),
-    guest_food_cogs: Number(m.guestFoodCogs.toFixed(2)),
-    togo_packaging_cogs: Number(m.packagingCogs.toFixed(2)),
-    staff_family_meal_cost: Number(m.staffMealCost.toFixed(2)),
-    boh_labor_dollars: Number(m.bohLaborDollars.toFixed(2)),
-    boh_labor_pct: Number(m.bohLaborPct.toFixed(2)),
-    walkin_inventory_asset: Number(m.walkInAssetValue.toFixed(2)),
-    net_culinary_pnl_contribution: Number(m.pnlContribution.toFixed(2)),
-    dining_guardrail_pct: state.diningTargetPct,
-    lounge_guardrail_pct: state.loungeTargetPct,
-    trigger_event: triggerReason,
-    created_at: new Date().toISOString()
-  };
-  await safeInsertOrUpsert('venue_realtime_pnl_snapshots', payload);
-  if (!silent) {
-    showToast('Synced Real-Time Culinary P&L Snapshot to `venue_realtime_pnl_snapshots`!');
-  }
-}
-
-if (!window._carbonEnergizedKitchenBound) {
-  window._carbonEnergizedKitchenBound = true;
-  window.addEventListener('carbon:energized', function (ev) {
-    const meta = (ev && ev.detail) || {};
-    if (String(meta.source_app || '').toUpperCase() === 'CARBON_KITCHEN') return;
-    if (typeof refreshAllTelemetry === 'function') {
-      refreshAllTelemetry();
+      for (const vr of varianceRows) {
+        const varQty = Number(vr.variance_qty || 0);
+        const varDollars = Number(vr.variance_dollars || 0);
+        await safeInsertOrUpsert('loss_shelf_audits', {
+          venue_id: venueKey,
+          audit_date: auditDate,
+          period_type: String(eventType || 'KITCHEN_SCRUB'),
+          department: 'KITCHEN',
+          source_engine: 'CARBON_KITCHEN',
+          vector_code: 'VECTOR_04_' + String(vr.vector || 'CENTER_PROTEINS'),
+          audit_vector: vr.vector || 'CENTER_PROTEINS',
+          packaging_category: vr.vector || 'CENTER_PROTEINS',
+          item_name: vr.sku_name || 'Kitchen Audit Item',
+          opening_stock: Number(vr.theoretical_qty || 0),
+          pos_theoretical_burn: Math.max(0, Number(vr.theoretical_qty || 0) - Number(vr.counted_qty || 0)),
+          physical_shelf_count: Number(vr.counted_qty || 0),
+          theoretical_qty: Number(vr.theoretical_qty || 0),
+          counted_qty: Number(vr.counted_qty || 0),
+          unit_variance: varQty,
+          dollar_variance: varDollars,
+          variance_qty: varQty,
+          variance_dollars: varDollars,
+          variance_cost: varDollars,
+          forensic_notes: String(vr.notes || eventType),
+          notes: String(vr.notes || eventType),
+          ingestion_mode: state.ingestionMode,
+          created_at: new Date().toISOString()
+        });
+      }
+      await pushRealtimePnlSnapshot(eventType, true);
     }
-  });
-}
+
+    async function pushRealtimePnlSnapshot(triggerReason = 'AUTO_SYNC', silent = false) {
+      if (!state.sbClient) {
+        if (!silent) showToast('Supabase not connected — connect Supabase in Vault Config to push cloud P&L snapshot.', 'gold');
+        return;
+      }
+      const resolvedUuid = await resolveVenueUuidIfNeeded();
+      const venueKey = resolvedUuid || state.venueId;
+      const m = state.lastMetrics;
+      const payload = {
+        venue_id: venueKey,
+        snapshot_date: new Date().toISOString().slice(0, 10),
+        source_engine: 'CARBON_KITCHEN',
+        period_scope: state.period,
+        culinary_gross_revenue: Number(m.culinaryRev.toFixed(2)),
+        dining_revenue: Number(m.diningRev.toFixed(2)),
+        lounge_revenue: Number(m.loungeRev.toFixed(2)),
+        guest_food_cogs: Number(m.guestFoodCogs.toFixed(2)),
+        togo_packaging_cogs: Number(m.packagingCogs.toFixed(2)),
+        staff_family_meal_cost: Number(m.staffMealCost.toFixed(2)),
+        boh_labor_dollars: Number(m.bohLaborDollars.toFixed(2)),
+        boh_labor_pct: Number(m.bohLaborPct.toFixed(2)),
+        walkin_inventory_asset: Number(m.walkInAssetValue.toFixed(2)),
+        net_culinary_pnl_contribution: Number(m.pnlContribution.toFixed(2)),
+        dining_guardrail_pct: state.diningTargetPct,
+        lounge_guardrail_pct: state.loungeTargetPct,
+        trigger_event: triggerReason,
+        created_at: new Date().toISOString()
+      };
+      await safeInsertOrUpsert('venue_realtime_pnl_snapshots', payload);
+      if (!silent) {
+        showToast('Synced Real-Time Culinary P&L Snapshot to `venue_realtime_pnl_snapshots`!');
+      }
+    }
+
+    if (!window._carbonEnergizedKitchenBound) {
+      window._carbonEnergizedKitchenBound = true;
+      window.addEventListener('carbon:energized', function (ev) {
+        const meta = (ev && ev.detail) || {};
+        if (String(meta.source_app || '').toUpperCase() === 'CARBON_KITCHEN') return;
+        if (typeof refreshAllTelemetry === 'function') {
+          refreshAllTelemetry();
+        }
+      });
+    }
 
     // =========================================================================
-   // 12. TAB 5 — BOH LABOR & VAULT CONFIG
+    // 12. TAB 5 — BOH LABOR & VAULT CONFIG
     // =========================================================================
     function renderBohLaborTable(rows) {
       const tbody = document.getElementById('boh-labor-tbody');
@@ -3709,7 +3701,6 @@ if (!window._carbonEnergizedKitchenBound) {
       showToast('Logged BOH shift for ' + staff + ' (' + hours + ' hrs).');
     }
 
-    // --- Vault Connection & Sovereign PIN / Guardrail Config ---
     function hydrateVaultConfigInputs() {
       const uEl = document.getElementById('cfg-sb-url');
       const kEl = document.getElementById('cfg-sb-key');
@@ -3729,7 +3720,7 @@ if (!window._carbonEnergizedKitchenBound) {
     function resetDefaultSupabaseSpine() {
       if (state.role !== 'OWNER') return;
       state.sbUrl = DEFAULT_SUPABASE_URL;
-      state.sbKey = DEFAULT_SUPABASE_KEY;
+      state.sbKey = DEFAULT_SUPABASE_ANON_KEY;
       localStorage.setItem(STORAGE_KEYS.SB_URL, state.sbUrl);
       localStorage.setItem(STORAGE_KEYS.SB_KEY, state.sbKey);
       hydrateVaultConfigInputs();
@@ -3746,7 +3737,7 @@ if (!window._carbonEnergizedKitchenBound) {
 
       if (state.role === 'OWNER') {
         const newUrl = (document.getElementById('cfg-sb-url')?.value || DEFAULT_SUPABASE_URL).trim();
-       const newKey = (document.getElementById('cfg-sb-key')?.value || DEFAULT_SUPABASE_KEY).trim();
+        const newKey = (document.getElementById('cfg-sb-key')?.value || DEFAULT_SUPABASE_ANON_KEY).trim();
         state.sbUrl = newUrl;
         state.sbKey = newKey;
         localStorage.setItem(STORAGE_KEYS.SB_URL, newUrl);
@@ -3817,7 +3808,7 @@ if (!window._carbonEnergizedKitchenBound) {
     }
 
     async function triggerPwaInstall() {
-      if (state.deferredInstallPrompt) { 
+      if (state.deferredInstallPrompt) {
         state.deferredInstallPrompt.prompt();
         await state.deferredInstallPrompt.userChoice;
         state.deferredInstallPrompt = null;
@@ -3825,7 +3816,8 @@ if (!window._carbonEnergizedKitchenBound) {
         showToast('On iOS/iPadOS Safari: tap Share -> Add to Home Screen to install CARBON | KITCHEN.', 'emerald');
       }
     }
-function updatePlateApprovalThreshold(val) {
+
+    function updatePlateApprovalThreshold(val) {
       const parsed = Math.max(0, parseFloat(val) || 10.0);
       state.plateApprovalThreshold = parsed;
       recalcPlateBuilder();
@@ -3841,7 +3833,7 @@ function updatePlateApprovalThreshold(val) {
       computeAndRenderAll();
     }
 
-  function rollWeekStandingToStart(items) {
+    function rollWeekStandingToStart(items) {
       return (items || []).map(r => {
         const standing = Number(((Number(r.on_hand) || 0)).toFixed(2));
         return Object.assign({}, r, {
@@ -3885,6 +3877,7 @@ function updatePlateApprovalThreshold(val) {
       const actualOz = Math.max(0, parseFloat(row?.actualOz) || 0);
       return Number((actualOz - targetOz).toFixed(2));
     }
+
     document.addEventListener('DOMContentLoaded', () => {
       const todayIso = new Date().toISOString().slice(0, 10);
       const sInp = document.getElementById('filter-date-start');
