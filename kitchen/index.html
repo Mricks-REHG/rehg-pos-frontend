@@ -1289,15 +1289,15 @@
       PACKAGING_CAGE: 'Paper / Packaging Cage'
     };
 
-    function esc(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .split('&').join('&')
-        .split('<').join('<')
-        .split('>').join('>')
-        .split('"').join('")
-        .split("'").join(''');
-    }
+ function esc(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .split('&').join('&')
+    .split('<').join('<')
+    .split('>').join('>')
+    .split('"').join('"')
+    .split("'").join(''');
+}
 
     function fmtMoney(val) {
       const n = Number(val) || 0;
