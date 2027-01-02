@@ -1892,11 +1892,18 @@ async function persistDiyLossBridgeSnapshot() {
       }
     }
 
-    function subscribeRealtimeVault() {
+  function subscribeRealtimeVault() {
       if (!state.sb) return;
       if (state.realtimeChannel) {
         state.sb.removeChannel(state.realtimeChannel);
       }
+      const uuidScope = UUID_PATTERN.test(String(state.resolvedVenueUuid || state.venueId || '').trim())
+        ? String(state.resolvedVenueUuid || state.venueId).trim().toLowerCase()
+        : null;
+      const menuSubCfg = uuidScope
+        ? { event: '*', schema: 'public', table: 'menu_items', filter: 'venue_id=eq.' + uuidScope }
+        : { event: '*', schema: 'public', table: 'menu_items' };
+
       state.realtimeChannel = state.sb
         .channel('carbon-loss-live-' + state.venueId)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'loss_blind_drops' }, () => refreshAllData())
@@ -1910,9 +1917,42 @@ async function persistDiyLossBridgeSnapshot() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mod_red_book_logs' }, () => refreshAllData())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'feeder_vip_reservations' }, () => refreshAllData())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'feeder_promoter_ledgers' }, () => refreshAllData())
+        .on('postgres_changes', menuSubCfg, () => scheduleLossMenuAndCogsRefresh())
         .subscribe();
     }
 
+    if (!window._carbonEnergizedLossBound) {
+      window._carbonEnergizedLossBound = true;
+      const handleLossSyncBus = function (ev) {
+        const meta = (ev && ev.detail) || {};
+        const src = String(meta.source_app || meta.source || '').toUpperCase();
+        if (src === 'CARBON_LOSS') return;
+        scheduleLossMenuAndCogsRefresh();
+        if (typeof refreshAllData === 'function') {
+          refreshAllData();
+        }
+      };
+      window.addEventListener('carbon:energized', handleLossSyncBus);
+      window.addEventListener('carbon:spine_sync', handleLossSyncBus);
+let _lossExternalSyncTimer = null;
+
+    function scheduleLossMenuAndCogsRefresh() {
+      if (_lossExternalSyncTimer) clearTimeout(_lossExternalSyncTimer);
+      _lossExternalSyncTimer = setTimeout(async function () {
+        if (!state.sb) return;
+        const [menuItems, liquorInv, foodInv, depletionLogsRaw] = await Promise.all([
+          fetchScopedOrFallback('menu_items', null, null, true),
+          fetchScopedOrFallback('liquor_inventory', null, null, true),
+          fetchScopedOrFallback('food_inventory', null, null, true),
+          fetchScopedOrFallback('inventory_depletion_log', 'created_at', null, true)
+        ]);
+        state.menuItems = menuItems;
+        state.liquorInventory = liquorInv;
+        state.foodInventory = foodInv;
+        state.depletionLogs = filterByActiveTimestampWindow(depletionLogsRaw, 'created_at');
+        renderAllForensicViews();
+      }, 240);
+    }
     // =========================================================================
     // 4. ROLE-ISOLATED PIN GATE GOVERNANCE (INSTANT NATIVE AUTO-UNLOCK)
     // =========================================================================
