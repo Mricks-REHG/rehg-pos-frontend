@@ -1767,11 +1767,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
     async function refreshAllData(showToast) {
       initSupabaseClient();
       const connPill = document.getElementById('supabase-conn-pill');
-      if (!state.sb) {
-        if (connPill) connPill.innerHTML = '<span class="w-2 h-2 rounded-full bg-crimson"></span>OFFLINE / LOCAL';
-        renderAllViews();
-        return;
-      }
 
       try {
         await resolveActiveVenueUuid(null);
@@ -2556,77 +2551,83 @@ async function deleteLiquorSku(key, btnEl) {
 }
 
 async function saveLiquorSku(btnEl) {
-      return withAsyncLock('save-sku', btnEl, '⏳ Saving SKU...', async function () {
-      markLocalInventoryWrite();
-      const brand = String(document.getElementById('sku-brand-name').value || '').trim();
-      if (!brand) {
-        notify('Enter a Brand / SKU Name first', 'error');
-        return;
-      }
-      const rawCode = String(document.getElementById('sku-code-input').value || '').trim();
-      const skuCode = rawCode || ('BAR-' + brand.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) + '-' + String(Date.now()).slice(-3));
-      const cType = document.getElementById('sku-container-type').value;
-      const spec = CONTAINER_SPECS[cType] || CONTAINER_SPECS['750ML'];
-      const unitCost = Number(document.getElementById('sku-unit-cost').value) || 0;
-      const unitsPerCase = Math.max(1, Number(document.getElementById('sku-units-case').value) || 12);
-      const parUnits = Math.max(0, Number(document.getElementById('sku-par-units').value) || 0);
-      const pourOz = Math.max(0.25, Number(document.getElementById('sku-pour-oz').value) || 1.5);
-      const barPrice = Math.max(0, Number(document.getElementById('sku-bar-price').value) || 0);
-      const vipPrice = Math.max(0, Number(document.getElementById('sku-vip-price').value) || 0);
-      const bucket = document.getElementById('sku-category-bucket').value;
-      const family = document.getElementById('sku-spirit-family').value;
-      const subCategory = String((document.getElementById('sku-sub-category') && document.getElementById('sku-sub-category').value) || '').trim() || family;
-      const zone = document.getElementById('sku-storage-zone').value;
-      const vendor = String(document.getElementById('sku-vendor-name').value || '').trim();
-
-      const existing = state.liquorInventory.find(function (r) {
-        return String(r.brand_name || '').toUpperCase() === brand.toUpperCase();
-      });
-
-      const fullRow = {
-        venue_id: state.venueId,
-        sku_code: skuCode,
-        brand_name: brand,
-        category_bucket: bucket,
-        spirit_family: family,
-        sub_category: subCategory,
-        storage_zone: zone,
-        container_type: cType,
-        container_oz: spec.oz,
-        units_per_case: unitsPerCase,
-        unit_cost: unitCost,
-        last_unit_cost: existing ? (Number(existing.unit_cost) || unitCost) : unitCost,
-        standard_pour_oz: pourOz,
-        standard_pour_price: barPrice,
-        vip_bottle_price: vipPrice,
-        par_units: parUnits,
-        on_hand_units: existing ? (Number(existing.on_hand_units) || 0) : 0,
-        theoretical_on_hand_units: existing ? (Number(existing.theoretical_on_hand_units) || 0) : 0,
-        vendor_name: vendor,
-        updated_at: new Date().toISOString()
-      };
-
-      const minimalRow = {
-        venue_id: state.venueId,
-        brand_name: brand,
-        sku_code: skuCode
-      };
-
-      if (existing && existing.id) {
-        await safeUpdateById('liquor_inventory', existing.id, fullRow, minimalRow);
-        Object.assign(existing, fullRow);
-        notify('Updated SKU: ' + brand, 'ok');
-      } else {
-        const res = await safeInsertOrFallback('liquor_inventory', fullRow, minimalRow);
-        state.liquorInventory.unshift(res.data || Object.assign({ id: 'local-' + Date.now() }, fullRow));
-        notify('Added Dual-Price SKU: ' + brand, 'ok');
-      }
-      document.getElementById('sku-brand-name').value = '';
-      document.getElementById('sku-code-input').value = '';
-      await emitBarTelemetry('BAR_SKU_SAVED', skuCode, { brand_name: brand, category_bucket: bucket });
-      renderAllViews();
-      });
+  return withAsyncLock('save-sku', btnEl, '⏳ Saving SKU...', async function () {
+    markLocalInventoryWrite();
+    if (!state.sb || !isValidUuid(state.activeVenueUuid)) {
+      notify('Active rehg-pos-core UUID venue_id required to save SKU', 'error');
+      return;
     }
+    const brand = String(document.getElementById('sku-brand-name').value || '').trim();
+    if (!brand) {
+      notify('Enter a Brand / SKU Name first', 'error');
+      return;
+    }
+    const rawCode = String(document.getElementById('sku-code-input').value || '').trim();
+    const skuCode = rawCode || ('BAR-' + brand.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) + '-' + String(Date.now()).slice(-3));
+    const cType = document.getElementById('sku-container-type').value;
+    const spec = CONTAINER_SPECS[cType] || CONTAINER_SPECS['750ML'];
+    const unitCost = Number(document.getElementById('sku-unit-cost').value) || 0;
+    const unitsPerCase = Math.max(1, Number(document.getElementById('sku-units-case').value) || 12);
+    const parUnits = Math.max(0, Number(document.getElementById('sku-par-units').value) || 0);
+    const pourOz = Math.max(0.25, Number(document.getElementById('sku-pour-oz').value) || 1.5);
+    const barPrice = Math.max(0, Number(document.getElementById('sku-bar-price').value) || 0);
+    const vipPrice = Math.max(0, Number(document.getElementById('sku-vip-price').value) || 0);
+    const bucket = document.getElementById('sku-category-bucket').value;
+    const family = document.getElementById('sku-spirit-family').value;
+    const subCategory = String((document.getElementById('sku-sub-category') && document.getElementById('sku-sub-category').value) || '').trim().toUpperCase() || family;
+    const zone = document.getElementById('sku-storage-zone').value;
+    const vendor = String(document.getElementById('sku-vendor-name').value || '').trim();
+
+    const existing = state.liquorInventory.find(function (r) {
+      return String(r.brand_name || '').toUpperCase() === brand.toUpperCase();
+    });
+
+    const fullRow = {
+      venue_id: state.activeVenueUuid,
+      sku_code: skuCode,
+      brand_name: brand,
+      category_bucket: bucket,
+      spirit_family: family,
+      sub_category: subCategory,
+      subcategory: subCategory,
+      storage_zone: zone,
+      container_type: cType,
+      container_oz: spec.oz,
+      units_per_case: unitsPerCase,
+      unit_cost: unitCost,
+      last_unit_cost: existing ? (Number(existing.unit_cost) || unitCost) : unitCost,
+      standard_pour_oz: pourOz,
+      standard_pour_price: barPrice,
+      vip_bottle_price: vipPrice,
+      par_units: parUnits,
+      on_hand_units: existing ? (Number(existing.on_hand_units) || 0) : 0,
+      theoretical_on_hand_units: existing ? (Number(existing.theoretical_on_hand_units) || 0) : 0,
+      vendor_name: vendor,
+      updated_at: new Date().toISOString()
+    };
+
+    const minimalRow = {
+      venue_id: state.activeVenueUuid,
+      brand_name: brand,
+      sku_code: skuCode,
+      sub_category: subCategory
+    };
+
+    if (existing && existing.id) {
+      await safeUpdateById('liquor_inventory', existing.id, fullRow, minimalRow);
+      Object.assign(existing, fullRow);
+      notify('Updated SKU: ' + brand, 'ok');
+    } else {
+      const res = await safeInsertOrFallback('liquor_inventory', fullRow, minimalRow);
+      if (res.data) state.liquorInventory.unshift(res.data);
+      notify('Added Dual-Price SKU: ' + brand, 'ok');
+    }
+    document.getElementById('sku-brand-name').value = '';
+    document.getElementById('sku-code-input').value = '';
+    await emitBarTelemetry('BAR_SKU_SAVED', skuCode, { brand_name: brand, category_bucket: bucket, sub_category: subCategory });
+    renderAllViews();
+  });
+}
 
     // Cocktail R&D Ingredient Rows
     function addRndIngredientRow() {
@@ -2813,73 +2814,86 @@ async function saveLiquorSku(btnEl) {
     }
 
     // 1-Click Owner Approval & Direct Push to Live POS (`rehg-pos-core.menu_items`)
-    async function approveAndPushSpecToLivePos(specId, btnEl) {
-      if (state.role !== 'OWNER') {
-        notify('Sovereign Owner PIN required to push to Live POS', 'error');
-        return;
-      }
-      return withAsyncLock('pos-push-' + specId, btnEl, '⏳ Pushing to POS...', async function () {
-      const sp = state.cocktailSpecs.find(function (x) { return String(x.id) === String(specId); });
-      if (!sp) return;
+  async function approveAndPushSpecToLivePos(specId, btnEl) {
+  if (state.role !== 'OWNER') {
+    notify('Sovereign Owner PIN required to push to Live POS', 'error');
+    return;
+  }
+  if (!state.sb || !isValidUuid(state.activeVenueUuid)) {
+    notify('Active rehg-pos-core UUID venue_id required to push to Live POS', 'error');
+    return;
+  }
+  return withAsyncLock('pos-push-' + specId, btnEl, '⏳ Pushing to POS...', async function () {
+    const sp = state.cocktailSpecs.find(function (x) { return String(x.id) === String(specId); });
+    if (!sp) return;
 
-      const selEl = document.getElementById('queue-screen-sel-' + specId);
-      const chosenScreen = selEl ? selEl.value : (sp.pos_screen_target || 'SPEED_SCREEN');
-      sp.pos_screen_target = chosenScreen;
+    const selEl = document.getElementById('queue-screen-sel-' + specId);
+    const chosenScreen = selEl ? selEl.value : (sp.pos_screen_target || 'SPEED_SCREEN');
+    sp.pos_screen_target = chosenScreen;
 
-      const specSummary = [
-        sp.glassware ? ('Glass/Ice: ' + sp.glassware) : '',
-        sp.prep_notes ? ('Prep: ' + sp.prep_notes) : '',
-        Array.isArray(sp.ingredients_json)
-          ? sp.ingredients_json.map(function (i) { return i.oz + 'oz ' + i.brand; }).join(', ')
-          : ''
-      ].filter(Boolean).join(' | ');
+    const specSummary = [
+      sp.glassware ? ('Glass/Ice: ' + sp.glassware) : '',
+      sp.prep_notes ? ('Prep: ' + sp.prep_notes) : '',
+      Array.isArray(sp.ingredients_json)
+        ? sp.ingredients_json.map(function (i) { return i.oz + 'oz ' + i.brand; }).join(', ')
+        : ''
+    ].filter(Boolean).join(' | ');
 
-      const fullMenuPayload = {
-        venue_id: state.venueId,
-        name: sp.cocktail_name,
-        category: chosenScreen === 'SPEED_SCREEN' ? 'BAR_SPEED' : 'BAR_SPIRIT',
-        pos_screen_target: chosenScreen,
-        price: Number(sp.proposed_bar_price) || 0,
-        vip_price: Number(sp.proposed_vip_price) || 0,
-        cost: Number(sp.exact_cogs) || 0,
-        recipe_json: sp.ingredients_json || [],
-        spec_notes: specSummary,
-        is_active: true
-      };
+    const subCat = String(sp.sub_category || sp.subcategory || sp.category_bucket || chosenScreen).trim().toUpperCase();
 
-      const minimalMenuPayload = {
-        name: sp.cocktail_name,
-        category: chosenScreen === 'SPEED_SCREEN' ? 'BAR_SPEED' : 'BAR_SPIRIT',
-        price: Number(sp.proposed_bar_price) || 0
-      };
+    const fullMenuPayload = {
+      venue_id: state.activeVenueUuid,
+      name: sp.cocktail_name,
+      category: chosenScreen === 'SPEED_SCREEN' ? 'BAR_SPEED' : 'BAR_SPIRIT',
+      subcategory: subCat,
+      subgroup_name: subCat,
+      pos_screen_target: chosenScreen,
+      price: Number(sp.proposed_bar_price) || 0,
+      vip_price: Number(sp.proposed_vip_price) || 0,
+      cost: Number(sp.exact_cogs) || 0,
+      wholesale_cogs: Number(sp.exact_cogs) || 0,
+      recipe_json: sp.ingredients_json || [],
+      spec_notes: specSummary,
+      is_active: true
+    };
 
-      const existingMenu = state.menuItems.find(function (m) {
-        return String(m.name || '').toUpperCase() === String(sp.cocktail_name || '').toUpperCase();
-      });
+    const minimalMenuPayload = {
+      venue_id: state.activeVenueUuid,
+      name: sp.cocktail_name,
+      category: chosenScreen === 'SPEED_SCREEN' ? 'BAR_SPEED' : 'BAR_SPIRIT',
+      subcategory: subCat,
+      price: Number(sp.proposed_bar_price) || 0,
+      cost: Number(sp.exact_cogs) || 0,
+      is_active: true
+    };
 
-      if (existingMenu && existingMenu.id) {
-        await safeUpdateById('menu_items', existingMenu.id, fullMenuPayload, minimalMenuPayload);
-        Object.assign(existingMenu, fullMenuPayload);
-      } else {
-        const mRes = await safeInsertOrFallback('menu_items', fullMenuPayload, minimalMenuPayload);
-        state.menuItems.unshift(mRes.data || fullMenuPayload);
-      }
+    const existingMenu = state.menuItems.find(function (m) {
+      return String(m.name || '').toUpperCase() === String(sp.cocktail_name || '').toUpperCase();
+    });
 
-      sp.approval_status = 'PUSHED_LIVE_POS';
-      sp.approved_by = 'SOVEREIGN_OWNER';
-      sp.approved_at = new Date().toISOString();
-      await safeUpdateById('bar_cocktail_specs', sp.id, {
-        pos_screen_target: chosenScreen,
-        approval_status: 'PUSHED_LIVE_POS',
-        approved_by: 'SOVEREIGN_OWNER',
-        approved_at: sp.approved_at
-      }, null);
-
-      await emitBarTelemetry('POS_MENU_PUSHED', sp.id, { cocktail_name: sp.cocktail_name, pos_screen_target: chosenScreen });
-      renderAllViews();
-      notify('Pushed "' + sp.cocktail_name + '" LIVE to Carbon™ POS (' + (chosenScreen === 'SPEED_SCREEN' ? '⚡ Speed Screen' : '🥃 Spirit Screen') + ')', 'ok');
-      });
+    if (existingMenu && existingMenu.id) {
+      await safeUpdateById('menu_items', existingMenu.id, fullMenuPayload, minimalMenuPayload);
+      Object.assign(existingMenu, fullMenuPayload);
+    } else {
+      const mRes = await safeInsertOrFallback('menu_items', fullMenuPayload, minimalMenuPayload);
+      if (mRes.data) state.menuItems.unshift(mRes.data);
     }
+
+    sp.approval_status = 'PUSHED_LIVE_POS';
+    sp.approved_by = 'SOVEREIGN_OWNER';
+    sp.approved_at = new Date().toISOString();
+    await safeUpdateById('bar_cocktail_specs', sp.id, {
+      pos_screen_target: chosenScreen,
+      approval_status: 'PUSHED_LIVE_POS',
+      approved_by: 'SOVEREIGN_OWNER',
+      approved_at: sp.approved_at
+    }, null);
+
+    await emitBarTelemetry('POS_MENU_PUSHED', sp.id, { cocktail_name: sp.cocktail_name, pos_screen_target: chosenScreen });
+    renderAllViews();
+    notify('Pushed "' + sp.cocktail_name + '" LIVE to Carbon™ POS (' + (chosenScreen === 'SPEED_SCREEN' ? '⚡ Speed Screen' : '🥃 Spirit Screen') + ')', 'ok');
+  });
+}
 
     async function rejectCocktailSpec(specId, btnEl) {
       if (state.role !== 'OWNER') return;
