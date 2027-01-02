@@ -2364,7 +2364,7 @@ function setIngestionMode(_mode) {
       if (res.data && res.data.id) state.pnlSnapshotRowIds[scopeKey] = res.data.id;
     }
     if (showToast) {
-      notify(ok ? 'Real-Time Beverage P&L Snapshot synced to rehg-pos-core' : 'Snapshot calculated locally', ok ? 'ok' : 'warn');
+   notify(ok ? 'Real-Time Beverage P&L Snapshot synced to rehg-pos-core' : 'Failed to sync P&L snapshot to rehg-pos-core', ok ? 'ok' : 'error');
     }
   });
 }
@@ -3151,16 +3151,6 @@ async function saveLiquorSku(btnEl) {
       notify('Copied Rep SMS / Email Order Brief to clipboard', 'ok');
     }
 
-    function exportPoCsv(poId) {
-      const po = state.purchaseOrders.find(function (p) { return String(p.id) === String(poId); });
-      if (!po) return;
-      const rows = ['po_number,vendor_name,sku_code,brand_name,cases,units,unit_cost,line_cost'];
-      (po.line_items_json || []).forEach(function (l) {
-        rows.push([po.po_number, '"' + String(po.vendor_name).replace(/"/g, '""') + '"', l.sku_code, '"' + String(l.brand_name).replace(/"/g, '""') + '"', l.cases, l.units, l.unit_cost, l.line_cost].join(','));
-      });
-      downloadTextBlob(po.po_number + '.csv', rows.join('\n'), 'text/csv');
-    }
-
     function prefillReceiverFromSku() {
       const selVal = document.getElementById('rcv-sku-select').value;
       const sku = state.liquorInventory.find(function (s) { return String(s.id || s.sku_code) === String(selVal); });
@@ -3326,7 +3316,6 @@ async function saveLiquorSku(btnEl) {
               ? '<button type="button" onclick="approvePurchaseOrder(\'' + esc(po.id) + '\', this)" class="px-3 py-1.5 rounded-lg bg-emeraldVault text-obsidian font-extrabold text-xs">✓ Owner Approve PO</button>'
               : '<span class="text-[11px] font-mono text-bourbon">' + esc(po.approval_status) + '</span>') +
             '<button type="button" onclick="copyPoRepMessage(\'' + esc(po.id) + '\')" class="px-2.5 py-1.5 rounded-lg bg-gunmetal border border-titanium text-slate-200 text-xs">📋 Copy Rep SMS/Email</button>' +
-            '<button type="button" onclick="exportPoCsv(\'' + esc(po.id) + '\')" class="px-2.5 py-1.5 rounded-lg bg-gunmetal border border-titanium text-slate-200 text-xs">⬇️ Export CSV PO</button>' +
           '</div>';
 
           return '<div class="carbon-subcard rounded-xl p-3.5 text-xs">' +
