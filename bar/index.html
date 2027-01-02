@@ -3850,7 +3850,7 @@ async function saveLiquorSku(btnEl) {
       });
 
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-500 font-sans">0 active bartender/barback shifts in window. Syncs automatically from timeclock_shifts or add standalone shift above.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-500 font-sans">0 active bartender/barback shifts in window. Syncs automatically from timeclock_shifts.</td></tr>';
       } else {
         tbody.innerHTML = rows.map(function (r) {
           return '<tr>' +
