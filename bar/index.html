@@ -2538,37 +2538,37 @@ async function deleteLiquorSku(key, btnEl) {
   if (typeof renderAll === 'function') renderAll();
   if (typeof notify === 'function') notify('Deleted ' + label, 'success');
 }
-
+    
 async function saveLiquorSku(btnEl) {
-  return withAsyncLock('save-sku', btnEl, '⏳ Saving SKU...', async function () {
+  return withAsyncLock("save-sku", btnEl, "⏳ Saving SKU...", async function () {
     markLocalInventoryWrite();
     if (!state.sb || !isValidUuid(state.activeVenueUuid)) {
-      notify('Active rehg-pos-core UUID venue_id required to save SKU', 'error');
+      notify("Active rehg-pos-core UUID venue_id required to save SKU", "error");
       return;
     }
-    const brand = String(document.getElementById('sku-brand-name').value || '').trim();
+    const brand = String(document.getElementById("sku-brand-name").value || "").trim();
     if (!brand) {
-      notify('Enter a Brand / SKU Name first', 'error');
+      notify("Enter a Brand / SKU Name first", "error");
       return;
     }
-    const rawCode = String(document.getElementById('sku-code-input').value || '').trim();
-    const skuCode = rawCode || ('BAR-' + brand.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) + '-' + String(Date.now()).slice(-3));
-    const cType = document.getElementById('sku-container-type').value;
-    const spec = CONTAINER_SPECS[cType] || CONTAINER_SPECS['750ML'];
-    const unitCost = Number(document.getElementById('sku-unit-cost').value) || 0;
-    const unitsPerCase = Math.max(1, Number(document.getElementById('sku-units-case').value) || 12);
-    const parUnits = Math.max(0, Number(document.getElementById('sku-par-units').value) || 0);
-    const pourOz = Math.max(0.25, Number(document.getElementById('sku-pour-oz').value) || 1.5);
-    const barPrice = Math.max(0, Number(document.getElementById('sku-bar-price').value) || 0);
-    const vipPrice = Math.max(0, Number(document.getElementById('sku-vip-price').value) || 0);
-    const bucket = document.getElementById('sku-category-bucket').value;
-    const family = document.getElementById('sku-spirit-family').value;
-    const subCategory = String((document.getElementById('sku-sub-category') && document.getElementById('sku-sub-category').value) || '').trim().toUpperCase() || family;
-    const zone = document.getElementById('sku-storage-zone').value;
-    const vendor = String(document.getElementById('sku-vendor-name').value || '').trim();
+    const rawCode = String(document.getElementById("sku-code-input").value || "").trim();
+    const skuCode = rawCode || ("BAR-" + brand.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) + "-" + String(Date.now()).slice(-3));
+    const cType = document.getElementById("sku-container-type").value;
+    const spec = CONTAINER_SPECS[cType] || CONTAINER_SPECS["750ML"];
+    const unitCost = Number(document.getElementById("sku-unit-cost").value) || 0;
+    const unitsPerCase = Math.max(1, Number(document.getElementById("sku-units-case").value) || 12);
+    const parUnits = Math.max(0, Number(document.getElementById("sku-par-units").value) || 0);
+    const pourOz = Math.max(0.25, Number(document.getElementById("sku-pour-oz").value) || 1.5);
+    const barPrice = Math.max(0, Number(document.getElementById("sku-bar-price").value) || 0);
+    const vipPrice = Math.max(0, Number(document.getElementById("sku-vip-price").value) || 0);
+    const bucket = document.getElementById("sku-category-bucket").value;
+    const family = document.getElementById("sku-spirit-family").value;
+    const subCategory = String((document.getElementById("sku-sub-category") && document.getElementById("sku-sub-category").value) || "").trim().toUpperCase() || family;
+    const zone = document.getElementById("sku-storage-zone").value;
+    const vendor = String(document.getElementById("sku-vendor-name").value || "").trim();
 
     const existing = state.liquorInventory.find(function (r) {
-      return String(r.brand_name || '').toUpperCase() === brand.toUpperCase();
+      return String(r.brand_name || "").toUpperCase() === brand.toUpperCase();
     });
 
     const fullRow = {
@@ -2603,20 +2603,32 @@ async function saveLiquorSku(btnEl) {
     };
 
     if (existing && existing.id) {
-      await safeUpdateById('liquor_inventory', existing.id, fullRow, minimalRow);
+      await safeUpdateById("liquor_inventory", existing.id, fullRow, minimalRow);
       Object.assign(existing, fullRow);
-      notify('Updated SKU: ' + brand, 'ok');
+      notify("Updated SKU: " + brand, "ok");
     } else {
-      const res = await safeInsertOrFallback('liquor_inventory', fullRow, minimalRow);
+      const res = await safeInsertOrFallback("liquor_inventory", fullRow, minimalRow);
       if (res.data) state.liquorInventory.unshift(res.data);
-      notify('Added Dual-Price SKU: ' + brand, 'ok');
+      notify("Added Dual-Price SKU: " + brand, "ok");
     }
-    document.getElementById('sku-brand-name').value = '';
-    document.getElementById('sku-code-input').value = '';
-    await emitBarTelemetry('BAR_SKU_SAVED', skuCode, { brand_name: brand, category_bucket: bucket, sub_category: subCategory });
+    document.getElementById("sku-brand-name").value = "";
+    document.getElementById("sku-code-input").value = "";
+    await emitBarTelemetry("BAR_SKU_SAVED", skuCode, { brand_name: brand, category_bucket: bucket, sub_category: subCategory });
     renderAllViews();
   });
 }
+
+function renderAllViews() {
+  renderTab1();
+  renderTab2();
+  renderTab3();
+  renderTab4();
+  renderTab5();
+  renderDiyEnginePanels();
+}
+window.renderBarModulePanel = renderAllViews;
+window.refreshBarEngineView = renderAllViews;
+window.loadBarGuardrails = function () { return refreshAllData(false); };
 
     // Cocktail R&D Ingredient Rows
     function addRndIngredientRow() {
