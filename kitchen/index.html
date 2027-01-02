@@ -2567,50 +2567,90 @@ function esc(str) {
     }
 
     async function saveKitchenIngredientSku(ev) {
-      ev.preventDefault();
-      const editId = document.getElementById('ing-edit-id')?.value || '';
-      const name = (document.getElementById('ing-name')?.value || '').trim();
-      if (!name) return;
+  ev.preventDefault();
+  if (!state.sbClient) {
+    showToast("Active rehg-pos-core connection required to save ingredient SKU.", "red");
+    return;
+  }
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const scopeVenue = resolvedUuid || state.venueId;
+  const editId = document.getElementById("ing-edit-id")?.value || "";
+  const name = (document.getElementById("ing-name")?.value || "").trim();
+  if (!name) return;
 
-      const apCost = Math.max(0, parseFloat(document.getElementById('ing-ap-cost')?.value) || 0);
-      const apUom = document.getElementById('ing-ap-uom')?.value || 'LB';
-      const packQty = Math.max(0.01, parseFloat(document.getElementById('ing-pack-qty')?.value) || 1);
-      const trimPct = Math.min(100, Math.max(5, parseFloat(document.getElementById('ing-trim-yield')?.value) || 100));
-      const cookPct = Math.min(100, Math.max(10, parseFloat(document.getElementById('ing-cook-yield')?.value) || 100));
-      const parLevel = Math.max(0, parseFloat(document.getElementById('ing-par-level')?.value) || 0);
-      const existing = state.inventory.find(i => i.id === editId);
+  const apCost = Math.max(0, parseFloat(document.getElementById("ing-ap-cost")?.value) || 0);
+  const apUom = document.getElementById("ing-ap-uom")?.value || "LB";
+  const packQty = Math.max(0.01, parseFloat(document.getElementById("ing-pack-qty")?.value) || 1);
+  const trimPct = Math.min(100, Math.max(5, parseFloat(document.getElementById("ing-trim-yield")?.value) || 100));
+  const cookPct = Math.min(100, Math.max(10, parseFloat(document.getElementById("ing-cook-yield")?.value) || 100));
+  const parLevel = Math.max(0, parseFloat(document.getElementById("ing-par-level")?.value) || 0);
+  const existing = state.inventory.find(i => i.id === editId);
+  const bucketVal = document.getElementById("ing-bucket")?.value || "PRIME_PROTEINS";
 
-      const calc = calculateApEpMetrics(apCost, apUom, packQty, trimPct, cookPct);
-      const rowPayload = {
-        id: editId || ('sku_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-        venue_id: state.venueId,
-        item_name: name,
-        category_bucket: document.getElementById('ing-bucket')?.value || 'PRIME_PROTEINS',
-        storage_zone: document.getElementById('ing-zone')?.value || 'WALK_IN_COOLER',
-        purveyor: (document.getElementById('ing-purveyor')?.value || 'Direct Purveyor').trim(),
-        ap_uom: apUom,
-        pack_qty: packQty,
-        ap_cost: apCost,
-        last_unit_cost: existing ? existing.ap_cost : apCost,
-        trim_yield_pct: trimPct,
-        cook_yield_pct: cookPct,
-        ep_unit_cost: calc.epBaseCost,
-        par_level: parLevel,
-        on_hand: existing ? existing.on_hand : 0,
-        sleeper_track: Boolean(document.getElementById('ing-sleeper-track')?.checked),
-        updated_at: new Date().toISOString()
-      };
+  const calc = calculateApEpMetrics(apCost, apUom, packQty, trimPct, cookPct);
+  const rowPayload = {
+    id: editId || ("sku_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
+    venue_id: scopeVenue,
+    item_name: name,
+    category_bucket: bucketVal,
+    subcategory: bucketVal,
+    subgroup_name: bucketVal,
+    storage_zone: document.getElementById("ing-zone")?.value || "WALK_IN_COOLER",
+    purveyor: (document.getElementById("ing-purveyor")?.value || "Direct Purveyor").trim(),
+    ap_uom: apUom,
+    pack_qty: packQty,
+    ap_cost: apCost,
+    last_unit_cost: existing ? existing.ap_cost : apCost,
+    trim_yield_pct: trimPct,
+    cook_yield_pct: cookPct,
+    ep_unit_cost: calc.epBaseCost,
+    par_level: parLevel,
+    on_hand: existing ? existing.on_hand : 0,
+    sleeper_track: Boolean(document.getElementById("ing-sleeper-track")?.checked),
+    updated_at: new Date().toISOString()
+  };
 
-      await safeInsertOrUpsert('kitchen_inventory', rowPayload, 'id');
-      const normalized = normalizeInventoryRow(rowPayload);
-      const idx = state.inventory.findIndex(x => x.id === normalized.id);
-      if (idx >= 0) state.inventory[idx] = normalized;
-      else state.inventory.unshift(normalized);
-      populateAllSkuSelects();
-      resetIngredientForm();
-      computeAndRenderAll();
-      showToast('Saved AP/EP SKU: ' + name + ' (True EP $' + calc.epBaseCost.toFixed(4) + '/' + calc.baseLabel + ').');
-    }
+  await safeInsertOrUpsert("kitchen_inventory", rowPayload, "id");
+  const normalized = normalizeInventoryRow(rowPayload);
+  const idx = state.inventory.findIndex(x => x.id === normalized.id);
+  if (idx >= 0) state.inventory[idx] = normalized;
+  else state.inventory.unshift(normalized);
+  populateAllSkuSelects();
+  resetIngredientForm();
+  computeAndRenderAll();
+  showToast("Saved AP/EP SKU: " + name + " (True EP $" + calc.epBaseCost.toFixed(4) + "/" + calc.baseLabel + ").");
+}
+
+async function approveAndPushPlateToPos(plateId) {
+  if (state.role !== "OWNER" || !state.sbClient) return;
+  const spec = state.plateSpecs.find(p => p.id === plateId);
+  if (!spec) return;
+
+  const resolvedUuid = await resolveVenueUuidIfNeeded();
+  const scopeVenue = resolvedUuid || state.venueId;
+  const chosenScreen = document.getElementById("queue-screen-" + plateId)?.value || spec.screen_target;
+  spec.screen_target = chosenScreen;
+  spec.approval_status = "APPROVED_LIVE";
+  spec.pos_pushed = true;
+
+  const menuPayload = {
+    venue_id: scopeVenue,
+    name: spec.plate_name,
+    category: spec.category_bucket,
+    subcategory: spec.category_bucket,
+    subgroup_name: spec.category_bucket,
+    price: spec.proposed_price,
+    cost: spec.total_plate_cost,
+    wholesale_cogs: spec.total_plate_cost,
+    screen_target: chosenScreen,
+    kds_station: spec.kds_station,
+    is_active: true
+  };
+  await safeInsertOrUpsert("menu_items", menuPayload);
+  await safeInsertOrUpsert("kitchen_plate_specs", spec, "id");
+  computeAndRenderAll();
+  showToast('Pushed "' + spec.plate_name + '" (' + chosenScreen + ") to Live Carbon POS menu_items!");
+}
 
     function loadIngredientIntoForm(skuId) {
       const item = state.inventory.find(i => i.id === skuId);
@@ -3609,10 +3649,6 @@ function esc(str) {
     }
 
     async function pushRealtimePnlSnapshot(triggerReason = 'AUTO_SYNC', silent = false) {
-      if (!state.sbClient) {
-        if (!silent) showToast('Supabase not connected — connect Supabase in Vault Config to push cloud P&L snapshot.', 'gold');
-        return;
-      }
       const resolvedUuid = await resolveVenueUuidIfNeeded();
       const venueKey = resolvedUuid || state.venueId;
       const m = state.lastMetrics;
