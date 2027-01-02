@@ -1925,13 +1925,6 @@ function esc(str) {
         state.orders = ordersRes.rows;
         state.orderItems = orderItemsRes.rows;
         state.timeclockShifts = shiftsRes.rows;
-      } else {
-        state.inventory = [];
-        state.plateSpecs = [];
-        state.purchaseOrders = [];
-        state.invoiceReceipts = [];
-        state.wasteLogs = [];
-        state.sleeperAudits = [];
       }
 
       const tsEl = document.getElementById('footer-sync-ts');
@@ -2890,33 +2883,7 @@ async function approveAndPushPlateToPos(plateId) {
         '</div>';
       }).join('');
     }
-
-    async function approveAndPushPlateToPos(plateId) {
-      if (state.role !== 'OWNER') return;
-      const spec = state.plateSpecs.find(p => p.id === plateId);
-      if (!spec) return;
-
-      const chosenScreen = document.getElementById('queue-screen-' + plateId)?.value || spec.screen_target;
-      spec.screen_target = chosenScreen;
-      spec.approval_status = 'APPROVED_LIVE';
-      spec.pos_pushed = true;
-
-      const menuPayload = {
-        venue_id: state.venueId,
-        name: spec.plate_name,
-        category: spec.category_bucket,
-        price: spec.proposed_price,
-        cost: spec.total_plate_cost,
-        screen_target: chosenScreen,
-        kds_station: spec.kds_station,
-        is_active: true
-      };
-      await safeInsertOrUpsert('menu_items', menuPayload);
-      await safeInsertOrUpsert('kitchen_plate_specs', spec, 'id');
-      computeAndRenderAll();
-      showToast('Pushed "' + spec.plate_name + '" (' + chosenScreen + ') to Live Carbon POS menu_items!');
-    }
-
+    
     // =========================================================================
     // 9. TAB 3 — 5-ZONE WALK-IN PAR LEDGER, CHEF PO GATE & PRICE-CREEP RECEIVER
     // =========================================================================
