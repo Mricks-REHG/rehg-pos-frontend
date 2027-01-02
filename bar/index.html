@@ -1184,7 +1184,6 @@ const DEFAULT_VENUE_ID = 'CARBON_HQ';
       orderItems: [],
       depletionLogs: [],
       timeclockShifts: [],
-      standaloneShifts: [],
       cocktailSpecs: [],
       purchaseOrders: [],
       invoiceReceipts: [],
@@ -2166,10 +2165,6 @@ function setIngestionMode(_mode) {
         const wage = Number(sh.total_pay != null ? sh.total_pay : hrs * rate) || 0;
         barLaborHours += hrs;
         barLaborCost += wage;
-      });
-      state.standaloneShifts.forEach(function (sh) {
-        barLaborHours += Number(sh.hours) || 0;
-        barLaborCost += Number(sh.wage) || 0;
       });
     (state.timeclockShifts || []).forEach(function(sh) {
       if (!sh) return;
@@ -3790,14 +3785,6 @@ async function saveLiquorSku(btnEl) {
         notify('Enter valid shift hours and hourly rate ($/hr)', 'error');
         return;
       }
-      state.standaloneShifts.unshift({
-        role: role,
-        hours: hrs,
-        rate: rate,
-        wage: Number((hrs * rate).toFixed(2)),
-        source: 'STANDALONE_ENTRY',
-        created_at: new Date().toISOString()
-      });
       document.getElementById('manual-shift-hrs').value = '';
       renderAllViews();
       notify('Logged ' + hrs + 'h shift for ' + role, 'ok');
@@ -3876,16 +3863,6 @@ async function saveLiquorSku(btnEl) {
           rate: rate,
           wage: wage,
           source: 'rehg-pos-core'
-        });
-      });
-
-      state.standaloneShifts.forEach(function (sh) {
-        rows.push({
-          staff: sh.role,
-          hours: sh.hours,
-          rate: sh.rate,
-          wage: sh.wage,
-          source: 'STANDALONE'
         });
       });
 
