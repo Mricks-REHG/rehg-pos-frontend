@@ -884,6 +884,41 @@ async function saveManualModifierGroup() {
   showCarbonToast("✅ Modifier Group '" + groupName + "' saved & synced to dropdowns!", "ok");
 }
 
+function syncSubCatOptionsForForm(catSelectId, subCatSelectId, selectedSubVal) {
+  const catSel = document.getElementById(catSelectId);
+  const subSel = document.getElementById(subCatSelectId);
+  if (!catSel || !subSel) return;
+
+  const catVal = String(catSel.value || "SPIRITS").trim().toUpperCase();
+  const deptKey =
+    catVal === "OWNER_SKIN"
+      ? "OWNER_SKIN"
+      : ["FOOD", "KITCHEN"].includes(catVal)
+      ? "FOOD"
+      : catVal === "NA_BEV"
+      ? "NA_BEV"
+      : catVal.indexOf("VIP") !== -1
+      ? "VIP"
+      : "BAR";
+
+  const store = typeof getVenueSubgroupsStore === "function" ? getVenueSubgroupsStore() : {};
+  const baseList = Array.isArray(store[deptKey]) ? store[deptKey].slice() : [];
+  if (catVal && !baseList.some((x) => String(x).toUpperCase() === catVal)) {
+    baseList.unshift(catVal);
+  }
+  const chosen = String(selectedSubVal || baseList[0] || catVal).trim().toUpperCase();
+  if (chosen && !baseList.some((x) => String(x).toUpperCase() === chosen)) {
+    baseList.push(chosen);
+  }
+
+  subSel.innerHTML = baseList
+    .map((sc) => {
+      const up = String(sc).toUpperCase();
+      return '<option value="' + escHtml(up) + '"' + (up === chosen ? " selected" : "") + ">" + escHtml(up) + "</option>";
+    })
+    .join("");
+}
+
 function update86Ticker() {
   const ticker = document.getElementById("eighty-six-ticker");
   if (!ticker) return;
