@@ -1866,8 +1866,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
         }
         if (showToast) notify('Synced live data with rehg-pos-core (' + state.venueDisplayLabel + ')', 'ok');
       } catch (_err) {
-        if (connPill) connPill.innerHTML = '<span class="w-2 h-2 rounded-full bg-bourbon"></span>FALLBACK READY';
-        renderAllViews();
       }
     }
 
@@ -2332,10 +2330,6 @@ function setIngestionMode(_mode) {
     async function syncPnlSnapshotToSupabase(showToast, btnEl) {
   return withAsyncLock('push-pnl-snapshot', btnEl, '⏳ Syncing P&L...', async function () {
     const pnl = computeRealtimeBeveragePnl();
-    if (!state.sb || !isValidUuid(state.activeVenueUuid)) {
-      if (showToast) notify('P&L computed locally — select a provisioned UUID venue to persist', 'warn');
-      return;
-    }
     const todayIso = new Date().toISOString().slice(0, 10);
     const scopeKey = state.pnlPeriod || 'TODAY';
     const payload = {
