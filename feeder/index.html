@@ -1807,6 +1807,67 @@ applyDiyHandoffProfileFromUrl();
         // Non-blocking realtime subscription
       }
     }
+    let _feederBusTimer = null;
+    let _feederBusSyncing = false;
+
+    function scheduleFeederMenuAndCogsSync() {
+      if (_feederBusTimer) clearTimeout(_feederBusTimer);
+      _feederBusTimer = setTimeout(async function () {
+        if (_feederBusSyncing) return;
+        _feederBusSyncing = true;
+        try {
+          if (state.sb) {
+            const [menuRows, campRows] = await Promise.all([
+              fetchScopedOrFallback('menu_items', 'created_at', 500),
+              fetchScopedOrFallback('feeder_campaigns', 'created_at', 300)
+            ]);
+            state.menuItems = menuRows;
+            state.feederCampaigns = campRows;
+          }
+          renderAllTabs();
+        } finally {
+          _feederBusSyncing = false;
+        }
+      }, 220);
+    }
+
+    function bindRealtimeConciergeStream() {
+      if (!state.sb) return;
+      try {
+        if (state.realtimeSub) {
+          state.sb.removeChannel(state.realtimeSub);
+          state.realtimeSub = null;
+        }
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.venueId || '').trim());
+        const menuFilter = isUuid ? { event: '*', schema: 'public', table: 'menu_items', filter: 'venue_id=eq.' + String(state.venueId).trim().toLowerCase() } : { event: '*', schema: 'public', table: 'menu_items' };
+
+        state.realtimeSub = state.sb
+          .channel('feeder_live_' + state.venueId)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'vip_reservations' }, () => refreshAllTelemetry(false))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'feeder_campaigns' }, () => refreshAllTelemetry(false))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'promoter_ledgers' }, () => refreshAllTelemetry(false))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => refreshAllTelemetry(false))
+          .on('postgres_changes', menuFilter, () => scheduleFeederMenuAndCogsSync())
+          .subscribe();
+      } catch (e) {
+        // Non-blocking realtime subscription
+      }
+    }
+
+    if (!window._carbonFeederBusBound) {
+      window._carbonFeederBusBound = true;
+      const onFeederBusEvent = function (ev) {
+        const detail = (ev && ev.detail) || {};
+        const src = String(detail.source_app || detail.source || '').toUpperCase();
+        if (src === 'CARBON_FEEDER') return;
+        const evVenue = String(detail.venue_id || detail.venueId || '').trim().toUpperCase();
+        const curVenue = String(state.venueId || '').trim().toUpperCase();
+        if (evVenue && curVenue && evVenue !== curVenue && evVenue.toLowerCase() !== curVenue.toLowerCase()) return;
+        scheduleFeederMenuAndCogsSync();
+      };
+      window.addEventListener('carbon:energized', onFeederBusEvent);
+      window.addEventListener('carbon:spine_sync', onFeederBusEvent);
+    }
 
     // =========================================================================
     // MASTER ATTRIBUTION, P&L & PHANTOM-HEADCOUNT RECONCILIATION ENGINE
