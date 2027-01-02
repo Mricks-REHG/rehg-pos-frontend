@@ -1892,34 +1892,35 @@ async function persistDiyLossBridgeSnapshot() {
       }
     }
 
-  function subscribeRealtimeVault() {
-      if (!state.sb) return;
-      if (state.realtimeChannel) {
-        state.sb.removeChannel(state.realtimeChannel);
-      }
-      const uuidScope = UUID_PATTERN.test(String(state.resolvedVenueUuid || state.venueId || '').trim())
-        ? String(state.resolvedVenueUuid || state.venueId).trim().toLowerCase()
-        : null;
-      const menuSubCfg = uuidScope
-        ? { event: '*', schema: 'public', table: 'menu_items', filter: 'venue_id=eq.' + uuidScope }
-        : { event: '*', schema: 'public', table: 'menu_items' };
+  // Ensure subscribeRealtimeVault is declared once and dispatches live refreshes across all forensic tabs:
+function subscribeRealtimeVault() {
+  if (!state.sb) return;
+  if (state.realtimeChannel) {
+    state.sb.removeChannel(state.realtimeChannel);
+  }
+  const uuidScope = UUID_PATTERN.test(String(state.resolvedVenueUuid || state.venueId || "").trim())
+    ? String(state.resolvedVenueUuid || state.venueId).trim().toLowerCase()
+    : null;
+  const menuSubCfg = uuidScope
+    ? { event: "*", schema: "public", table: "menu_items", filter: "venue_id=eq." + uuidScope }
+    : { event: "*", schema: "public", table: "menu_items" };
 
-      state.realtimeChannel = state.sb
-        .channel('carbon-loss-live-' + state.venueId)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'loss_blind_drops' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'loss_door_reconciliations' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'loss_vip_bottle_swaps' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'loss_security_seals' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'loss_shelf_audits' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'governance_audits' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'venue_labor_schedules' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'mod_red_book_logs' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'feeder_vip_reservations' }, () => refreshAllData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'feeder_promoter_ledgers' }, () => refreshAllData())
-        .on('postgres_changes', menuSubCfg, () => scheduleLossMenuAndCogsRefresh())
-        .subscribe();
-    }
+  state.realtimeChannel = state.sb
+    .channel("carbon-loss-live-" + state.venueId)
+    .on("postgres_changes", { event: "*", schema: "public", table: "loss_blind_drops" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "loss_door_reconciliations" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "loss_vip_bottle_swaps" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "loss_security_seals" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "loss_shelf_audits" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "governance_audits" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "venue_labor_schedules" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "mod_red_book_logs" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "feeder_vip_reservations" }, () => refreshAllData())
+    .on("postgres_changes", { event: "*", schema: "public", table: "feeder_promoter_ledgers" }, () => refreshAllData())
+    .on("postgres_changes", menuSubCfg, () => scheduleLossMenuAndCogsRefresh())
+    .subscribe();
+}
 
     if (!window._carbonEnergizedLossBound) {
       window._carbonEnergizedLossBound = true;
