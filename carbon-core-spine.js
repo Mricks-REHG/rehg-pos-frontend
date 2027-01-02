@@ -655,17 +655,24 @@ class CarbonCoreSpine {
   }
 
   broadcastExtensionSync(eventType, detail) {
+    const payload = {
+      source: 'CARBON_CORE_SPINE',
+      source_app: 'CARBON_CORE_SPINE',
+      eventType,
+      venueId: this.venueId,
+      venue_id: this.venueId,
+      syncToken: `${this.venueId}:${eventType}:${Date.now()}`,
+      ...(detail || {})
+    };
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       try {
-        window.dispatchEvent(new CustomEvent('carbon:spine_sync', {
-          detail: { source: 'CARBON_CORE_SPINE', eventType, venueId: this.venueId, ...detail }
-        }));
+        window.dispatchEvent(new CustomEvent('carbon:spine_sync', { detail: payload }));
       } catch (_err) {
         // Ignore non-browser environments
       }
     }
     if (this.onSyncCallback) {
-      this.onSyncCallback(eventType, detail);
+      this.onSyncCallback(eventType, payload);
     }
   }
 }
