@@ -3952,6 +3952,9 @@ async function saveLiquorSku(btnEl) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_items', filter: venueFilter }, function (p) {
           scheduleRealtimeMenuRefresh(p);
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'modifier_groups', filter: venueFilter }, function (p) {
+          scheduleRealtimeMenuRefresh(p);
+        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'venue_silent_telemetry_events', filter: venueFilter }, function (p) {
           const rec = (p && p.new) || {};
           if (String(rec.event_type || '').toUpperCase() === 'CHECK_CLOSED') {
@@ -3965,13 +3968,26 @@ async function saveLiquorSku(btnEl) {
       if (!isValidUuid(state.activeVenueUuid)) return;
       if (state._menuRtTimer) clearTimeout(state._menuRtTimer);
       state._menuRtTimer = setTimeout(async function () {
-        const [menuRows, specRows] = await Promise.all([
-          fetchScopedOrFallback('menu_items', 'created_at'),
-          fetchScopedOrFallback('bar_cocktail_specs', 'created_at')
-        ]);
-        state.menuItems = menuRows;
-        state.cocktailSpecs = specRows;
-        renderAllViews();
+        if (state._menuRtSyncing) return;
+        state._menuRtSyncing = true;
+        try {
+          const [menuRows, specRows, modRows, invRows] = await Promise.all([
+            fetchScopedOrFallback('menu_items', 'created_at'),
+            fetchScopedOrFallback('bar_cocktail_specs', 'created_at'),
+            fetchScopedOrFallback('modifier_groups', null),
+            fetchScopedOrFallback('liquor_inventory', 'updated_at')
+          ]);
+          state.menuItems = menuRows;
+          state.cocktailSpecs = specRows;
+          state.modifierGroups = modRows;
+          if (Date.now() >= state.localWriteSuppressUntil) {
+            state.liquorInventory = invRows;
+            hydrateTheoreticalPosDepletion();
+          }
+          renderAllViews();
+        } finally {
+          state._menuRtSyncing = false;
+        }
       }, 220);
     }
 
@@ -3981,6 +3997,22 @@ async function saveLiquorSku(btnEl) {
       state.realtimeTimer = setTimeout(function () {
         reconcileRealtimeCheckAndDepletion(triggerSource, payload);
       }, 280);
+    }
+    function handleBarExternalSyncEvent(ev) {
+      const detail = (ev && ev.detail) || {};
+      const src = String(detail.source_app || detail.source || '').toUpperCase();
+      if (src === 'CARBON_BAR') return;
+      const incomingVenue = String(detail.venue_id || detail.venueId || '').trim().toLowerCase();
+      const activeVenue = String(state.activeVenueUuid || '').trim().toLowerCase();
+      if (incomingVenue && activeVenue && incomingVenue !== activeVenue) return;
+      scheduleRealtimeMenuRefresh(detail);
+      scheduleRealtimeBarReconcile(detail.eventType || detail.type || 'external_sync', detail);
+    }
+
+    if (!window._carbonEnergizedBarBound) {
+      window._carbonEnergizedBarBound = true;
+      window.addEventListener('carbon:energized', handleBarExternalSyncEvent);
+      window.addEventListener('carbon:spine_sync', handleBarExternalSyncEvent);
     }
 
     async function reconcileRealtimeCheckAndDepletion() {
