@@ -2090,10 +2090,67 @@
         return origFetch(input, init);
       };
     })();
+let _posMenuChannel = null;
+    let _posMenuTimer = null;
 
+    function bindPosMenuAndBusListeners() {
+      const sb = typeof sbClient !== 'undefined' && sbClient
+        ? sbClient
+        : (typeof supabase !== 'undefined' && supabase ? supabase : null);
+      const activeVenue = typeof VENUE_ID !== 'undefined' && VENUE_ID
+        ? String(VENUE_ID).trim()
+        : '';
+
+      if (sb && typeof sb.channel === 'function' && !_posMenuChannel) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeVenue);
+        const subOpt = isUuid
+          ? { event: '*', schema: 'public', table: 'menu_items', filter: 'venue_id=eq.' + activeVenue.toLowerCase() }
+          : { event: '*', schema: 'public', table: 'menu_items' };
+
+        _posMenuChannel = sb
+          .channel('carbon-pos-menu-' + (activeVenue || 'default'))
+          .on('postgres_changes', subOpt, function () {
+            if (_posMenuTimer) clearTimeout(_posMenuTimer);
+            _posMenuTimer = setTimeout(function () {
+              if (typeof hydrateMenuAndModifiers === 'function') hydrateMenuAndModifiers();
+              if (typeof renderMenuGrid === 'function') renderMenuGrid();
+            }, 220);
+          })
+          .subscribe();
+      }
+
+      if (!window._carbonPosBusBound) {
+        window._carbonPosBusBound = true;
+        const onPosBusEvent = function (ev) {
+          const detail = (ev && ev.detail) || {};
+          const src = String(detail.source_app || detail.source || '').toUpperCase();
+          if (src === 'CARBON_POS') return;
+          if (_posMenuTimer) clearTimeout(_posMenuTimer);
+          _posMenuTimer = setTimeout(function () {
+            if (typeof hydrateMenuAndModifiers === 'function') hydrateMenuAndModifiers();
+            if (typeof renderMenuGrid === 'function') renderMenuGrid();
+          }, 220);
+        };
+        window.addEventListener('carbon:energized', onPosBusEvent);
+        window.addEventListener('carbon:spine_sync', onPosBusEvent);
+      }
+    }
+
+    (function wrapInitCarbonOSForStage3() {
+      if (typeof window.initCarbonOS !== 'function' || window._stage3InitCarbonOSWrapped) return;
+      window._stage3InitCarbonOSWrapped = true;
+      const origInitCarbonOS = window.initCarbonOS;
+      window.initCarbonOS = async function (...args) {
+        const res = await origInitCarbonOS.apply(this, args);
+        bindPosMenuAndBusListeners();
+        return res;
+      };
+    })();
+    
   (function bootCarbonTerminal() {
   if (typeof initCarbonOS === "function") initCarbonOS();
 })();
+    
   </script>
 </body>
 </html>
