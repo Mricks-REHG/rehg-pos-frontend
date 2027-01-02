@@ -919,6 +919,40 @@ function syncSubCatOptionsForForm(catSelectId, subCatSelectId, selectedSubVal) {
     .join("");
 }
 
+async function promptNewMenuSubgroup(catSelectId, subCatSelectId) {
+  if (typeof isCurrentUserMgmt === "function" && !isCurrentUserMgmt()) {
+    return showCarbonToast("🔒 Manager, MOD, Admin, or Owner required to add sub-groups.", "error");
+  }
+  const catSel = document.getElementById(catSelectId);
+  const rawSub = window.prompt("Enter new Sub-Group / Sub-Category name (e.g., DRAFT BEER, WINGS, BOURBON):");
+  if (!rawSub || !rawSub.trim()) return;
+  const catVal = String((catSel && catSel.value) || "BAR").trim().toUpperCase();
+  const deptKey = ["FOOD", "KITCHEN"].includes(catVal) ? "FOOD" : catVal === "NA_BEV" ? "NA_BEV" : "BAR";
+  const savedSub = typeof saveVenueSubgroup === "function"
+    ? await saveVenueSubgroup(deptKey, rawSub.trim())
+    : rawSub.trim().toUpperCase();
+  if (savedSub) {
+    syncSubCatOptionsForForm(catSelectId, subCatSelectId, savedSub);
+    showCarbonToast("✅ Added sub-group '" + savedSub + "' to rehg-pos-core.", "ok");
+  }
+}
+
+async function handleManagerAddCategory() {
+  if (typeof isCurrentUserMgmt === "function" && !isCurrentUserMgmt()) {
+    return showCarbonToast("🔒 Manager, MOD, Admin, or Owner required to add categories.", "error");
+  }
+  const nameInp = document.getElementById("mgr-new-cat-name");
+  const deptSel = document.getElementById("mgr-new-cat-dept");
+  const rptSel = document.getElementById("mgr-new-cat-report-bucket");
+  const rawName = nameInp ? nameInp.value.trim() : "";
+  if (!rawName) return showCarbonToast("Enter a category name first.", "warn");
+  const deptVal = deptSel ? deptSel.value : "BAR";
+  const rptVal = rptSel ? rptSel.value : rawName;
+  if (typeof addDynamicCategory === "function") {
+    const added = await addDynamicCategory(rawName, deptVal, rptVal);
+    if (added && nameInp) nameInp.value = "";
+  }
+}
 function update86Ticker() {
   const ticker = document.getElementById("eighty-six-ticker");
   if (!ticker) return;
@@ -1040,6 +1074,9 @@ function openEditMenuItemModal(itemId) {
 
 async function commitFullMenuItemEdit() {
   if (typeof isCurrentUserMgmt === "function" && !isCurrentUserMgmt()) return;
+  const activeVenueUuid = typeof resolveVenueUuidSafe === "function"
+    ? await resolveVenueUuidSafe()
+    : VENUE_ID;
   const itemId = ((document.getElementById("modal-edit-id") || {}).value) || "";
   const name = ((document.getElementById("modal-edit-name") || {}).value || "").trim();
   const cat = String(((document.getElementById("modal-edit-cat") || {}).value) || "SPIRITS").toUpperCase();
@@ -1054,6 +1091,7 @@ async function commitFullMenuItemEdit() {
   const custom_modifiers = parseInlineModifiersText(((document.getElementById("modal-edit-custom-mods") || {}).value) || "");
 
   const updates = {
+    venue_id: activeVenueUuid,
     name,
     department: ownerOnly ? "OWNER_SKIN" : isFood ? "FOOD" : "BAR",
     kds_station: isFood ? "KITCHEN" : "SERVICE_BAR",
@@ -1062,6 +1100,7 @@ async function commitFullMenuItemEdit() {
     subgroup_name: subVal,
     price,
     wholesale_cogs,
+    cost: wholesale_cogs,
     pour_oz: cat === "NA_BEV" ? 0 : pour_oz,
     liquor_bottle_name,
     modifier_group_names: selectedMods,
@@ -1078,6 +1117,94 @@ async function commitFullMenuItemEdit() {
   if (modalEl) modalEl.classList.add("hidden");
   if (typeof rehydrateMenuAndModifiersLive === "function") await rehydrateMenuAndModifiersLive();
   showCarbonToast("✅ Updated '" + name + "' & refreshed active POS skin!", "ok");
+}
+
+async function createMenuItem() {
+  if (typeof isCurrentUserMgmt === "function" && !isCurrentUserMgmt()) {
+    return showCarbonToast("Owner / Manager required.", "error");
+  }
+  const activeVenueUuid = typeof resolveVenueUuidSafe === "function"
+    ? await resolveVenueUuidSafe()
+    : VENUE_ID;
+  const name = ((document.getElementById("add-item-name") || {}).value || "").trim();
+  const category = ((document.getElementById("add-item-cat") || {}).value) || "SPIRITS";
+  const subVal = String(((document.getElementById("add-item-subcat") || {}).value) || category).toUpperCase();
+  const selectedMods = getSelectedMultiValues(document.getElementById("add-item-modgroup"));
+  const price = parseFloat(((document.getElementById("add-item-price") || {}).value) || "0") || 0;
+  const wholesale_cogs = parseFloat(((document.getElementById("add-item-cogs") || {}).value) || "0") || 0;
+  const bottleName = ((document.getElementById("add-item-bottle") || {}).value || "").trim();
+  const pourInput = parseFloat(((document.getElementById("add-item-pour") || {}).value) || "0") || 0;
+  const speed_screen_priority = parseInt(((document.getElementById("add-item-priority") || {}).value) || "10", 10) || 10;
+  const customMods = parseInlineModifiersText(((document.getElementById("add-item-custom-mods") || {}).value) || "");
+
+  if (!name) return showCarbonToast("Enter an item name.", "warn");
+
+  const catUpper = String(category).toUpperCase();
+  const ownerOnly = catUpper === "OWNER_SKIN";
+  const isFood = !ownerOnly && ["KITCHEN", "FOOD"].includes(catUpper);
+  const department = ownerOnly ? "OWNER_SKIN" : isFood ? "FOOD" : "BAR";
+  if (subVal && typeof saveVenueSubgroup === "function") {
+    await saveVenueSubgroup(department, subVal);
+  }
+  const skuCode = typeof normalizeCarbonSku === "function"
+    ? normalizeCarbonSku(bottleName, {
+        venueCode: VENUE_CODE,
+        department,
+        category,
+        name
+      })
+    : "";
+  const pour_oz =
+    isFood || catUpper === "NA_BEV"
+      ? 0
+      : pourInput > 0
+      ? pourInput
+      : catUpper.indexOf("VIP") !== -1
+      ? 25.36
+      : catUpper.indexOf("BEER") === -1
+      ? 1.5
+      : 0;
+
+  const payload = {
+    venue_id: activeVenueUuid,
+    sku_code: skuCode,
+    name,
+    department,
+    kds_station: isFood ? "KITCHEN" : "SERVICE_BAR",
+    category,
+    subcategory: subVal,
+    subgroup_name: subVal,
+    price,
+    wholesale_cogs,
+    cost: wholesale_cogs,
+    speed_screen_priority,
+    liquor_bottle_name: bottleName,
+    pour_oz,
+    modifier_group_names: selectedMods,
+    custom_modifiers: customMods,
+    is_active: true
+  };
+
+  const { error } = await safeInsertWithColumnFallback("menu_items", payload);
+  if (error) return showCarbonToast("Error adding item: " + error.message, "error");
+  if (typeof emitCarbonSuiteSyncEvent === "function") {
+    await emitCarbonSuiteSyncEvent("MENU_ITEM_CREATED", payload);
+  }
+
+  if (typeof rehydrateMenuAndModifiersLive === "function") await rehydrateMenuAndModifiersLive();
+  if (activeMenuCategory === "FLOOR_MAP" && typeof setMenuCategory === "function") {
+    setMenuCategory("ALL");
+  } else if (typeof renderMenuGrid === "function") {
+    renderMenuGrid();
+  }
+
+  ["add-item-name", "add-item-price", "add-item-cogs", "add-item-bottle", "add-item-pour", "add-item-custom-mods"].forEach(
+    (id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    }
+  );
+  showCarbonToast("✅ '" + name + "' saved & immediately live on active POS skin!", "ok");
 }
 
 async function saveMenuItemEdits(itemId) {
