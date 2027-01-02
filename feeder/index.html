@@ -1418,11 +1418,9 @@ function applyDiyHandoffProfileFromUrl() {
           updateConnectionPill(true);
         } catch (err) {
           state.sbConnected = false;
-          updateConnectionPill(false);
         }
       } else {
         state.sbConnected = false;
-        updateConnectionPill(false);
       }
     }
 
@@ -1995,7 +1993,7 @@ const staffBucketGuests = state.staffRoster.reduce(
         netPnlContribution
       };
     }
-    // === END OF PART 5 ===
+ 
     // =========================================================================
     // SILENT REAL-TIME P&L + CARBON LOSS DOVETAIL SYNC
     // =========================================================================
@@ -2033,8 +2031,6 @@ const staffBucketGuests = state.staffRoster.reduce(
         );
         if (pill) pill.textContent = 'P&L + Loss Sync: LIVE (' + state.venueId + ')';
       } catch (e) {
-        if (pill) pill.textContent = 'P&L + Loss Sync: LOCAL BUFFER';
-      }
     }
 
     async function silentLogShrinkageAuditVariance(title, varianceDollars, notesStr) {
@@ -2618,42 +2614,50 @@ const bPanel = document.getElementById('diy-six-bucket-panel');
       showToast('Staged "' + pkgName + '" in C-Suite POS Push Queue!', 'success');
     }
 
-    async function approveCampaignOrPushToPos(campId, pushToLivePos = false) {
-      if (state.role !== 'OWNER') {
-        showToast('Sovereign Owner PIN required for C-Suite approval & live POS push.', 'warn');
-        return;
-      }
+   async function approveCampaignOrPushToPos(campId, pushToLivePos = false) {
+  if (state.role !== "OWNER") {
+    showToast("Sovereign Owner PIN required for C-Suite approval & live POS push.", "warn");
+    return;
+  }
+  if (!state.sb) {
+    showToast("Active rehg-pos-core connection required for POS push.", "error");
+    return;
+  }
 
-      const camp = state.feederCampaigns.find(c => String(c.id) === String(campId));
-      if (!camp) return;
+  const camp = state.feederCampaigns.find((c) => String(c.id) === String(campId));
+  if (!camp) return;
 
-      let nextStatus = 'APPROVED';
-      if (pushToLivePos && camp.campaign_type === 'POS_PACKAGE') {
-        // 1-Click Live Push to rehg-pos-core.menu_items
-        const menuPayload = {
-          name: camp.campaign_name,
-          category: camp.pos_screen_target === 'VIP_SCREEN' ? 'VIP Bottle & Rituals' : 'Promos & Packages',
-          price: Number(camp.package_price) || 0,
-          cost: Number(camp.package_cogs) || 0,
-          pos_screen: camp.pos_screen_target || 'VIP_SCREEN',
-          is_active: true,
-          feeder_campaign_id: String(camp.id)
-        };
-        await safeInsertRecord('menu_items', menuPayload, ['pos_screen', 'feeder_campaign_id', 'cost', 'is_active', 'venue_id']);
-        nextStatus = 'LIVE_POS';
-      }
+  let nextStatus = "APPROVED";
+  if (pushToLivePos && camp.campaign_type === "POS_PACKAGE") {
+    const pkgCat = camp.package_category || (camp.pos_screen_target === "VIP_SCREEN" ? "VIP Bottle & Rituals" : "Promos & Packages");
+    const menuPayload = {
+      venue_id: state.venueId,
+      name: camp.campaign_name,
+      category: pkgCat,
+      subcategory: pkgCat,
+      subgroup_name: pkgCat,
+      price: Number(camp.package_price) || 0,
+      cost: Number(camp.package_cogs) || 0,
+      wholesale_cogs: Number(camp.package_cogs) || 0,
+      pos_screen: camp.pos_screen_target || "VIP_SCREEN",
+      is_active: true,
+      feeder_campaign_id: String(camp.id)
+    };
+    await safeInsertRecord("menu_items", menuPayload);
+    nextStatus = "LIVE_POS";
+  }
 
-      await safeUpdateRecord('feeder_campaigns', campId, { approval_status: nextStatus });
-      camp.approval_status = nextStatus;
-      renderAllTabs();
+  await safeUpdateRecord("feeder_campaigns", campId, { approval_status: nextStatus });
+  camp.approval_status = nextStatus;
+  renderAllTabs();
 
-      showToast(
-        nextStatus === 'LIVE_POS'
-          ? 'Pushed "' + camp.campaign_name + '" live to rehg-pos-core.menu_items (' + (camp.pos_screen_target || 'VIP_SCREEN') + ')!'
-          : 'C-Suite Approved "' + camp.campaign_name + '"!',
-        'success'
-      );
-    }
+  showToast(
+    nextStatus === "LIVE_POS"
+      ? 'Pushed "' + camp.campaign_name + '" live to rehg-pos-core.menu_items (' + (camp.pos_screen_target || "VIP_SCREEN") + ")!"
+      : 'C-Suite Approved "' + camp.campaign_name + '"!',
+    "success"
+  );
+}
 
     async function rejectCampaignItem(campId) {
       if (state.role !== 'OWNER') return;
