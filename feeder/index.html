@@ -1788,25 +1788,33 @@ applyDiyHandoffProfileFromUrl();
         showToast('Synced multi-tenant telemetry for ' + state.venueId, 'success');
       }
     }
+    
+const DEFAULT_SUPABASE_KEY = DEFAULT_SUPABASE_ANON_KEY;
 
-    function bindRealtimeConciergeStream() {
-      if (!state.sb) return;
-      try {
-        if (state.realtimeSub) {
-          state.sb.removeChannel(state.realtimeSub);
-          state.realtimeSub = null;
-        }
-        state.realtimeSub = state.sb
-          .channel('feeder_live_' + state.venueId)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'vip_reservations' }, () => refreshAllTelemetry(false))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'feeder_campaigns' }, () => refreshAllTelemetry(false))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'promoter_ledgers' }, () => refreshAllTelemetry(false))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => refreshAllTelemetry(false))
-          .subscribe();
-      } catch (e) {
-        // Non-blocking realtime subscription
-      }
+function bindRealtimeConciergeStream() {
+  if (!state.sb) return;
+  try {
+    if (state.realtimeSub) {
+      state.sb.removeChannel(state.realtimeSub);
+      state.realtimeSub = null;
     }
+    const scopeVal = String(state.venueId || "").trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(scopeVal);
+    const menuFilter = isUuid
+      ? { event: "*", schema: "public", table: "menu_items", filter: "venue_id=eq." + scopeVal.toLowerCase() }
+      : { event: "*", schema: "public", table: "menu_items" };
+
+    state.realtimeSub = state.sb
+      .channel("feeder_live_" + scopeVal)
+      .on("postgres_changes", { event: "*", schema: "public", table: "vip_reservations" }, () => refreshAllTelemetry(false))
+      .on("postgres_changes", { event: "*", schema: "public", table: "feeder_campaigns" }, () => refreshAllTelemetry(false))
+      .on("postgres_changes", { event: "*", schema: "public", table: "promoter_ledgers" }, () => refreshAllTelemetry(false))
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => refreshAllTelemetry(false))
+      .on("postgres_changes", menuFilter, () => scheduleFeederMenuAndCogsSync())
+      .subscribe();
+  } catch (_e) {}
+}
+    
     let _feederBusTimer = null;
     let _feederBusSyncing = false;
 
