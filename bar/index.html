@@ -1478,7 +1478,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
         }
       });
       state.liquorInventory = Array.from(seen.values());
-      renderAllViews();
+      ;
       notify('Started Inventory accumulation across Tabs 02, 03 & 04 using dynamic SKUs', 'ok');
     }
 
@@ -1533,7 +1533,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
         state.queuedBarInvoiceUploads = [];
         const box = document.getElementById('bar-uploaded-invoices-list');
         if (box) box.textContent = '0 invoice images queued for Owner Portal submission.';
-        renderAllViews();
+        ;
         notify('Submitted inventory & invoice images to Owner Portal and energized live sync', 'ok');
       });
     }
@@ -1663,7 +1663,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       const overlay = document.getElementById('pin-gate-overlay');
       if (overlay) overlay.classList.add('hidden');
       applyRoleIsolationUI();
-      renderAllViews();
+      ;
       notify(
         state.role === 'OWNER'
           ? 'Sovereign Owner C-Suite Unlocked — Live POS Push & Shrinkage/Sleeper Active'
@@ -1782,7 +1782,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
           state.prepCitrusLogs = [];
           state.lossAudits = [];
           syncConfigInputsFromState();
-          renderAllViews();
+          ;
           if (connPill) {
             connPill.innerHTML = '<span class="w-2 h-2 rounded-full bg-bourbon"></span>AWAITING VENUE UUID';
           }
@@ -1857,7 +1857,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
         hydrateTheoreticalPosDepletion();
         await discoverDistinctVenues();
         syncConfigInputsFromState();
-        renderAllViews();
+        ;
         await installBarRealtimeChannel();
         if (window.CarbonTrojanEnergizer) await window.CarbonTrojanEnergizer.flushOutbox();
 
@@ -1925,7 +1925,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       document.querySelectorAll('.bar-tab-btn').forEach(function (btn) {
         btn.classList.toggle('tab-btn-active', btn.getAttribute('data-tab') === tabId);
       });
-      renderAllViews();
+      ;
     }
 
    function updateIngestionModeUI() {
@@ -1951,7 +1951,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
 
 function setIngestionMode(_mode) {
   updateIngestionModeUI();
-  renderAllViews();
+  ;
 }
     function setPnlPeriod(period) {
       state.pnlPeriod = period;
@@ -1963,7 +1963,7 @@ function setIngestionMode(_mode) {
       });
       const customBox = document.getElementById('custom-date-range');
       if (customBox) customBox.classList.toggle('hidden', period !== 'CUSTOM');
-      renderAllViews();
+      ;
     }
 
     function getNetSalableOz(containerType, rawContainerOz) {
@@ -2378,7 +2378,7 @@ function setIngestionMode(_mode) {
       syncConfigInputsFromState();
       await persistGuardrailsSilent();
       recomputeLocalSpecMargins();
-      renderAllViews();
+      ;
       notify('Active Owner Guardrails updated (' + pct(state.guardrails.bar_pour_target_pct) + ' Bar / ' + pct(state.guardrails.vip_bottle_target_pct) + ' VIP)', 'ok');
     }
 
@@ -2389,7 +2389,7 @@ function setIngestionMode(_mode) {
       syncConfigInputsFromState();
       await persistGuardrailsSilent();
       recomputeLocalSpecMargins();
-      renderAllViews();
+      ;
       notify('Restored REHG Recommended Guardrails (14.0% Bar / 8.0% VIP)', 'ok');
     }
 
@@ -2487,35 +2487,35 @@ function recalcSkuPreview() {
           (vipPrice > 0 ? '(Proposed: ' + pct(actualVipPct) + ')' : '') + '</div>';
     }
 
-    
 function editLiquorSku(key) {
   const sku = (state.liquorInventory || []).find(function (r) {
-    return String(r.id || '') === String(key) || String(r.sku_code || '') === String(key) || String(r.brand_name || '') === String(key);
+    return String(r.id || "") === String(key) || String(r.sku_code || "") === String(key) || String(r.brand_name || "") === String(key);
   });
   if (!sku) return;
-  if (typeof switchTab === 'function') switchTab('tab-2');
+  if (typeof switchTab === "function") switchTab("tab-2");
   const setVal = function (id, val) {
     const el = document.getElementById(id);
     if (el && val !== undefined && val !== null) el.value = String(val);
   };
-  setVal('sku-brand-name', sku.brand_name || '');
-  setVal('sku-code-input', sku.sku_code || '');
-  setVal('sku-container-type', sku.container_type || '750ML');
-  setVal('sku-unit-cost', sku.unit_cost != null ? sku.unit_cost : '');
-  setVal('sku-max-units-case', sku.units_per_case != null ? sku.units_per_case : 12);
-  setVal('sku-par-units', sku.par_units != null ? sku.par_units : 0);
-  setVal('sku-pour-oz', sku.standard_pour_oz != null ? sku.standard_pour_oz : 1.5);
-  setVal('sku-bar-price', sku.standard_pour_price != null ? sku.standard_pour_price : 0);
-  setVal('sku-vip-price', sku.vip_bottle_price != null ? sku.vip_bottle_price : 0);
-  setVal('sku-category-bucket', sku.category_bucket || 'WELL_SPIRITS');
-  setVal('sku-spirit-family', sku.spirit_family || 'LIQUOR');
-  setVal('sku-sub-category', sku.sub_category || sku.spirit_family || '');
-  setVal('sku-storage-zone', sku.storage_zone || 'MAIN_BAR');
-  setVal('sku-vendor-name', sku.vendor_name || '');
-  if (typeof renderSkuMathPreview === 'function') renderSkuMathPreview();
-  const formEl = document.getElementById('sku-brand-name');
-  if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (typeof notify === 'function') notify('Loaded ' + (sku.brand_name || 'SKU') + ' for editing', 'info');
+  setVal("sku-brand-name", sku.brand_name || "");
+  setVal("sku-code-input", sku.sku_code || "");
+  setVal("sku-container-type", sku.container_type || "750ML");
+  setVal("sku-unit-cost", sku.unit_cost != null ? sku.unit_cost : "");
+  setVal("sku-units-case", sku.units_per_case != null ? sku.units_per_case : 12);
+  setVal("sku-par-units", sku.par_units != null ? sku.par_units : 0);
+  setVal("sku-pour-oz", sku.standard_pour_oz != null ? sku.standard_pour_oz : 1.5);
+  setVal("sku-bar-price", sku.standard_pour_price != null ? sku.standard_pour_price : 0);
+  setVal("sku-vip-price", sku.vip_bottle_price != null ? sku.vip_bottle_price : 0);
+  setVal("sku-category-bucket", sku.category_bucket || "WELL_SPIRITS");
+  setVal("sku-spirit-family", sku.spirit_family || "LIQUOR");
+  setVal("sku-sub-category", sku.sub_category || sku.spirit_family || "");
+  setVal("sku-storage-zone", sku.storage_zone || "MAIN_BAR");
+  setVal("sku-vendor-name", sku.vendor_name || "");
+  if (typeof recalcSkuPreview === "function") recalcSkuPreview();
+if (typeof renderAllViews === "function") renderAllViews();
+  const formEl = document.getElementById("sku-brand-name");
+  if (formEl) formEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (typeof notify === "function") notify("Loaded " + (sku.brand_name || "SKU") + " for editing", "info");
 }
 
 async function deleteLiquorSku(key, btnEl) {
@@ -3806,7 +3806,7 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
       return withAsyncLock('save-vault-cfg', btnEl, '⏳ Saving Config...', async function () {
         const rawVenueInput = sanitizeVenueId(document.getElementById('cfg-venue-id').value);
         const nextUrl = String(document.getElementById('cfg-sb-url').value || DEFAULT_SUPABASE_URL).trim();
-        const nextKey = String(document.getElementById('cfg-sb-key').value || DEFAULT_SUPABASE_KEY).trim();
+      const nextKey = String(document.getElementById("cfg-sb-key").value || DEFAULT_SUPABASE_ANON_KEY).trim();
 
         state.sbUrl = nextUrl;
         state.sbKey = nextKey;
@@ -3874,14 +3874,6 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
           '</tr>';
         }).join('');
       }
-    }
-
-    function renderAllViews() {
-      renderTab1();
-      renderTab2();
-      renderTab3();
-      renderTab4();
-      renderTab5();
     }
 
     // =========================================================================
@@ -4269,11 +4261,6 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
       }
     }
 
-    const _origRenderAllViews = renderAllViews;
-    renderAllViews = function () {
-      _origRenderAllViews();
-      renderDiyEnginePanels();
-    };
     window.renderBarModulePanel = renderAllViews;
 window.refreshBarEngineView = renderAllViews;
 window.loadBarGuardrails = function () { return refreshAllData(false); };
@@ -4372,42 +4359,6 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
         q.push(entry);
         writeOutbox(q);
       }
-    }
-
-    async function getModuleEntitlements() {
-      const activeVenueUuid = resolveVenueId();
-      const sb = resolveDbClient();
-      const installerOpen = typeof isInstallerSessionActive !== "undefined" && Boolean(isInstallerSessionActive);
-      const baseState = {
-        venue_id: activeVenueUuid,
-        bar_enabled: installerOpen,
-        kitchen_enabled: installerOpen,
-        loss_enabled: installerOpen,
-        feeder_enabled: installerOpen,
-        plan_tier: installerOpen ? "INSTALLER_1985" : "POS_CORE_DAY1"
-      };
-      if (!sb || !activeVenueUuid) return baseState;
-
-      try {
-        const [entRes, modRes] = await Promise.all([
-          sb.from("venue_entitlements").select("*").eq("venue_id", activeVenueUuid).maybeSingle(),
-          sb.from("venue_module_entitlements").select("*").eq("venue_id", activeVenueUuid).maybeSingle()
-        ]);
-        const merged = Object.assign(
-          {},
-          baseState,
-          (entRes && !entRes.error && entRes.data) || {},
-          (modRes && !modRes.error && modRes.data) || {}
-        );
-        if (installerOpen) {
-          merged.bar_enabled = true;
-          merged.kitchen_enabled = true;
-          merged.loss_enabled = true;
-          merged.feeder_enabled = true;
-        }
-        return merged;
-      } catch (_e) {}
-      return baseState;
     }
 
     function detectDaypart(isoStr) {
@@ -4596,17 +4547,6 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
       if (typeof installBarRealtimeChannel === 'function') {
         installBarRealtimeChannel();
       }
-    }
-
-if (!window._carbonEnergizedBarBound) {
-      window._carbonEnergizedBarBound = true;
-      window.addEventListener('carbon:energized', function (ev) {
-        const meta = (ev && ev.detail) || {};
-        if (String(meta.source_app || '').toUpperCase() === 'CARBON_BAR') return;
-        if (typeof scheduleRealtimeBarReconcile === 'function') {
-          scheduleRealtimeBarReconcile('carbon:energized', meta);
-        }
-      });
     }
 
     window.CarbonTrojanEnergizer = {
