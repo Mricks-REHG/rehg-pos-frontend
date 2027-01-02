@@ -209,6 +209,195 @@ class CarbonCoreSpine {
     this.modRulesByGroup.set(ruleId, rule);
     return rule;
   }
+  
+  getModifiersForCategoryAndSubcategory(category, subCategory) {
+    const catNorm = normalizeLabel(category).toUpperCase();
+    const subNorm = normalizeLabel(subCategory).toUpperCase();
+    const allRules = Array.from(this.modRulesByGroup.values()).filter(
+      (r) => String(r.venue_id || this.venueId) === String(this.venueId)
+    );
+
+    const isBeer =
+      catNorm.indexOf("BEER") !== -1 ||
+      subNorm.indexOf("BEER") !== -1 ||
+      subNorm.indexOf("DRAFT") !== -1;
+
+    return allRules.filter((rule) => {
+      const ruleCat = normalizeLabel(rule.category || rule.modifier_sheet || "").toUpperCase();
+      const ruleSub = normalizeLabel(rule.sub_category || rule.subcategory || rule.modifier_group || "").toUpperCase();
+      const ruleName = normalizeLabel(rule.modifier_name || "").toUpperCase();
+
+      if (isBeer) {
+        const beerMatch =
+          ruleSub.indexOf("BEER") !== -1 ||
+          ruleSub.indexOf("DRAFT") !== -1 ||
+          ruleCat.indexOf("BEER") !== -1 ||
+          ruleName.indexOf("BEER") !== -1 ||
+          ruleName.indexOf("PINT") !== -1 ||
+          ruleName.indexOf("DRAFT") !== -1;
+        if (!beerMatch) return false;
+      }
+
+      if (subNorm && ruleSub && ruleSub !== "DEFAULT" && ruleSub !== "GENERAL") {
+        if (ruleSub !== subNorm && ruleSub.indexOf(subNorm) === -1 && subNorm.indexOf(ruleSub) === -1) {
+          return false;
+        }
+      }
+
+      if (catNorm && ruleCat && ruleCat !== "GENERAL" && ruleCat !== "ALL") {
+        const catCompatible =
+          ruleCat === catNorm ||
+          (catNorm === "BAR" && ["SPIRITS", "COCKTAILS", "BEER", "WINE", "CHAMPAGNE", "LIQUOR"].some((k) => ruleCat.indexOf(k) !== -1)) ||
+          ((catNorm === "FOOD" || catNorm === "KITCHEN") && ["FOOD", "KITCHEN", "WING", "BURGER", "TACO", "SIDE", "ENTREE"].some((k) => ruleCat.indexOf(k) !== -1));
+        if (!catCompatible) return false;
+      }
+
+      return true;
+    });
+  }
+
+  async hydrateFromSupabase(sbClient, venueId) {
+    const client = sbClient || this.sbClient;
+    const targetVenue = String(venueId || this.venueId || "").trim();
+    if (!client || !targetVenue) return { items: [], skus: [], modRules: [] };
+    this.sbClient = client;
+    this.venueId = targetVenue;
+
+    const [itemsRes, skusRes, modsRes] = await Promise.all([
+      client.from("menu_items").select("*").eq("venue_id", targetVenue),
+      client.from("inventory_skus").select("*").eq("venue_id", targetVenue),
+      client.from("modifier_groups").select("*").eq("venue_id", targetVenue)
+    ]);
+
+    this.items.clear();
+    this.skus.clear();
+    this.modRulesByGroup.clear();
+
+    if (!itemsRes.error && Array.isArray(itemsRes.data)) {
+      itemsRes.data.forEach((row) => {
+        if (!row) return;
+        const id = String(row.id || row.item_id || row.sku_code || "");
+        if (!id) return;
+        this.items.set(id, Object.assign({}, row, {
+          item_id: id,
+          venue_id: targetVenue,
+          category: normalizeLabel(row.category || "GENERAL"),
+          sub_category: normalizeLabel(row.subcategory || row.subgroup_name || row.sub_category || "")
+        }));
+      });
+    }
+
+    if (!skusRes.error && Array.isArray(skusRes.data)) {
+      skusRes.data.forEach((s) => {
+        if (!s) return;
+        const sid = String(s.sku_id || s.id || s.sku_code || "");
+        if (sid) this.skus.set(sid, Object.assign({}, s, { sku_id: sid, venue_id: targetVenue }));
+      });
+    }
+
+    if (!modsRes.error && Array.isArray(modsRes.data)) {
+      modsRes.data.forEach((grp) => {
+        const gCat = normalizeLabel(grp.category || grp.department || "GENERAL");
+        const gSub = normalizeLabel(grp.subcategory || grp.subgroup_name || grp.group_name || "DEFAULT");
+        const opts = Array.isArray(grp.options) ? grp.options : [];
+        opts.forEach((opt) => {
+          const rule = this.upsertModifierRule({
+            mod_rule_id: grp.id ? `${grp.id}::${opt.name || ""}` : undefined,
+            venue_id: targetVenue,
+            modifier_sheet: gCat,
+            modifier_group: gSub,
+            modifier_name: opt.name || opt.modifier_name || "",
+            price_adjustment: opt.price ?? opt.price_adjustment ?? 0,
+            modifier_cost_adj: opt.cogs ?? opt.modifier_cost_adj ?? 0,
+            depletion_multiplier: opt.pour_mult ?? opt.depletion_multiplier ?? 1,
+            target_sku_id: opt.target_sku_id || null
+          });
+          if (rule) {
+            rule.category = gCat;
+            rule.sub_category = gSub;
+          }
+        });
+      });
+    }
+
+    this.persistToStorage();
+    return {
+      items: Array.from(this.items.values()),
+      skus: Array.from(this.skus.values()),
+      modRules: Array.from(this.modRulesByGroup.values())
+    };
+  }
+
+  async persistToSupabase(sbClient, payload) {
+    const client = sbClient || this.sbClient;
+    const targetVenue = String((payload && payload.venue_id) || this.venueId || "").trim();
+    if (!client || !targetVenue || !payload || !payload.item) return null;
+    this.sbClient = client;
+    this.venueId = targetVenue;
+
+    const item = Object.assign({}, payload.item, {
+      venue_id: targetVenue,
+      category: normalizeLabel(payload.item.category || "GENERAL"),
+      subcategory: normalizeLabel(payload.item.sub_category || payload.item.subcategory || ""),
+      subgroup_name: normalizeLabel(payload.item.sub_category || payload.item.subcategory || "")
+    });
+
+    const menuDbRow = {
+      venue_id: targetVenue,
+      sku_code: item.item_code || item.sku_code || item.item_id,
+      name: item.item_name,
+      department: item.menu_group || item.department || "BAR",
+      kds_station: item.kds_or_station || "SERVICE_BAR",
+      category: item.category,
+      subcategory: item.subcategory,
+      subgroup_name: item.subgroup_name,
+      price: Number(item.base_price || 0),
+      wholesale_cogs: Number(item.base_theo_cost || 0),
+      cost: Number(item.base_theo_cost || 0),
+      pour_oz: Number(item.pour_oz || 0),
+      speed_screen_priority: Number(item.speed_screen_priority || 10),
+      modifier_group_names: Array.isArray(item.modifier_group_names) ? item.modifier_group_names : [],
+      custom_modifiers: Array.isArray(item.custom_modifiers) ? item.custom_modifiers : [],
+      is_active: item.is_active !== false,
+      updated_at: new Date().toISOString()
+    };
+
+    const existingQuery = await client
+      .from("menu_items")
+      .select("id")
+      .eq("venue_id", targetVenue)
+      .ilike("name", item.item_name)
+      .limit(1);
+
+    let savedMenuRow = null;
+    if (!existingQuery.error && existingQuery.data && existingQuery.data[0] && existingQuery.data[0].id) {
+      const upd = await client.from("menu_items").update(menuDbRow).eq("id", existingQuery.data[0].id).select().maybeSingle();
+      if (!upd.error) savedMenuRow = upd.data;
+    } else {
+      const ins = await client.from("menu_items").insert(menuDbRow).select().maybeSingle();
+      if (!ins.error) savedMenuRow = ins.data;
+    }
+
+    for (const sku of Array.from(this.skus.values())) {
+      if (String(sku.venue_id || targetVenue) !== targetVenue) continue;
+      await client.from("inventory_skus").upsert({
+        venue_id: targetVenue,
+        sku_code: sku.sku_code || sku.sku_id,
+        item_name: sku.item_name,
+        category: sku.category,
+        subcategory: sku.sub_category || "",
+        subgroup_name: sku.sub_category || "",
+        ap_cost: Number(sku.ap_unit_cost || 0),
+        ep_unit_cost: Number(sku.ep_unit_cost || 0),
+        trim_yield_pct: Number(sku.trim_yield_pct || 100),
+        cook_yield_pct: Number(sku.cook_yield_pct || 100),
+        on_hand_qty: Number(sku.on_hand_qty || 0),
+        updated_at: new Date().toISOString()
+      });
+    }
+
+    return savedMenuRow;
+  }
 
   // Instant POS Item Load -> Activates Inventory, Sales & COGS Tracking Across Extensions
   loadPosItemIntoSpine(payload) {
