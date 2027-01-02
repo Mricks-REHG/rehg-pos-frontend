@@ -1038,7 +1038,6 @@
             </button>
           </div>
         </div>
-      </div>
         <div class="xl:col-span-5 carbon-card rounded-2xl p-5 space-y-3">
           <div class="border-b border-titanium pb-3">
             <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">Supabase Vault Endpoint & Anon Key</h3>
@@ -1478,7 +1477,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
         }
       });
       state.liquorInventory = Array.from(seen.values());
-      ;
+
       notify('Started Inventory accumulation across Tabs 02, 03 & 04 using dynamic SKUs', 'ok');
     }
 
@@ -1533,7 +1532,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
         state.queuedBarInvoiceUploads = [];
         const box = document.getElementById('bar-uploaded-invoices-list');
         if (box) box.textContent = '0 invoice images queued for Owner Portal submission.';
-        ;
+        
         notify('Submitted inventory & invoice images to Owner Portal and energized live sync', 'ok');
       });
     }
@@ -1663,7 +1662,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       const overlay = document.getElementById('pin-gate-overlay');
       if (overlay) overlay.classList.add('hidden');
       applyRoleIsolationUI();
-      ;
       notify(
         state.role === 'OWNER'
           ? 'Sovereign Owner C-Suite Unlocked — Live POS Push & Shrinkage/Sleeper Active'
@@ -1782,7 +1780,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
           state.prepCitrusLogs = [];
           state.lossAudits = [];
           syncConfigInputsFromState();
-          ;
           if (connPill) {
             connPill.innerHTML = '<span class="w-2 h-2 rounded-full bg-bourbon"></span>AWAITING VENUE UUID';
           }
@@ -1857,7 +1854,7 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
         hydrateTheoreticalPosDepletion();
         await discoverDistinctVenues();
         syncConfigInputsFromState();
-        ;
+  
         await installBarRealtimeChannel();
         if (window.CarbonTrojanEnergizer) await window.CarbonTrojanEnergizer.flushOutbox();
 
@@ -1925,7 +1922,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
       document.querySelectorAll('.bar-tab-btn').forEach(function (btn) {
         btn.classList.toggle('tab-btn-active', btn.getAttribute('data-tab') === tabId);
       });
-      ;
     }
 
    function updateIngestionModeUI() {
@@ -1951,7 +1947,6 @@ if (!isValidUuid(state.activeVenueUuid) && state.venuesCatalog.length > 0) {
 
 function setIngestionMode(_mode) {
   updateIngestionModeUI();
-  ;
 }
     function setPnlPeriod(period) {
       state.pnlPeriod = period;
@@ -1963,7 +1958,6 @@ function setIngestionMode(_mode) {
       });
       const customBox = document.getElementById('custom-date-range');
       if (customBox) customBox.classList.toggle('hidden', period !== 'CUSTOM');
-      ;
     }
 
     function getNetSalableOz(containerType, rawContainerOz) {
@@ -2378,7 +2372,6 @@ function setIngestionMode(_mode) {
       syncConfigInputsFromState();
       await persistGuardrailsSilent();
       recomputeLocalSpecMargins();
-      ;
       notify('Active Owner Guardrails updated (' + pct(state.guardrails.bar_pour_target_pct) + ' Bar / ' + pct(state.guardrails.vip_bottle_target_pct) + ' VIP)', 'ok');
     }
 
@@ -2389,7 +2382,6 @@ function setIngestionMode(_mode) {
       syncConfigInputsFromState();
       await persistGuardrailsSilent();
       recomputeLocalSpecMargins();
-      ;
       notify('Restored REHG Recommended Guardrails (14.0% Bar / 8.0% VIP)', 'ok');
     }
 
@@ -2519,24 +2511,24 @@ if (typeof renderAllViews === "function") renderAllViews();
 }
 
 async function deleteLiquorSku(key, btnEl) {
-  const idx = (state.liquorInventory || []).findIndex(function (r) {
-    return String(r.id || '') === String(key) || String(r.sku_code || '') === String(key) || String(r.brand_name || '') === String(key);
-  });
-  if (idx === -1) return;
-  const sku = state.liquorInventory[idx];
-  const label = sku.brand_name || sku.sku_code || 'this SKU';
-  if (!window.confirm('Delete "' + label + '" from liquor inventory?')) return;
-  if (typeof markLocalInventoryWrite === 'function') markLocalInventoryWrite();
-  state.liquorInventory.splice(idx, 1);
-  if (typeof sbClient !== 'undefined' && sbClient && sku.id && !String(sku.id).startsWith('local-') && !String(sku.id).startsWith('bulk-')) {
-    try {
-      await sbClient.from('liquor_inventory').delete().eq('id', sku.id);
-    } catch (err) {
-      console.warn('Supabase delete fallback:', err);
+  return withAsyncLock('delete-sku-' + key, btnEl, '⏳ Deleting...', async function () {
+    const idx = (state.liquorInventory || []).findIndex(function (r) {
+      return String(r.id || '') === String(key) || String(r.sku_code || '') === String(key) || String(r.brand_name || '') === String(key);
+    });
+    if (idx === -1) return;
+    const sku = state.liquorInventory[idx];
+    const label = sku.brand_name || sku.sku_code || 'this SKU';
+    if (!window.confirm('Delete "' + label + '" from liquor inventory?')) return;
+    markLocalInventoryWrite();
+    state.liquorInventory.splice(idx, 1);
+    if (state.sb && sku.id && !/^(local-|spec-|po-|rcv-|prep-|bulk-)/.test(String(sku.id))) {
+      try {
+        await state.sb.from('liquor_inventory').delete().eq('id', sku.id);
+      } catch (_err) {}
     }
-  }
-  if (typeof renderAll === 'function') renderAll();
-  if (typeof notify === 'function') notify('Deleted ' + label, 'success');
+    renderAllViews();
+    notify('Deleted ' + label, 'ok');
+  });
 }
     
 async function saveLiquorSku(btnEl) {
@@ -3768,7 +3760,7 @@ window.loadBarGuardrails = function () { return refreshAllData(false); };
 
       renderBatchScaler();
     }
-// === END OF PART 7 ===
+
     // =========================================================================
     // TAB 5 — BAR LABOR PACING, BULK CSV IMPORTER & SOVEREIGN VAULT CONFIG
     // =========================================================================
