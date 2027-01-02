@@ -1804,19 +1804,6 @@ feederReservations: [],
   lastPlaybookSmsText: ''
 };
 
-function applyDiySnapshotFallback() {
-  if (typeof loadSavedDiyLossSnapshot !== 'function') return;
-  const snap = loadSavedDiyLossSnapshot();
-  if (!snap) return;
-  if (snap.safeAudit) {
-    state.posCcTips = Number(snap.safeAudit.posCcTips ?? state.posCcTips ?? 0);
-    state.paidCcTips = Number(snap.safeAudit.paidCcTips ?? state.paidCcTips ?? 0);
-  }
-  if (Array.isArray(snap.vipDepositRows) && snap.vipDepositRows.length) state.vipDepositRows = snap.vipDepositRows;
-  if (Array.isArray(snap.chargebackRows) && snap.chargebackRows.length) state.chargebackRows = snap.chargebackRows;
-  if (Array.isArray(snap.staffRiskRoster) && snap.staffRiskRoster.length) state.staffRiskRoster = snap.staffRiskRoster;
-}
-
 async function persistDiyLossBridgeSnapshot() {
   if (typeof syncDiyLossSnapshot !== 'function') return;
   await syncDiyLossSnapshot({
@@ -2033,7 +2020,6 @@ async function persistDiyLossBridgeSnapshot() {
         if (tab46El) tab46El.classList.add('hidden');
         if (tab47El) tab47El.classList.add('hidden');
         modWorkspace.classList.remove('hidden');
-        document.getElementById('csv-bridge-banner').classList.add('hidden');
         renderModBlindShelfGrid();
         renderModScheduleList();
       } else {
@@ -2254,7 +2240,6 @@ async function fetchScopedOrFallback(tableName, orderCol = null, shiftDateCol = 
     // 6. FORENSIC FORMULA ENGINES & RENDERERS (TABS 4.1 -> 4.7)
     // =========================================================================
    function renderAllForensicViews() {
-  applyDiySnapshotFallback();
   const lblSingle = document.getElementById('label-single-limit');
   const lblCeiling = document.getElementById('label-shift-ceiling');
   if (lblSingle) lblSingle.textContent = fmtCurrency(state.singleLimit);
@@ -3713,7 +3698,50 @@ window.loadLossAudits = refreshAllData;
       a.download = `CARBON_LOSS_Executive_Waterfall_${state.venueId}_${startIso}_to_${endIso}.csv`;
       a.click();
     }
+function exportPackagingCsv() {
+      const rows = getPackagingShelfRows();
+      const { startIso, endIso } = getActiveDateRange();
+      const header = 'SKU_Code,Item_Name,Category,Unit_COGS,Opening_Stock,Vendor_Deliveries,POS_Theo_Burn,Physical_Shelf_Count,Par_Level\n';
+      const body = rows.map((r) => [
+        esc(r.sku_code || ''),
+        `"${String(r.item_name || '').replace(/"/g, '""')}"`,
+        esc(r.packaging_category || ''),
+        Number(r.unit_cogs || 0).toFixed(4),
+        Number(r.opening_stock || 0),
+        Number(r.vendor_deliveries || 0),
+        Number(r.pos_theoretical_burn || 0),
+        r.physical_shelf_count ?? '',
+        Number(r.par_level || 0)
+      ].join(',')).join('\n');
+      const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CARBON_LOSS_Packaging_${state.venueId}_${startIso}_to_${endIso}.csv`;
+      a.click();
+    }
 
+    function exportLaborScheduleCsv() {
+      const { dayparts } = computeLaborVsRevenueAnalytics();
+      const { startIso, endIso } = getActiveDateRange();
+      const header = 'Daypart,Gross_Revenue,Net_Sales,Scheduled_Hours,Scheduled_Cost,Actual_Hours,Actual_Cost,Hours_Variance,SPLH,Labor_Pct_Net\n';
+      const body = dayparts.map((d) => [
+        `"${String(d.label || d.key).replace(/"/g, '""')}"`,
+        Number(d.gross || 0).toFixed(2),
+        Number(d.net || 0).toFixed(2),
+        Number(d.schedHrs || 0).toFixed(2),
+        Number(d.schedCost || 0).toFixed(2),
+        Number(d.actHrs || 0).toFixed(2),
+        Number(d.actCost || 0).toFixed(2),
+        Number(d.hrsVar || 0).toFixed(2),
+        Number(d.splh || 0).toFixed(2),
+        Number(d.laborPct || 0).toFixed(2)
+      ].join(',')).join('\n');
+      const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CARBON_LOSS_Labor_PnL_${state.venueId}_${startIso}_to_${endIso}.csv`;
+      a.click();
+    }
     function updateExecutiveKpiStrip() {
       const ww = computeWagonWheelAnalytics();
       const criticalStaff = ww.staffRows.filter((s) => s.risk >= 70 || s.noSaleCount >= 3).length;
@@ -4102,7 +4130,7 @@ async function persistRecord(tableName, payload, stateArrayKey) {
     console.warn(`Supabase insert error (${tableName}):`, err.message);
   }
 }
-  renderAllForensicViews();
+
 if (!window._carbonEnergizedLossBound) {
   window._carbonEnergizedLossBound = true;
   window.addEventListener('carbon:energized', function (ev) {
