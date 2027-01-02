@@ -331,33 +331,42 @@
         </div>
       </div>
 
-      <!-- Symmetrical Row: 9-Bucket Culinary Mix (Left 7) + C-Suite P&L / Operational Readiness (Right 5) -->
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <!-- Left: Expanded 9-Bucket Culinary Mix -->
-        <div class="xl:col-span-7 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div>
-              <h3 class="text-sm sm:text-base font-extrabold text-white">Expanded 9-Bucket Culinary Revenue, COGS & Non-Revenue Isolation</h3>
-              <p class="text-xs text-slate-400 mt-0.5">Separates revenue-generating proteins/entrees from <strong class="text-slate-200">To-Go Packaging</strong> and non-revenue <strong class="text-sovereign">Staff Family Meal</strong>.</p>
-            </div>
-            <span id="mix-period-badge" class="px-2.5 py-1 rounded-lg bg-[#0B101E] border border-slate-800 font-mono text-[11px] text-[#10B981]">PERIOD: TODAY</span>
-          </div>
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+  <div id="csuite-plate-queue-list-wrap" class="xl:col-span-5 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <span class="px-2 py-0.5 rounded-lg bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] font-mono text-[10px] font-bold uppercase">kitchen_plate_specs → menu_items</span>
+        <h3 class="text-sm sm:text-base font-extrabold text-white mt-1">C-Suite Culinary Approval Queue &amp; 1-Click Live POS Push</h3>
+      </div>
+      <span id="plate-queue-count-badge" class="px-2.5 py-1 rounded-lg bg-[#0B101E] border border-slate-800 font-mono text-xs text-white">0 Specs</span>
+    </div>
+    <div id="csuite-plate-queue-list" class="flex-1 max-h-[420px] overflow-y-auto space-y-3 pr-1"></div>
+  </div>
 
-          <div class="overflow-x-auto flex-1">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
-                  <th class="py-2.5 px-2.5">Culinary Category Bucket</th>
-                  <th class="py-2.5 px-2.5 text-right">Units</th>
-                  <th class="py-2.5 px-2.5 text-right">Gross Sales</th>
-                  <th class="py-2.5 px-2.5 text-right">Theo / Logged COGS</th>
-                  <th class="py-2.5 px-2.5">Margin Status</th>
-                </tr>
-              </thead>
-              <tbody id="nine-bucket-tbody" class="divide-y divide-slate-800/60 font-mono"></tbody>
-            </table>
-          </div>
-        </div>
+  <div class="xl:col-span-7 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+      <div>
+        <h3 class="text-sm sm:text-base font-extrabold text-white">Active AP/EP Raw Ingredient &amp; Butcher Yield Catalog</h3>
+      </div>
+      <input id="catalog-search-input" type="text" oninput="renderIngredientCatalogTable()" placeholder="Search SKU / Purveyor..." class="carbon-input rounded-lg px-3 py-1.5 text-xs w-48" />
+    </div>
+    <div class="overflow-x-auto flex-1 max-h-[420px]">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead class="sticky top-0 bg-[#0B101E]">
+          <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+            <th class="py-2.5 px-2">Ingredient SKU</th>
+            <th class="py-2.5 px-2">Zone / Purveyor</th>
+            <th class="py-2.5 px-2 text-right">AP Cost</th>
+            <th class="py-2.5 px-2 text-right">EP Yield %</th>
+            <th class="py-2.5 px-2 text-right">True EP / oz-ea</th>
+            <th class="py-2.5 px-2 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody id="ingredient-catalog-tbody" class="divide-y divide-slate-800/60 font-mono"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
         <!-- Right: Owner Real-Time Culinary P&L & Sleeper Snapshot (Swaps cleanly for PIN-M) -->
         <div class="xl:col-span-5 carbon-card rounded-xl p-5 flex flex-col justify-between space-y-4">
