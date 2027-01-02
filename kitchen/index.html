@@ -2260,6 +2260,78 @@ function esc(str) {
       renderPrepBatchScaler();
       renderBohLaborTable(laborSummary.rows);
     }
+    let _kitchenRtChannel = null;
+    let _kitchenRtVenue = '';
+    let _kitchenRtDebounce = null;
+    let _kitchenRtBusy = false;
+
+    function scheduleKitchenLiveSync(reason) {
+      if (_kitchenRtDebounce) clearTimeout(_kitchenRtDebounce);
+      _kitchenRtDebounce = setTimeout(async () => {
+        if (_kitchenRtBusy) return;
+        _kitchenRtBusy = true;
+        try {
+          if (state.sbClient) {
+            const [menuRes, invRes, plateRes, recvRes, wasteRes] = await Promise.all([
+              fetchScopedOrFallback('menu_items', null, 500),
+              fetchScopedOrFallback('kitchen_inventory', 'updated_at', 600),
+              fetchScopedOrFallback('kitchen_plate_specs', 'created_at', 300),
+              fetchScopedOrFallback('kitchen_invoice_receipts', 'created_at', 250),
+              fetchScopedOrFallback('kitchen_waste_logs', 'created_at', 250)
+            ]);
+            if (menuRes.live) state.menuItems = menuRes.rows;
+            if (invRes.live) state.inventory = invRes.rows.map(normalizeInventoryRow);
+            if (plateRes.live) state.plateSpecs = plateRes.rows.map(normalizePlateRow);
+            if (recvRes.live) state.invoiceReceipts = recvRes.rows;
+            if (wasteRes.live) state.wasteLogs = wasteRes.rows;
+            populateAllSkuSelects();
+            recalcLiveButcherYield();
+            recalcPlateBuilder();
+          }
+          computeAndRenderAll(reason);
+        } finally {
+          _kitchenRtBusy = false;
+        }
+      }, 220);
+    }
+
+    async function bindKitchenRealtimeChannel() {
+      if (!state.sbClient || typeof state.sbClient.channel !== 'function') return;
+      const scopeUuid = await resolveVenueUuidIfNeeded();
+      const targetScope = scopeUuid || String(state.venueId || '').trim();
+      if (!targetScope) return;
+      if (_kitchenRtChannel && _kitchenRtVenue === targetScope) return;
+
+      if (_kitchenRtChannel) {
+        try { await state.sbClient.removeChannel(_kitchenRtChannel); } catch (_e) {}
+        _kitchenRtChannel = null;
+      }
+
+      _kitchenRtVenue = targetScope;
+      const filterExpr = UUID_PATTERN.test(targetScope) ? ('venue_id=eq.' + targetScope) : undefined;
+      const chCfg = { event: '*', schema: 'public', table: 'menu_items' };
+      if (filterExpr) chCfg.filter = filterExpr;
+
+      _kitchenRtChannel = state.sbClient
+        .channel('carbon-kitchen-menu-' + targetScope)
+        .on('postgres_changes', chCfg, () => scheduleKitchenLiveSync('menu_items'))
+        .subscribe();
+    }
+
+    if (!window._carbonKitchenBusBound) {
+      window._carbonKitchenBusBound = true;
+      const onBusSync = function (ev) {
+        const detail = (ev && ev.detail) || {};
+        const src = String(detail.source_app || detail.source || '').toUpperCase();
+        if (src === 'CARBON_KITCHEN') return;
+        const evVenue = String(detail.venue_id || detail.venueId || '').trim().toLowerCase();
+        const curVenue = String(state.resolvedVenueUuid || state.venueId || '').trim().toLowerCase();
+        if (evVenue && curVenue && evVenue !== curVenue && slugifyTenant(evVenue) !== slugifyTenant(curVenue)) return;
+        scheduleKitchenLiveSync(detail.eventType || detail.type || 'bus_sync');
+      };
+      window.addEventListener('carbon:energized', onBusSync);
+      window.addEventListener('carbon:spine_sync', onBusSync);
+    }
 
     function computeBohLaborMetrics(culinaryRev) {
       const rows = [];
